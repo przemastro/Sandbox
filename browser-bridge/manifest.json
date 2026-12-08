@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Browser Bridge",
+  "version": "2.8.0",
+  "description": "Browser adapter for QA Orchestrator. Captures selected-page evidence and provides controlled interactions.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwvUdgp7YFPXkuCGb4UrNgy1/MDyFc6x6RY26yCAqVlDKG8wPupIjom1BJUwLa07idHEH4s6sLVwev5JAQvSmukqUm/S9S2PpgY6oO/zeHYlMGnWel3T44hvoF822bnrqPXRO5iznQUdEPP5jREOZimzhwdPGfKmQB0GNKNR61etdUEjLVUSSB5eyPrv+G5ECqyiqaEXr/dhhBBaE0ta0vXHXteNqF0tFwG9XyvU0sw8xwjB3qS2oHkusdOL5jLJzLHvNQlYzJiZnLtCDJx3PBa8CqHSgsftOmZS+TX2UhdRjvmPIbYbjGtYv7ST6YuqCmCq7y2rJeJAivxjJGeY/JQIDAQAB",
+  "action": {
+    "default_title": "Capture the selected browser page"
+  },
+  "background": {
+    "service_worker": "bridge.js",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "tabCapture",
+    "debugger"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://qa-orchestrator.blithekelp.chatgpt.site/*"
+    ]
+  }
+}
