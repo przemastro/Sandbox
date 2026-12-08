@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">QA Android Bridge</string>
+    <string name="accessibility_description">Allows QA Orchestrator to inspect visible controls and perform approved taps, swipes and text entry during a test session.</string>
+</resources>
