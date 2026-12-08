@@ -1,20 +1,39 @@
 # QA Assistant / Orchestrator
 
-A host sandbox for application QA runs. The orchestrator loads external skills and workflows, plans diagnostic levels, routes work to available model providers and bridges, records evidence, and pauses for human approval at configured gates.
+The QA Assistant is a host sandbox for application testing. It plans and coordinates runs while keeping models, reusable skills, application knowledge, and device/browser bridges behind explicit boundaries.
 
-## Current snapshot
+## Repository map
 
-This repository contains the current application source as a portable archive: [qa-assistant-orchestrator-source.zip](./qa-assistant-orchestrator-source.zip). Extract it to work with the project files.
+- dist/ — current web/PWA interface and deployable assets.
+- worker/ and scripts/ — host worker and build helper.
+- runner/ — isolated remote-browser runner.
+- browser-bridge/ — desktop Chrome extension adapter.
+- android-bridge/ — independent Android phone adapter.
+- docs/architecture/ — target boundaries, data ownership, and rollout status.
+- docs/design/ — architecture and flow diagrams.
+- docs/model-routing.md — model routing policy.
+
+The Mac/desktop bridge, Android phone bridge, and future iOS bridge are independent adapters. A connected device does not become part of the Orchestrator core.
+
+## Architecture
+
+The Orchestrator owns planning, gate decisions, run state, routing, and audit history. It reads versioned skills and workflows from external sources; it does not edit them during a test. Test evidence and application-specific history belong to a run/knowledge store, not inside skill instructions. Improvement suggestions are handed to a separate skill-maintenance process for review.
+
+Start with the architecture overview, run lifecycle, and implementation status in docs/architecture/.
 
 ## Design diagrams
 
-- [Architecture with Android and iOS bridges](./qa-assistant-architecture-with-ios-bridge.png)
+- [Preferred architecture](./qa-assistant-architecture-with-ios-bridge.png)
 - [Architecture completeness](./qa-assistant-architecture-completeness.png)
 - [Missing foundations](./qa-assistant-missing-foundations.png)
-- [Plan for the first full run](./qa-assistant-first-full-run-plan.png)
+- [First full-run plan](./qa-assistant-first-full-run-plan.png)
 
-The full set of earlier block and flow diagrams is also included in the source archive under `docs/design/`.
+## Current implementation
 
-## Status
+This repository contains the project files as normal folders and files. The current web interface stores mission drafts and offers bridge integrations. The remote browser runner and bridge adapters are prototypes. Planning loops, approval inbox, durable run store, provider execution adapters, and full connector discovery are target runtime components and are not represented as production-ready.
 
-This is an evolving product prototype. The interface and bridge integrations are present in the source; orchestration and model execution are not yet a production-ready end-to-end runtime.
+## Running locally
+
+The web assets are in dist/. The remote browser runner has its own instructions in runner/README.md. Android setup is documented in android-bridge/README.md.
+
+Do not put provider credentials, application secrets, or production data in this repository. Store credentials in a host secret store and restrict test runs to explicitly approved applications and environments.
