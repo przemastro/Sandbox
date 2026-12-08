@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101722">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QA Orchestrator">
+<meta name="description" content="A neutral control center for QA tasks, connected adapters, and session evidence.">
+<title>QA Orchestrator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="orchestrator.css">
+<script type="module" src="orchestrator.js"></script>
+<script type="module" src="pwa.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#run"><span class="logo" aria-hidden="true"></span><span>QA Orchestrator</span></a>
+    <nav class="desktop-nav" aria-label="Main navigation">
+      <a href="#run" aria-current="page"><span aria-hidden="true">▶</span><span class="nav-label">QA Assistant</span></a>
+      <a href="#connections"><span aria-hidden="true">⌘</span><span class="nav-label">Connections</span></a>
+      <a href="#history"><span aria-hidden="true">◷</span><span class="nav-label">History</span></a>
+    </nav>
+  </aside>
+  <main>
+    <header class="main-header">
+      <div><h1 id="page-title">QA Assistant</h1><p id="page-subtitle">I handle the testing. You approve the important calls.</p></div>
+      <button id="pwa-install" class="primary install-button" type="button"><span aria-hidden="true">↓</span><span>Install app</span></button>
+    </header>
+
+    <section id="run" class="shell-page">
+      <section class="shell-hero">
+        <div><span class="eyebrow">YOUR QA ASSISTANT</span><h2>I handle the testing. You make the calls.</h2><p>Describe the application and the outcome you need. The Orchestrator prepares the mission, works within approved limits, and comes back when a decision changes scope or risk.</p><span class="status-pill status-partial operating-model-status">Target operating model · phased rollout</span></div>
+        <div class="hero-mark" aria-hidden="true"><span>REQUEST</span><i>→</i><b>RUN</b></div>
+      </section>
+      <section class="panel request-panel">
+        <div class="panel-head"><div><h2>New QA mission</h2><p>Give your assistant a target and a goal. Current build saves the request as a draft.</p></div><span id="runtime-status" class="status-pill status-planned">Draft mode</span></div>
+        <form id="request-form" class="request-form">
+          <label for="request-text">What should I test?</label>
+          <textarea id="request-text" rows="4" placeholder="For example: explore the registration flow, identify risks, and prepare Smoke scenarios for my review…" required></textarea>
+          <div class="request-field target-field"><label for="request-target">Target application <span>optional</span></label><input id="request-target" type="url" inputmode="url" placeholder="https://app.example.com" autocomplete="url"></div>
+          <details class="advanced-settings"><summary>Resources and model preferences</summary><div class="request-context">
+            <fieldset class="repo-scope"><legend>Skill and QA knowledge repositories</legend><label class="repo-scope-all"><input id="use-all-sources" type="checkbox" checked> Use all connected repositories</label><div id="repo-scope-list" class="repo-scope-list" hidden></div><p id="repo-scope-hint" class="repo-scope-hint" role="status">Connect separate repositories for reusable skills and application-specific QA knowledge.</p></fieldset>
+            <div class="request-field"><label for="request-routing">Model routing</label><select id="request-routing"><option value="auto">Automatic — use skill requirements</option><option value="provider">Prefer a provider</option><option value="pinned">Pin a specific model</option></select></div>
+            <div id="provider-field" class="request-field" hidden><label for="request-provider">Provider or runtime</label><select id="request-provider"><option value="openai">OpenAI API</option><option value="github-copilot">GitHub Copilot</option><option value="claude-code">Claude Code</option><option value="anthropic">Anthropic API</option><option value="google">Google Gemini API</option><option value="custom">Other / compatible provider</option></select></div>
+            <div id="model-field" class="request-field" hidden><label for="request-model">Exact model ID</label><input id="request-model" type="text" placeholder="Enter the model ID" autocomplete="off"></div>
+          </div><p id="routing-hint" class="routing-hint" role="status">The router will use skill requirements to choose a compatible model when a runtime is connected.</p></details>
+          <div class="request-actions"><p id="request-feedback" role="status">No orchestration runtime is connected. Saving creates a local mission draft; it does not start a test run.</p><button class="primary" type="submit">Save QA mission draft</button></div>
+        </form>
+      </section>
+      <section class="panel decision-boundary">
+        <div class="panel-head"><div><h2>When I need your decision</h2><p>Approval should be reserved for decisions that matter.</p></div><span class="status-pill status-planned">Approval gates · planned</span></div>
+        <div class="gate-grid">
+          <article><span class="gate-number">01</span><div><strong>Scope and test plan</strong><p>Approve what the run covers before execution.</p></div></article>
+          <article><span class="gate-number">02</span><div><strong>Risk or ambiguity</strong><p>Resolve actions outside the mission’s permissions or limits.</p></div></article>
+          <article><span class="gate-number">03</span><div><strong>Conclusion and next step</strong><p>Review evidence, unresolved findings, and the recommendation.</p></div></article>
+        </div>
+        <p class="runtime-boundary">The current build saves mission drafts and offers separate adapters. Autonomous planning, execution loops, and an approval inbox require the orchestration runtime.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><h2>Recent QA missions</h2><p>Continue from an earlier request.</p></div><a href="#history">View history</a></div>
+        <div id="recent-sessions" class="session-list"><p class="empty-state">No sessions yet. Create a request to begin.</p></div>
+      </section>
+      <section class="panel journey-overview">
+        <div class="panel-head"><div><h2>How a run works</h2><p>The workflow supplies the task-specific steps; this is the shared journey.</p></div></div>
+        <ol class="run-steps"><li><span>1</span><strong>Understand</strong><small>Load app context</small></li><li><span>2</span><strong>Plan</strong><small>Choose skills and checks</small></li><li><span>3</span><strong>Approve</strong><small>You review key gates</small></li><li><span>4</span><strong>Execute</strong><small>Agent works within limits</small></li><li><span>5</span><strong>Report</strong><small>Review evidence and next step</small></li></ol>
+      </section>
+    </section>
+
+    <section id="connections" class="shell-page" hidden>
+      <section class="page-intro"><span class="eyebrow">SET UP ONCE</span><h2>Connections</h2><p>Connect the tools and repositories the orchestrator can use. During a run, it will show the adapters relevant to that task.</p></section>
+      <section class="model-runtime-section">
+        <div class="section-heading"><div><h2>Model runtimes</h2><p>Preferences can be saved with a draft; live model calls need a connected runtime.</p></div><span class="status-pill status-planned">Runtime not connected</span></div>
+        <div class="provider-grid">
+          <article class="provider-card"><span class="provider-mark openai-mark">O</span><div><h3>OpenAI</h3><p>OpenAI API or an approved host integration</p></div><span class="status-pill status-planned">Planned</span></article>
+          <article class="provider-card"><span class="provider-mark copilot-mark">GH</span><div><h3>GitHub Copilot</h3><p>Copilot host integration through SDK or CLI</p></div><span class="status-pill status-planned">Planned</span></article>
+          <article class="provider-card"><span class="provider-mark claude-mark">C</span><div><h3>Claude</h3><p>Anthropic API or Claude Code runtime</p></div><span class="status-pill status-planned">Planned</span></article>
+        </div>
+      </section>
+      <div class="adapter-grid">
+        <article class="panel adapter-card" id="browser-card">
+          <div class="panel-head"><div><h2>Browser Bridge</h2><p>Desktop browser connection</p></div><span id="browser-status" class="status-pill status-planned">Not checked</span></div>
+          <div class="adapter-controls"><button id="browser-probe" class="secondary" type="button">Check connection</button><label for="browser-target">Target URL</label><input id="browser-target" type="url" placeholder="https://app.example.com" autocomplete="url"><button id="browser-open" class="primary" type="button">Open preview</button><div class="button-row"><button id="browser-focus" class="secondary" type="button" disabled>Focus test tab</button><button id="browser-finish" class="secondary" type="button" disabled>Close preview</button></div></div>
+          <div class="preview-wrap"><div class="preview-heading"><strong>Preview</strong><button id="browser-refresh" class="secondary" type="button" disabled>Refresh</button></div><div id="browser-preview" class="preview-screen"><span>Open a target to see its current view.</span></div><div id="browser-actions" class="adapter-action-list"></div></div>
+          <details class="adapter-setup"><summary>Browser Bridge setup</summary><ol><li><a href="/downloads/browser-bridge.zip" download>Download the Browser Bridge extension</a> and unzip it.</li><li>Open your browser’s extensions page, enable developer mode, and choose <strong>Load unpacked</strong>.</li><li>Select the unzipped folder, return here, and check the connection.</li></ol></details>
+          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="browser" type="button">Clear</button></div><ol id="browser-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
+        </article>
+        <article class="panel adapter-card" id="android-card">
+          <div class="panel-head"><div><h2>Android Bridge</h2><p>Paired phone connection</p></div><span id="android-status" class="status-pill status-planned">Not connected</span></div>
+          <div class="adapter-controls">
+            <label for="android-pair-code">Pairing code from Android Bridge</label><div class="pair-row"><input id="android-pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button id="android-connect" class="primary" type="button">Connect</button></div>
+            <label for="android-target">Target URL</label><input id="android-target" type="url" placeholder="https://app.example.com" autocomplete="url">
+            <div class="button-row"><button id="android-open" class="primary" type="button" disabled>Open URL</button><button id="android-refresh" class="secondary" type="button" disabled>Refresh preview</button></div>
+            <div class="button-row"><button id="android-back" class="secondary" type="button" disabled>Back</button><button id="android-scroll" class="secondary" type="button" disabled>Scroll down</button><button id="android-disconnect" class="secondary" type="button" disabled>Disconnect</button></div>
+            <label for="android-type-text">Text for focused field</label><div class="pair-row"><input id="android-type-text" type="text" autocomplete="off" placeholder="Enter text"><button id="android-type" class="secondary" type="button" disabled>Send text</button></div>
+          </div>
+          <div class="preview-wrap"><div class="preview-heading"><strong>Preview</strong><span id="android-preview-meta">Waiting for connection</span></div><div id="android-preview" class="preview-screen phone-preview"><span>Connect the phone to show its current screen.</span></div><details class="tree-details"><summary>Accessibility snapshot</summary><pre id="android-tree">No screen captured yet.</pre></details></div>
+          <details class="adapter-setup"><summary>Android Bridge setup</summary><ol><li><a href="/downloads/android-bridge-source.zip" download>Download the Android Bridge project</a> and open it in Android Studio.</li><li>Install it on the phone, enable its accessibility service, and start the Bridge service.</li><li>Enter the six-digit pairing code shown in the Android Bridge app.</li></ol></details>
+          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="android" type="button">Clear</button></div><ol id="android-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
+        </article>
+        <article class="panel adapter-card ios-card" id="ios-card">
+          <div class="panel-head"><div><h2>iOS Bridge</h2><p>iPhone or iOS Simulator</p></div><span id="ios-status" class="status-pill status-planned">Runtime not connected</span></div>
+          <div class="adapter-controls"><p>The iOS adapter needs a local macOS runtime. This connection is not implemented yet.</p><button class="secondary" type="button" disabled>Connect iPhone</button></div>
+          <div class="preview-wrap"><div class="preview-heading"><strong>Preview</strong><span>Waiting for iOS runtime</span></div><div id="ios-preview" class="preview-screen phone-preview"><span>The iPhone screen preview will appear here when the iOS Bridge is connected.</span></div></div>
+          <details class="adapter-setup"><summary>iOS Bridge setup</summary><p class="ios-setup-note">The connection will run through a companion service on the Mac and expose device preview, accessibility information and explicit device actions to this adapter.</p></details>
+          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="ios" type="button">Clear</button></div><ol id="ios-log" class="adapter-log"><li class="empty-state">No iOS adapter events yet.</li></ol></div>
+        </article>
+      </div>
+      <section class="adapter-note"><strong>Adapter boundary</strong><span>Adapters expose technical actions. The task source determines which actions to request and when.</span></section>
+      <section class="page-intro connection-sources"><span class="eyebrow">TASK RESOURCES</span><h2>External repositories</h2><p>Connect skills and workflows separately from application-specific QA knowledge. Each task records which sources it used.</p></section>
+      <section class="panel source-panel">
+        <div class="panel-head"><div><h2>Add a repository</h2><p>Connect multiple repositories once; each task can use all of them or a selected subset.</p></div></div>
+        <form id="source-form" class="source-form">
+          <label for="source-url">GitHub repository</label><input id="source-url" type="url" placeholder="https://github.com/owner/repository" required>
+          <label for="source-kind">Repository content</label><select id="source-kind"><option value="skills">Skills and workflows</option><option value="knowledge">QA knowledge</option><option value="both">Both</option></select>
+          <label for="source-ref">Branch or ref</label><input id="source-ref" type="text" value="main" required>
+          <button class="primary" type="submit">Add source</button>
+          <p id="source-feedback" class="form-feedback" role="status"></p>
+        </form>
+      </section>
+      <section class="panel"><div class="panel-head"><div><h2>Connected repositories</h2><p>Repository locations, content type, and selected refs.</p></div></div><div id="source-list" class="source-list"><p class="empty-state">No repositories connected.</p></div></section>
+    </section>
+
+    <section id="history" class="shell-page" hidden>
+      <section class="page-intro"><span class="eyebrow">WORK HISTORY</span><h2>History</h2><p>Return to previous requests, activity records and results.</p></section>
+      <section class="panel"><div class="panel-head"><div><h2>Saved runs</h2><p>Stored locally in this browser profile.</p></div><button id="export-sessions" class="secondary" type="button">Export data</button></div><div id="session-history" class="session-list"><p class="empty-state">No runs yet.</p></div></section>
+      <section id="session-detail" class="panel session-detail" hidden><div class="panel-head"><div><h2 id="detail-title">Session</h2><p id="detail-meta"></p></div><button id="delete-session" class="secondary" type="button">Delete session</button></div><div id="detail-body" class="session-detail-body"></div></section>
+    </section>
+
+  </main>
+</div>
+<nav class="mobile-nav" aria-label="Mobile navigation">
+  <a href="#run" aria-current="page" aria-label="QA Assistant"><span aria-hidden="true">▶</span><span class="nav-label">Mission</span></a>
+  <a href="#connections" aria-label="Connections"><span aria-hidden="true">⌘</span><span class="nav-label">Connect</span></a>
+  <a href="#history" aria-label="History"><span aria-hidden="true">◷</span><span class="nav-label">History</span></a>
+</nav>
+<div id="pwa-install-help" class="pwa-install-help" role="status" hidden></div>
+</body>
+</html>

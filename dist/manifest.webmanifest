@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "QA Orchestrator",
+  "short_name": "QA Orchestrator",
+  "description": "Diagnose applications, review test plans, and keep evidence together.",
+  "lang": "en",
+  "start_url": "./#overview",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0c111b",
+  "theme_color": "#101722",
+  "categories": ["productivity", "developer"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
