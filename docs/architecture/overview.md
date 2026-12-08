@@ -2,38 +2,36 @@
 
 ## Component boundaries
 
-\`\`\`mermaid
+```mermaid
 flowchart TB
   Human["Human reviewer"]
-  UI["Web / mobile control UI"]
-  Core["Orchestrator core"]
-  ModelGateway["Model and host gateway"]
+  Clients["Web / PWA and mobile UI"]
+  API["Run-control API"]
+
+  subgraph Host["QA Assistant host runtime"]
+    Core["Orchestrator core"]
+    ModelGateway["Model and host gateway"]
+    SourceLoader["Skill, workflow, and knowledge loaders"]
+    BridgeGateway["Bridge gateway"]
+    RunStore["Run state and evidence store"]
+  end
+
   Providers["OpenAI · Claude · Copilot · other runtimes"]
   Sources["External skills and workflow sources"]
   Knowledge["Application QA knowledge source"]
-  Adapters["Bridge gateway"]
-  Browser["Desktop Browser Bridge"]
-  Mac["Mac host bridge"]
-  Android["Android phone bridge"]
-  IOS["iOS bridge"]
-  Store["Run state and evidence store"]
+  Adapters["Independent Browser, Mac, Android, and iOS bridges"]
+  Target["Application under test"]
 
-  Human --> UI
-  UI --> Core
-  Core --> ModelGateway
-  ModelGateway --> Providers
-  Core --> Sources
-  Core --> Knowledge
-  Core --> Adapters
-  Adapters --> Browser
-  Adapters --> Mac
-  Adapters --> Android
-  Adapters --> IOS
-  Core --> Store
+  Human --> Clients --> API --> Core
+  Core --> ModelGateway --> Providers
+  Core --> SourceLoader --> Sources
+  SourceLoader --> Knowledge
+  Core --> BridgeGateway --> Adapters --> Target
+  Core --> RunStore
   Core --> Human
-\`\`\`
+```
 
-The model services and target application are outside the Orchestrator boundary. Provider/host adapters, bridge adapters, and source loaders are inside the host runtime boundary. The runtime can be local or hosted, but each connection is permission-scoped.
+Web/PWA and mobile layouts are independent user-facing clients outside the Orchestrator core. They call its run-control API and show plans, approvals, progress, and evidence. The mobile UI controls a mission; the Android Bridge installed on the phone is a separate device adapter. Model services and the target application are also outside the Orchestrator boundary. Provider/host adapters, bridge adapters, and source loaders are inside the host runtime boundary. Each connection is permission-scoped.
 
 ## Responsibilities
 
