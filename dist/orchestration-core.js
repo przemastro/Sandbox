@@ -26,6 +26,7 @@ function buildPlan(request, target, sourceRefs, resourceSnapshots) {
 
 export function createMission({ id, request, target = '', sourceIds = [], sources = [], sourceSnapshots = [], resourceScope, routing }) {
   if (!id || !request?.trim()) throw new TypeError('A mission needs an ID and a request.');
+  if (sourceSnapshots.reduce((sum, snapshot) => sum + snapshot.totalBytes, 0) > 200_000) throw new Error('All selected source snapshots together may not exceed 200 KB per mission.');
   const sourceRefs = sourceIds.map(sourceId => {
     const source = sources.find(item => item.id === sourceId);
     if (!source) return { id: sourceId, status: 'unavailable' };
