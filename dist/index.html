@@ -50,7 +50,7 @@
             <div id="provider-field" class="request-field" hidden><label for="request-provider">Provider or runtime</label><select id="request-provider"><option value="openai">OpenAI API</option><option value="github-copilot">GitHub Copilot</option><option value="claude-code">Claude Code</option><option value="anthropic">Anthropic API</option><option value="google">Google Gemini API</option><option value="custom">Other / compatible provider</option></select></div>
             <div id="model-field" class="request-field" hidden><label for="request-model">Exact model ID</label><input id="request-model" type="text" placeholder="Enter the model ID" autocomplete="off"></div>
           </div><p id="routing-hint" class="routing-hint" role="status">The router will use skill requirements to choose a compatible model when a runtime is connected.</p></details>
-          <div class="request-actions"><p id="request-feedback" role="status">Plans and decisions are saved in this browser. Model execution and server-side evidence storage are not connected yet.</p><button class="primary" type="submit">Prepare mission plan</button></div>
+          <div class="request-actions"><p id="request-feedback" role="status">Selected public GitHub sources are loaded and pinned to commits. Model execution and server-side evidence storage are not connected yet.</p><button class="primary" type="submit">Prepare mission plan</button></div>
         </form>
       </section>
       <section class="panel decision-boundary">
@@ -112,15 +112,15 @@
         </article>
       </div>
       <section class="adapter-note"><strong>Adapter boundary</strong><span>Adapters expose technical actions. The task source determines which actions to request and when.</span></section>
-      <section class="page-intro connection-sources"><span class="eyebrow">TASK RESOURCES</span><h2>External repositories</h2><p>Connect skills and workflows separately from application-specific QA knowledge. Each task records which sources it used.</p></section>
+      <section class="page-intro connection-sources"><span class="eyebrow">TASK RESOURCES</span><h2>External repositories</h2><p>Load public GitHub skill catalogs, workflows, and QA knowledge. Each mission records the resolved commit and loaded file hashes; private repository authentication is not configured.</p></section>
       <section class="panel source-panel">
-        <div class="panel-head"><div><h2>Add a repository</h2><p>Connect multiple repositories once; each task can use all of them or a selected subset.</p></div></div>
+        <div class="panel-head"><div><h2>Add a repository</h2><p>Connect public repositories once; load and validate their contents before using them in a mission.</p></div></div>
         <form id="source-form" class="source-form">
           <label for="source-url">GitHub repository</label><input id="source-url" type="url" placeholder="https://github.com/owner/repository" required>
           <label for="source-kind">Repository content</label><select id="source-kind"><option value="skills">Skills and workflows</option><option value="knowledge">QA knowledge</option><option value="both">Both</option></select>
           <label for="source-ref">Branch or ref</label><input id="source-ref" type="text" value="main" required>
           <button class="primary" type="submit">Add source</button>
-          <p id="source-feedback" class="form-feedback" role="status"></p>
+          <p id="source-feedback" class="form-feedback" role="status">Skill repositories need a catalog.yaml file. QA knowledge is loaded from Markdown under knowledge/, lessons/, or applications/.</p>
         </form>
       </section>
       <section class="panel"><div class="panel-head"><div><h2>Connected repositories</h2><p>Repository locations, content type, and selected refs.</p></div></div><div id="source-list" class="source-list"><p class="empty-state">No repositories connected.</p></div></section>

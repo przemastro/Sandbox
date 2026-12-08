@@ -1,6 +1,7 @@
 import {browserCommand} from './browser-runner.js';
 import {androidBridgeCommand,androidBridgeConnected,connectAndroidBridge,disconnectAndroidBridge,onAndroidBridge} from './android-bridge-client.js';
 import {createMission,decideMissionGate} from './orchestration-core.js';
+import {loadRepositoryResources} from './source-loader.js';
 
 const $=id=>document.getElementById(id);
 const storageKey='qa-orchestrator.host.v1';
@@ -67,6 +68,23 @@ function renderMissionPlan(session,body){
     item.append(title,stateLabel,detail);list.append(item);
   }
   plan.append(list);
+  if(session.resources?.length){
+    const sources=document.createElement('div');sources.className='mission-resources';
+    const label=document.createElement('strong');label.textContent='Loaded source snapshots';sources.append(label);
+    const hint=document.createElement('small');hint.textContent='Read-only content, pinned to commit SHAs. Source instructions are data here; no skill has been executed.';sources.append(hint);
+    for(const snapshot of session.resources){
+      const sourceDetails=document.createElement('details');
+      const sourceSummary=document.createElement('summary');sourceSummary.textContent=`${snapshot.repository} · ${snapshot.commitSha.slice(0,12)} · ${snapshot.files.length} file(s)`;sourceDetails.append(sourceSummary);
+      for(const file of snapshot.files){
+        const fileDetails=document.createElement('details');
+        const fileSummary=document.createElement('summary');fileSummary.textContent=`${file.kind} · ${file.path}${file.version?` · v${file.version}`:''}`;
+        const content=document.createElement('pre');content.textContent=file.content;
+        fileDetails.append(fileSummary,content);sourceDetails.append(fileDetails);
+      }
+      sources.append(sourceDetails);
+    }
+    plan.append(sources);
+  }
   if(session.gate?.status==='pending'){
     const gate=document.createElement('div');gate.className='mission-gate';
     const copy=document.createElement('p');copy.textContent='Review the scope above. Approval records your decision; it does not start execution.';
@@ -109,7 +127,7 @@ function renderResourceScope(){
     : useAll.checked
       ? `All ${state.sources.length} connected skill and QA knowledge repositories are selected.`
       : `${scope.sourceIds.filter(sourceId=>state.sources.some(source=>source.id===sourceId)).length} repository/repositories selected for this mission.`;
-  $('runtime-status').textContent='Draft mode · no runtime';
+  $('runtime-status').textContent='Plan review · runtime disconnected';
 }
 function selectedSourceIds(){
   if($('use-all-sources').checked)return state.sources.map(source=>source.id);
@@ -152,10 +170,12 @@ function renderSources(){
     const name=document.createElement('strong');name.textContent=source.name;
     const location=document.createElement('small');location.textContent=`${source.url} · ${source.ref}`;
     const kind=document.createElement('small');kind.textContent=sourceKindName(source.kind);
-    const note=document.createElement('small');note.textContent=source.checked?'Repository reachable; resource catalog is not loaded.':'Saved locally · not checked';
+    const note=document.createElement('small');note.textContent=source.resolvedCommitSha
+      ? `Catalog loaded · ${source.resourceCount||0} resource file(s) · ${source.resolvedCommitSha.slice(0,12)}`
+      : source.checked?'Repository reachable; catalog is not loaded.':'Saved locally · not checked';
     info.append(name,location,kind,note);
     const actions=document.createElement('div');actions.className='button-row';
-    const verify=document.createElement('button');verify.className='secondary';verify.type='button';verify.textContent=source.checked?'Check again':'Check repository';verify.onclick=()=>verifySource(source.id);
+    const verify=document.createElement('button');verify.className='secondary';verify.type='button';verify.textContent=source.resolvedCommitSha?'Reload resources':'Load resources';verify.onclick=()=>verifySource(source.id);
     const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent='Remove';remove.onclick=()=>{state.sources=state.sources.filter(item=>item.id!==source.id);save();renderSources();};
     actions.append(verify,remove);row.append(info,actions);root.append(row);
   }
@@ -232,14 +252,15 @@ async function logged(adapter,label,action){
 }
 async function verifySource(sourceId){
   const source=state.sources.find(item=>item.id===sourceId);if(!source)return;
-  $('source-feedback').textContent='Checking repository…';
+  $('source-feedback').textContent=`Loading the public catalog from ${source.name}…`;
   try{
-    const parts=new URL(source.url).pathname.split('/').filter(Boolean);
-    const response=await fetch(`https://api.github.com/repos/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`,{headers:{Accept:'application/vnd.github+json'}});
-    if(!response.ok)throw new Error(response.status===404?'Repository is private or was not found.':`GitHub returned ${response.status}.`);
-    const data=await response.json();source.checked=true;source.defaultBranch=data.default_branch||source.ref;source.checkedAt=new Date().toISOString();save();renderSources();
-    $('source-feedback').textContent=`Repository reachable. Default branch: ${source.defaultBranch}. Resource catalog loading is a separate step.`;
-  }catch(error){$('source-feedback').textContent=error.message;}
+    const snapshot=await loadRepositoryResources(source);
+    source.checked=true;source.checkedAt=new Date().toISOString();source.resolvedCommitSha=snapshot.commitSha;
+    source.catalogVersion=snapshot.catalogVersion;source.resourceCount=snapshot.files.length;source.loadedAt=snapshot.loadedAt;
+    source.loadedFiles=snapshot.files.map(({path,sha,kind,id,version,size})=>({path,sha,kind,id,version,size}));
+    save();renderSources();
+    $('source-feedback').textContent=`Loaded ${snapshot.files.length} file(s) from ${snapshot.repository} at ${snapshot.commitSha.slice(0,12)}. Private repository authentication is not configured.`;
+  }catch(error){source.checked=false;save();renderSources();$('source-feedback').textContent=error.message;}
 }
 async function probeBrowser(){
   const result=await logged('browser','Connection check',()=>browserCommand('ping'));
@@ -304,19 +325,27 @@ function navigate(){
   for(const link of document.querySelectorAll('nav a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
 }
 
-$('request-form').addEventListener('submit',event=>{
+$('request-form').addEventListener('submit',async event=>{
   event.preventDefault();const request=$('request-text').value.trim();if(!request)return;
   const targetRaw=$('request-target').value.trim();let target='';
   if(targetRaw){try{target=cleanTarget(targetRaw);}catch(error){$('request-feedback').textContent=error.message;return;}}
   const mode=$('request-routing').value;const provider=mode==='auto'?'':$('request-provider').value;const model=mode==='pinned'?$('request-model').value.trim():'';
-  const routing={mode,provider,model,decision:{status:'pending',reason:'No orchestration runtime is connected; skill requirements have not been loaded.'}};
+  const routing={mode,provider,model,decision:{status:'pending',reason:'No model runtime is connected to evaluate skill requirements or route a model.'}};
   const sourceIds=selectedSourceIds();const resourceScope={mode:$('use-all-sources').checked?'all':'selected',sourceIds};state.resourceScope=resourceScope;
-  const session=createMission({id:id(),request,target,sourceIds,sources:state.sources,resourceScope,routing});
-  const routeNote=mode==='auto'?'Automatic route recorded; model selection awaits a connected runtime.':mode==='provider'?`Provider preference recorded: ${providerName(provider)}; model selection awaits runtime.`:`Pinned model recorded: ${providerName(provider)} / ${model}; availability awaits runtime.`;
-  addSessionEvent(session,`Skill repositories: ${sourceSummary(session)}.`);addSessionEvent(session,routeNote);
-  state.sessions.unshift(session);state.sessions=state.sessions.slice(0,100);save();renderSessions();
-  $('request-text').value='';$('request-feedback').textContent=`Mission plan prepared for review · ${sourceSummary(session)} · ${routingSummary(routing)}. Approving the plan records a gate decision; execution remains disconnected.`;
-  openSession(session.id);
+  const submit=$('request-form').querySelector('button[type="submit"]');submit.disabled=true;
+  $('request-feedback').textContent=sourceIds.length?'Resolving repository refs and loading the selected skill/workflow content…':'Preparing a plan without external source content…';
+  try{
+    const sources=sourceIds.map(sourceId=>state.sources.find(source=>source.id===sourceId)).filter(Boolean);
+    const sourceSnapshots=await Promise.all(sources.map(async source=>({sourceId:source.id,...await loadRepositoryResources(source)})));
+    const session=createMission({id:id(),request,target,sourceIds,sources,sourceSnapshots,resourceScope,routing});
+    const routeNote=mode==='auto'?'Automatic route recorded; model selection awaits a connected runtime.':mode==='provider'?`Provider preference recorded: ${providerName(provider)}; model selection awaits runtime.`:`Pinned model recorded: ${providerName(provider)} / ${model}; availability awaits runtime.`;
+    addSessionEvent(session,`Loaded ${sourceSnapshots.reduce((sum,snapshot)=>sum+snapshot.files.length,0)} resource file(s); repository commits are recorded on this mission.`);
+    addSessionEvent(session,`Skill repositories: ${sourceSummary(session)}.`);addSessionEvent(session,routeNote);
+    state.sessions.unshift(session);state.sessions=state.sessions.slice(0,100);save();renderSessions();
+    $('request-text').value='';$('request-feedback').textContent=`Mission plan prepared · ${sourceSnapshots.length} source snapshot(s) loaded · ${sourceSummary(session)}. Review the plan before approving; execution remains disconnected.`;
+    openSession(session.id);
+  }catch(error){$('request-feedback').textContent=`Mission was not created: ${error.message}`;}
+  finally{submit.disabled=false;}
 });
 $('source-form').addEventListener('submit',event=>{
   event.preventDefault();try{

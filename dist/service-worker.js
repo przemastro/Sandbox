@@ -1,4 +1,4 @@
-const CACHE='qa-orchestrator-shell-v9';
+const CACHE='qa-orchestrator-shell-v10';
 const SHELL=[
   './',
   './index.html',
@@ -6,6 +6,7 @@ const SHELL=[
   './orchestrator.css',
   './orchestrator.js',
   './orchestration-core.js',
+  './source-loader.js',
   './browser-runner.js',
   './android-bridge-client.js',
   './pwa.js',
