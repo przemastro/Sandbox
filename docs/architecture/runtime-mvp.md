@@ -6,7 +6,7 @@
 flowchart TD
   UI["Web / PWA host"] --> CORE["Provider-neutral mission core"]
   CORE --> PLAN["Reviewable plan and approval gate"]
-  SOURCES["External skills and QA knowledge repos"] --> REFS["Configured source refs"]
+  SOURCES["External skills and QA knowledge repos"] --> REFS["Commit-pinned source snapshots"]
   REFS --> CORE
   GATE["Human decision"] --> CORE
   CORE -. "future adapter contract" .-> MODELS["OpenAI · Copilot · Claude · other models"]
@@ -19,7 +19,8 @@ The host remains the control surface. `orchestration-core.js` owns the provider-
 ## Implemented in this MVP
 
 - Creating a reviewable mission plan from the request and target.
-- Recording configured source metadata and refs on the mission.
+- Loading `catalog.yaml`, its referenced skill/workflow files and selected QA knowledge Markdown from a public GitHub repository.
+- Resolving the configured branch/tag to an immutable commit SHA; recording commit SHA, file SHAs, resource paths, and content with the mission.
 - Explicit approve/reject gate with an append-only decision event.
 - A machine-readable lifecycle state separate from the display label.
 - Honest plan states for missing target, unchecked sources, model runtime, execution and evidence persistence.
@@ -27,7 +28,6 @@ The host remains the control surface. `orchestration-core.js` owns the provider-
 
 ## Not connected yet
 
-- Fetching and validating skill/workflow manifests and file contents from external repositories.
 - Provider catalog, model selection, credentials and model invocation.
 - Workflow execution coordinated across adapters.
 - Durable server-side run/event/evidence storage and cross-device history.
@@ -37,8 +37,15 @@ Approval records permission to proceed with the reviewed scope. It does not star
 
 ## Next vertical slices
 
-1. Define and validate versioned skill/workflow manifests; fetch selected repositories and pin resolved commit SHAs (today only the configured ref is recorded).
-2. Introduce a server-side run store and append-only event API. Migrate local draft history without discarding it.
-3. Add model-provider and host-runtime adapter contracts; expose capabilities and route only after checking workflow requirements.
-4. Execute one read-only Level 1 workflow through a selected bridge, with time, origin and action limits.
-5. Add evidence capture, resumable run state and approval gates for scope/risk changes.
+1. Introduce a server-side run store and append-only event API. Migrate local browser history without discarding it.
+2. Add model-provider and host-runtime adapter contracts; expose capabilities and route only after checking workflow requirements.
+3. Execute one read-only Level 1 workflow through a selected bridge, with time, origin and action limits.
+4. Add evidence capture, resumable run state and approval gates for scope/risk changes.
+
+## Source loading constraints
+
+- The loader currently supports public GitHub repositories and expects `catalog.yaml` or `catalog.yml` for skill repositories. Private repository authentication is intentionally not present in the browser.
+- A catalog entry must have a unique ID, version, safe relative path and an existing text file. Skill/workflow content is capped at 160 KB per file and 200 KB per mission snapshot.
+- Knowledge files are read only from `knowledge/`, `lessons/`, or `applications/` Markdown folders.
+- Source text is stored in the browser mission record as inert reference material. It is not executed, and the loader does not grant it adapter or filesystem permissions.
+- GitHub API rate limits may block repeated uncached loads. A later host-side source service should provide credentials, caching, policy enforcement and audit logs.
