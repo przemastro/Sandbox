@@ -39,7 +39,7 @@
         <div class="hero-mark" aria-hidden="true"><span>REQUEST</span><i>→</i><b>RUN</b></div>
       </section>
       <section class="panel request-panel">
-        <div class="panel-head"><div><h2>New QA mission</h2><p>Give your assistant a target and a goal. Current build saves the request as a draft.</p></div><span id="runtime-status" class="status-pill status-planned">Draft mode</span></div>
+        <div class="panel-head"><div><h2>New QA mission</h2><p>Describe the goal. The Assistant prepares a reviewable plan and waits for your decision at the scope gate.</p></div><span id="runtime-status" class="status-pill status-planned">Plan review</span></div>
         <form id="request-form" class="request-form">
           <label for="request-text">What should I test?</label>
           <textarea id="request-text" rows="4" placeholder="For example: explore the registration flow, identify risks, and prepare Smoke scenarios for my review…" required></textarea>
@@ -50,7 +50,7 @@
             <div id="provider-field" class="request-field" hidden><label for="request-provider">Provider or runtime</label><select id="request-provider"><option value="openai">OpenAI API</option><option value="github-copilot">GitHub Copilot</option><option value="claude-code">Claude Code</option><option value="anthropic">Anthropic API</option><option value="google">Google Gemini API</option><option value="custom">Other / compatible provider</option></select></div>
             <div id="model-field" class="request-field" hidden><label for="request-model">Exact model ID</label><input id="request-model" type="text" placeholder="Enter the model ID" autocomplete="off"></div>
           </div><p id="routing-hint" class="routing-hint" role="status">The router will use skill requirements to choose a compatible model when a runtime is connected.</p></details>
-          <div class="request-actions"><p id="request-feedback" role="status">No orchestration runtime is connected. Saving creates a local mission draft; it does not start a test run.</p><button class="primary" type="submit">Save QA mission draft</button></div>
+          <div class="request-actions"><p id="request-feedback" role="status">Plans and decisions are saved in this browser. Model execution and server-side evidence storage are not connected yet.</p><button class="primary" type="submit">Prepare mission plan</button></div>
         </form>
       </section>
       <section class="panel decision-boundary">

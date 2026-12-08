@@ -1,5 +1,6 @@
 import {browserCommand} from './browser-runner.js';
 import {androidBridgeCommand,androidBridgeConnected,connectAndroidBridge,disconnectAndroidBridge,onAndroidBridge} from './android-bridge-client.js';
+import {createMission,decideMissionGate} from './orchestration-core.js';
 
 const $=id=>document.getElementById(id);
 const storageKey='qa-orchestrator.host.v1';
@@ -53,6 +54,37 @@ function renderLogs(adapter){
 function addSessionEvent(session,message,status='info'){
   session.events??=[];
   session.events.unshift({at:new Date().toISOString(),message,status});
+}
+function renderMissionPlan(session,body){
+  const plan=document.createElement('section');plan.className='mission-plan';
+  const heading=document.createElement('h3');heading.textContent='Proposed mission plan';plan.append(heading);
+  const list=document.createElement('ol');list.className='mission-plan-steps';
+  for(const step of session.plan?.steps??[]){
+    const item=document.createElement('li');item.dataset.state=step.state;
+    const title=document.createElement('strong');title.textContent=step.title;
+    const detail=document.createElement('small');detail.textContent=step.detail;
+    const stateLabel=document.createElement('span');stateLabel.className='plan-step-state';stateLabel.textContent=step.state;
+    item.append(title,stateLabel,detail);list.append(item);
+  }
+  plan.append(list);
+  if(session.gate?.status==='pending'){
+    const gate=document.createElement('div');gate.className='mission-gate';
+    const copy=document.createElement('p');copy.textContent='Review the scope above. Approval records your decision; it does not start execution.';
+    const actions=document.createElement('div');actions.className='button-row';
+    const approve=document.createElement('button');approve.type='button';approve.className='primary';approve.textContent='Approve plan';
+    approve.onclick=()=>decideSession(session.id,'approve');
+    const reject=document.createElement('button');reject.type='button';reject.className='secondary';reject.textContent='Reject plan';
+    reject.onclick=()=>decideSession(session.id,'reject');
+    actions.append(approve,reject);gate.append(copy,actions);plan.append(gate);
+  }
+  body.append(plan);
+}
+function decideSession(sessionId,decision){
+  const index=state.sessions.findIndex(item=>item.id===sessionId);if(index<0)return;
+  try{
+    state.sessions[index]=decideMissionGate(state.sessions[index],decision);
+    save();renderSessions();openSession(sessionId);
+  }catch(error){$('request-feedback').textContent=error.message;}
 }
 function renderResourceScope(){
   const scope=state.resourceScope||{mode:'all',sourceIds:[]};
@@ -157,7 +189,7 @@ function openSession(sessionId){
   const target=document.createElement('p');target.textContent=session.target?`Target: ${session.target}`:'No target application';
   const events=document.createElement('div');events.className='session-events';
   for(const entry of session.events??[]){const item=document.createElement('div');item.className='session-event';item.textContent=`${time(new Date(entry.at))} · ${entry.message}`;events.append(item);}
-  body.append(request,target,events);location.hash='#history';
+  body.append(request,target);renderMissionPlan(session,body);body.append(events);location.hash='#history';
 }
 function renderBrowserPreview(snapshot){
   browserSnapshot=snapshot;
@@ -279,11 +311,12 @@ $('request-form').addEventListener('submit',event=>{
   const mode=$('request-routing').value;const provider=mode==='auto'?'':$('request-provider').value;const model=mode==='pinned'?$('request-model').value.trim():'';
   const routing={mode,provider,model,decision:{status:'pending',reason:'No orchestration runtime is connected; skill requirements have not been loaded.'}};
   const sourceIds=selectedSourceIds();const resourceScope={mode:$('use-all-sources').checked?'all':'selected',sourceIds};state.resourceScope=resourceScope;
-  const session={id:id(),createdAt:new Date().toISOString(),request,target,sourceIds,resourceScope,routing,status:'Draft',events:[]};
-  const routeNote=mode==='auto'?'Automatic route pending skill requirements and runtime.':mode==='provider'?`Provider preference saved: ${providerName(provider)}; model selection awaits runtime.`:`Pinned model requested: ${providerName(provider)} / ${model}; availability awaits runtime.`;
+  const session=createMission({id:id(),request,target,sourceIds,sources:state.sources,resourceScope,routing});
+  const routeNote=mode==='auto'?'Automatic route recorded; model selection awaits a connected runtime.':mode==='provider'?`Provider preference recorded: ${providerName(provider)}; model selection awaits runtime.`:`Pinned model recorded: ${providerName(provider)} / ${model}; availability awaits runtime.`;
   addSessionEvent(session,`Skill repositories: ${sourceSummary(session)}.`);addSessionEvent(session,routeNote);
   state.sessions.unshift(session);state.sessions=state.sessions.slice(0,100);save();renderSessions();
-  $('request-text').value='';$('request-feedback').textContent=`QA mission draft saved · ${sourceSummary(session)} · ${routingSummary(routing)}. No test run has started because the orchestration runtime is not connected.`;
+  $('request-text').value='';$('request-feedback').textContent=`Mission plan prepared for review · ${sourceSummary(session)} · ${routingSummary(routing)}. Approving the plan records a gate decision; execution remains disconnected.`;
+  openSession(session.id);
 });
 $('source-form').addEventListener('submit',event=>{
   event.preventDefault();try{

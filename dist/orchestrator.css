@@ -93,6 +93,16 @@
 .session-detail-body { display: grid; gap: 12px; padding: 15px; }
 .session-request { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--well); white-space: pre-wrap; }
 .session-events { display: grid; gap: 6px; }
+.mission-plan { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.mission-plan h3 { margin: 0; font-size: 1rem; }
+.mission-plan-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mission-plan-steps li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
+.mission-plan-steps li small { grid-column: 1 / -1; color: var(--muted); line-height: 1.45; }
+.plan-step-state { align-self: center; color: var(--muted); font-size: .75rem; text-transform: uppercase; }
+.mission-plan-steps li[data-state="awaiting-approval"] { border-color: #e4ad55; }
+.mission-plan-steps li[data-state="not-connected"], .mission-plan-steps li[data-state="blocked"] { opacity: .72; }
+.mission-gate { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.mission-gate p { margin: 0; color: var(--muted); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px; border-bottom: 1px solid var(--line); }
 .setting-row:last-child { border-bottom: 0; }
 .setting-row span { display: grid; gap: 2px; }
