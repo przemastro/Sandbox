@@ -5,7 +5,6 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
-import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
@@ -14,11 +13,23 @@ import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executor
 
 class PhoneAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() { current = this }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val openedPackage = event.packageName?.toString() ?: return
+        if (openedPackage != "com.android.chrome" &&
+            openedPackage != packageName &&
+            !openedPackage.startsWith("com.android.systemui") &&
+            !openedPackage.contains("launcher", ignoreCase = true) &&
+            !openedPackage.contains("inputmethod", ignoreCase = true)
+        ) {
+            targetPackage = openedPackage
+        }
+    }
+
     override fun onInterrupt() { }
     override fun onDestroy() {
         if (current === this) current = null
@@ -84,14 +95,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         val root = target?.first
         val bounds = target?.second
         if (root == null || bounds == null) {
-            done(null, "Chrome is not visible. Put Orchestrator and Chrome side by side in Android split-screen, then refresh the screen.")
+            done(null, "Target app is not visible. Put QA Orchestrator and the target app side by side in Android split-screen, then refresh the preview.")
             return
         }
         val tree = JSONArray()
-        if (root != null) collectNodes(root, "0", tree, 0)
+        collectNodes(root, "0", tree, 0)
         val result = JSONObject()
-            .put("packageName", root?.packageName?.toString() ?: "")
-            .put("window", root?.className?.toString() ?: "")
+            .put("packageName", root.packageName?.toString() ?: "")
+            .put("window", root.className?.toString() ?: "")
             .put("url", lastUrl)
             .put("nodes", tree)
             .put("width", bounds.width())
@@ -124,14 +135,16 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun targetWindow(): Pair<AccessibilityNodeInfo, Rect>? {
-        val expectedHost = try { lastUrl?.let { java.net.URL(it).host } } catch (_: Exception) { null }
+        val target = targetPackage
         val candidates = (windows ?: emptyList()).mapNotNull { window ->
             val root = window.root ?: return@mapNotNull null
-            if (root.packageName?.toString() != "com.android.chrome") return@mapNotNull null
             val bounds = Rect().also(window::getBoundsInScreen)
             if (bounds.isEmpty) return@mapNotNull null
+            val pkg = root.packageName?.toString() ?: return@mapNotNull null
+            if (target != null && pkg != target) return@mapNotNull null
+            if (target == null && pkg != "com.android.chrome") return@mapNotNull null
             val summary = nodeSummary(root).lowercase()
-            Triple(root, bounds, if (expectedHost != null && summary.contains(expectedHost.lowercase())) 2 else 1)
+            Triple(root, bounds, if (lastUrl != null && summary.contains(try { java.net.URL(lastUrl!!).host.lowercase() } catch (_: Exception) { "" })) 2 else 1)
         }
         return candidates.maxByOrNull { it.third }?.let { it.first to it.second }
     }
@@ -170,5 +183,6 @@ class PhoneAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var current: PhoneAccessibilityService? = null
         @Volatile var lastUrl: String? = null
+        @Volatile private var targetPackage: String? = null
     }
 }
