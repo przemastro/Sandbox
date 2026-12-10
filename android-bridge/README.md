@@ -15,9 +15,10 @@ The adapter can open an HTTPS URL in Chrome, capture the selected app's visible 
 
 ## Native app preview on one phone
 
-1. Open the Android app you want to test once. The Bridge remembers it as the target app.
-2. Put QA Orchestrator in Chrome and that target app side by side using Android split-screen.
-3. In Orchestrator, use **Refresh Preview**. The preview is cropped to the target app's visible split-screen window. Tapping the preview sends a tap to that position.
-4. Keep both apps visible while controlling the target app. If the target app is not visible, the Bridge asks you to arrange split-screen and refresh again.
+1. Open the Android app you want to test once. The Bridge remembers only the most recently opened native app as the target.
+2. In Orchestrator's **Android Bridge** panel, refresh the **Last used native Android app** selector and choose the detected app.
+3. Put QA Orchestrator in Chrome and the target app side by side using Android split-screen.
+4. Use **Refresh preview**. The preview should show the target app's visible split-screen window; tapping it sends a tap to that position.
+5. Keep both apps visible while controlling the target app. If it is not visible, arrange split-screen and refresh again.
 
-Chrome remains the default target until another Android app is opened. The Bridge does not read page JavaScript or the full DOM. Chrome on Android does not expose the desktop extension API. Accessibility-based controls require the Android accessibility service to be enabled.
+The selector contains the last app detected by the accessibility service; it does not enumerate the phone's installed apps. Chrome remains the default when no native app target has been selected. The Bridge does not read page JavaScript or the full DOM. Chrome on Android does not expose the desktop extension API. Accessibility-based controls require the Android accessibility service to be enabled.
