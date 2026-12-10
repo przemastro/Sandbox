@@ -8,22 +8,60 @@ import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executor
+import java.security.MessageDigest
 
 class PhoneAccessibilityService : AccessibilityService() {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var activeExploration: Exploration? = null
+
+    private data class ExploreFrame(val fingerprint: String, val attempted: MutableSet<String> = mutableSetOf())
+    private data class Candidate(val node: AccessibilityNodeInfo, val label: String, val key: String)
+    private data class Exploration(
+        val runId: String,
+        val packageName: String,
+        val maxScreens: Int,
+        val maxInteractions: Int,
+        val onProgress: (JSONObject) -> Unit,
+        val onScreen: (JSONObject) -> Unit,
+        val onFinished: (JSONObject?, String?) -> Unit,
+        val frames: MutableMap<String, ExploreFrame> = linkedMapOf(),
+        val stack: MutableList<ExploreFrame> = mutableListOf(),
+        var screenCount: Int = 0,
+        var interactionCount: Int = 0,
+        var visibilityRetries: Int = 0,
+        var waitingForUiChange: Boolean = false,
+        val startedAt: Long = SystemClock.elapsedRealtime()
+    )
+
     override fun onServiceConnected() {
         current = this
         targetPackage = getSharedPreferences("bridge", MODE_PRIVATE).getString("target_package", null)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
+        val run = activeExploration
+        if (run != null && run.waitingForUiChange && event.packageName?.toString() == run.packageName &&
+            event.eventType in setOf(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        ) {
+            mainHandler.removeCallbacksAndMessages(run)
+            mainHandler.postAtTime({
+                if (activeExploration === run) {
+                    run.waitingForUiChange = false
+                    advanceExploration(run)
+                }
+            }, run, SystemClock.uptimeMillis() + 450)
+        }
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val openedPackage = event.packageName?.toString() ?: return
         if (openedPackage != "com.android.chrome" &&
             openedPackage != applicationContext.packageName &&
@@ -49,6 +87,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
     override fun onInterrupt() { }
     override fun onDestroy() {
+        activeExploration?.let { finishExploration(it, "The Android accessibility service stopped during exploration.") }
         if (current === this) current = null
         super.onDestroy()
     }
@@ -97,6 +136,187 @@ class PhoneAccessibilityService : AccessibilityService() {
         return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
     }
 
+    fun startExploration(
+        runId: String,
+        packageName: String,
+        maxScreens: Int,
+        maxInteractions: Int,
+        onProgress: (JSONObject) -> Unit,
+        onScreen: (JSONObject) -> Unit,
+        onFinished: (JSONObject?, String?) -> Unit
+    ): String? {
+        if (activeExploration != null) return "An Android exploration is already running."
+        if (packageName.isBlank() || packageName != targetPackage) return "Choose the target Android app before starting exploration."
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            ?: return "Android cannot launch the selected app. Reopen it once, then select it again."
+        val run = Exploration(runId, packageName, maxScreens.coerceIn(1, 8), maxInteractions.coerceIn(0, 12), onProgress, onScreen, onFinished)
+        activeExploration = run
+        onProgress(JSONObject().put("kind", "status").put("message", "Opening the selected app on the phone…"))
+        try {
+            launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            startActivity(launchIntent)
+            run.waitingForUiChange = true
+            scheduleExploration(run, 1200)
+            return null
+        } catch (error: Exception) {
+            activeExploration = null
+            mainHandler.removeCallbacksAndMessages(run)
+            return "Could not open the selected app: ${error.message ?: "Android refused the launch."}"
+        }
+    }
+
+    fun stopExploration(): Boolean {
+        val run = activeExploration ?: return false
+        finishExploration(run, "Stopped by the user.")
+        return true
+    }
+
+    private fun scheduleExploration(run: Exploration, delayMs: Long) {
+        mainHandler.removeCallbacksAndMessages(run)
+        mainHandler.postAtTime({ if (activeExploration === run) advanceExploration(run) }, run, SystemClock.uptimeMillis() + delayMs)
+    }
+
+    private fun advanceExploration(run: Exploration) {
+        if (activeExploration !== run) return
+        if (SystemClock.elapsedRealtime() - run.startedAt > 90_000) {
+            finishExploration(run, "Exploration reached its 90-second limit.")
+            return
+        }
+        if (run.screenCount >= run.maxScreens || run.interactionCount >= run.maxInteractions) {
+            finishExploration(run, null)
+            return
+        }
+        snapshot(true) { result, error ->
+            if (activeExploration !== run) return@snapshot
+            if (result == null) {
+                if (run.visibilityRetries++ < 10) {
+                    run.waitingForUiChange = true
+                    scheduleExploration(run, 550)
+                } else finishExploration(run, error ?: "The selected app did not become visible.")
+                return@snapshot
+            }
+            run.visibilityRetries = 0
+            if (result.optString("packageName") != run.packageName) {
+                finishExploration(run, "Android switched away from the selected app. The run stopped safely.")
+                return@snapshot
+            }
+            val nodes = result.optJSONArray("nodes") ?: JSONArray()
+            val fingerprint = fingerprint(result.optString("window"), nodes)
+            val existingFrame = run.frames[fingerprint]
+            val frame = existingFrame ?: ExploreFrame(fingerprint).also { run.frames[fingerprint] = it }
+            if (run.stack.lastOrNull()?.fingerprint != fingerprint) run.stack.add(frame)
+            if (existingFrame == null && run.screenCount < run.maxScreens) {
+                run.screenCount++
+                result.put("screenNumber", run.screenCount)
+                result.put("fingerprint", fingerprint)
+                run.onScreen(result)
+                run.onProgress(JSONObject().put("kind", "screen").put("message", "Captured screen ${run.screenCount}.").put("screenNumber", run.screenCount))
+            }
+            if (run.screenCount == 0) {
+                finishExploration(run, "The selected app screen could not be captured.")
+                return@snapshot
+            }
+            if (run.screenCount >= run.maxScreens) {
+                finishExploration(run, null)
+                return@snapshot
+            }
+            val root = targetWindow()?.first
+            if (root == null) {
+                run.waitingForUiChange = true
+                scheduleExploration(run, 500)
+                return@snapshot
+            }
+            val candidate = safeCandidates(root, run.packageName).firstOrNull { it.key !in frame.attempted }
+            if (candidate != null && run.interactionCount < run.maxInteractions) {
+                frame.attempted.add(candidate.key)
+                val clicked = candidate.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                if (clicked) {
+                    run.interactionCount++
+                    run.onProgress(JSONObject().put("kind", "step").put("message", "Tapped ${candidate.label}.").put("interactionCount", run.interactionCount))
+                    run.waitingForUiChange = true
+                    scheduleExploration(run, 1100)
+                } else scheduleExploration(run, 100)
+                return@snapshot
+            }
+            if (run.stack.size > 1) {
+                if (run.stack.lastOrNull()?.fingerprint == fingerprint) run.stack.removeAt(run.stack.lastIndex)
+                run.onProgress(JSONObject().put("kind", "step").put("message", "Returning to the previous screen."))
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                run.waitingForUiChange = true
+                scheduleExploration(run, 850)
+            } else finishExploration(run, null)
+        }
+    }
+
+    private fun safeCandidates(root: AccessibilityNodeInfo, packageName: String): List<Candidate> {
+        val candidates = mutableListOf<Candidate>()
+        val visibleBounds = targetWindow()?.second ?: return emptyList()
+        val blocked = Regex("\\b(delete|remove|buy|purchase|checkout|pay|payment|send|submit|save|publish|upload|reset|logout|log out|sign out|sign in|login|approve|confirm|cancel|revoke|unsubscribe|order|place order|track|start hike|check in|post|share|permission|grant access|allow access|accept terms|create account|register|zapisz|wyślij|opublikuj|zapłać|kup|usuń|wyloguj|zaloguj|potwierdź|anuluj)\\b", RegexOption.IGNORE_CASE)
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 14 || candidates.size >= 80) return
+            if (node.packageName?.toString() == packageName && node.isVisibleToUser && node.isClickable && node.isEnabled &&
+                !node.isEditable && !node.isPassword && !node.isCheckable
+            ) {
+                val label = accessibleLabel(node).replace(Regex("\\s+"), " ").trim().take(100)
+                if (label.isNotBlank() && !blocked.containsMatchIn(label)) {
+                    val bounds = Rect().also(node::getBoundsInScreen)
+                    val visible = Rect(bounds)
+                    if (visible.intersect(visibleBounds) && !visible.isEmpty) {
+                        val key = listOf(node.viewIdResourceName.orEmpty(), label.lowercase(), bounds.left, bounds.top, bounds.right, bounds.bottom).joinToString("|")
+                        candidates.add(Candidate(node, label, key))
+                    }
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+        visit(root, 0)
+        return candidates
+    }
+
+    private fun accessibleLabel(node: AccessibilityNodeInfo, depth: Int = 0): String {
+        val direct = (node.text ?: node.contentDescription ?: "").toString().trim()
+        if (direct.isNotEmpty()) return direct
+        if (depth >= 3) return node.viewIdResourceName?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val childLabel = accessibleLabel(child, depth + 1)
+            if (childLabel.isNotBlank()) return childLabel
+        }
+        return node.viewIdResourceName?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
+    }
+
+    private fun fingerprint(window: String, nodes: JSONArray): String {
+        val stableNodes = JSONArray()
+        for (index in 0 until nodes.length()) {
+            val node = nodes.optJSONObject(index) ?: continue
+            stableNodes.put(JSONArray()
+                .put(node.optString("text"))
+                .put(node.optString("description"))
+                .put(node.optString("className"))
+                .put(node.optString("viewId"))
+                .put(node.optBoolean("clickable"))
+                .put(node.optBoolean("checked"))
+                .put(node.optBoolean("selected")))
+        }
+        val bytes = MessageDigest.getInstance("SHA-256").digest((window + stableNodes.toString()).toByteArray())
+        return bytes.take(12).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun finishExploration(run: Exploration, error: String?) {
+        if (activeExploration !== run) return
+        mainHandler.removeCallbacksAndMessages(run)
+        activeExploration = null
+        val result = JSONObject()
+            .put("runId", run.runId)
+            .put("screenCount", run.screenCount)
+            .put("interactionCount", run.interactionCount)
+            .put("durationMs", SystemClock.elapsedRealtime() - run.startedAt)
+        run.onFinished(result, error)
+    }
+
     private fun findEditable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         if (node.isFocused && (node.isEditable || node.className?.contains("EditText") == true)) return node
         for (index in 0 until node.childCount) {
@@ -112,7 +332,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val root = target?.first
         val bounds = target?.second
         if (root == null || bounds == null) {
-            done(null, "Target app is not visible. Put QA Orchestrator and the target app side by side in Android split-screen, then refresh the preview.")
+            done(null, "Target app is not visible. Select the app, then start a full-screen exploration.")
             return
         }
         val tree = JSONArray()
@@ -120,6 +340,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val result = JSONObject()
             .put("packageName", root?.packageName?.toString() ?: "")
             .put("window", root?.className?.toString() ?: "")
+            .put("capturedAt", System.currentTimeMillis())
             .put("url", lastUrl)
             .put("nodes", tree)
             .put("width", bounds.width())
@@ -137,12 +358,18 @@ class PhoneAccessibilityService : AccessibilityService() {
                     val screenRect = Rect(bounds.left, bounds.top, bounds.right, bounds.bottom)
                     screenRect.intersect(0, 0, bitmap.width, bitmap.height)
                     val cropped = Bitmap.createBitmap(bitmap, screenRect.left, screenRect.top, screenRect.width(), screenRect.height())
+                    val maxDimension = 1000
+                    val scale = minOf(1f, maxDimension.toFloat() / maxOf(cropped.width, cropped.height))
+                    val output = if (scale < 1f) Bitmap.createScaledBitmap(cropped, (cropped.width * scale).toInt().coerceAtLeast(1), (cropped.height * scale).toInt().coerceAtLeast(1), true) else cropped
+                    val outputWidth = output.width
+                    val outputHeight = output.height
                     val bytes = ByteArrayOutputStream()
-                    cropped.compress(Bitmap.CompressFormat.JPEG, 70, bytes)
+                    output.compress(Bitmap.CompressFormat.JPEG, 55, bytes)
+                    if (output !== cropped) output.recycle()
                     cropped.recycle()
                     bitmap.recycle()
                     result.put("screenshot", "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP))
-                    result.put("width", screenRect.width()).put("height", screenRect.height())
+                    result.put("width", outputWidth).put("height", outputHeight)
                     done(result, null)
                 } catch (_: Exception) { done(null, "Could not encode the Android screen capture.") }
                 finally { buffer.close() }
@@ -189,6 +416,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             .put("clickable", node.isClickable)
             .put("editable", node.isEditable)
             .put("enabled", node.isEnabled)
+            .put("checked", node.isChecked)
+            .put("selected", node.isSelected)
             .put("bounds", JSONArray().put(bounds.left).put(bounds.top).put(bounds.right).put(bounds.bottom))
         if (node.viewIdResourceName != null) item.put("viewId", node.viewIdResourceName.take(140))
         if (text.isNotEmpty() || description.isNotEmpty() || node.isClickable || node.isEditable) list.put(item)
