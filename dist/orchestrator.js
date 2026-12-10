@@ -288,11 +288,25 @@ async function selectRecentAndroidApp(){
 }
 async function connectAndroid(){
   const code=$('android-pair-code').value.trim();
-  try{await logged('android','Pair phone',()=>connectAndroidBridge(code));}
-  catch(error){setStatus($('android-status'),'error','Connection failed');return;}
-  $('android-pair-code').value='';setAndroidControls(true);
-  await refreshRecentAndroidApps().catch(()=>{});
-  await androidAction('screen','Capture phone screen').catch(()=>{});
+  const feedback=$('android-connection-feedback');
+  feedback.textContent='Connecting to Android Bridge…';
+  try{
+    await logged('android','Pair phone',()=>connectAndroidBridge(code));
+  }catch(error){
+    setStatus($('android-status'),'error','Connection failed');
+    feedback.textContent=error?.message||'Connection failed for an unknown reason. Check the Android adapter log for details.';
+    return;
+  }
+  $('android-pair-code').value='';
+  setAndroidControls(true);
+  feedback.textContent='Connected. Loading recent apps and phone screen…';
+  await refreshRecentAndroidApps().catch(error=>addLog('android','Could not load recent apps: '+(error?.message||'unknown error'),'error'));
+  try{
+    await androidAction('screen','Capture phone screen');
+    feedback.textContent='Connected to Android Bridge.';
+  }catch(error){
+    feedback.textContent='Connected, but the phone screen could not be read: '+(error?.message||'unknown error');
+  }
 }
 function repoDetails(value){
   const url=new URL(value);if(url.protocol!=='https:'||url.hostname!=='github.com')throw new Error('Enter a GitHub repository URL.');
