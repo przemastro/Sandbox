@@ -18,14 +18,19 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
     private val paired = ConcurrentHashMap.newKeySet<WebSocket>()
     private val explorationReportLock = Any()
 
-    override fun onStart() { }
+    var listenerState: (String?) -> Unit = {}
+    override fun onStart() { listenerState(null) }
     override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {
         if (handshake.getFieldValue("Origin") != ORIGIN || handshake.resourceDescriptor != "/bridge") {
             conn.close(1008, "Origin rejected")
         }
     }
     override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) { paired.remove(conn) }
-    override fun onError(conn: WebSocket?, ex: Exception) { }
+    override fun onError(conn: WebSocket?, ex: Exception) {
+        if (conn == null && (ex is java.io.IOException || ex is SecurityException)) {
+            listenerState(ex.message ?: ex.javaClass.simpleName)
+        }
+    }
     override fun onMessage(conn: WebSocket, message: String) {
         try {
             val request = JSONObject(message)
