@@ -4,6 +4,7 @@ import android.content.Context
 import org.java_websocket.WebSocket
 import org.java_websocket.handshake.ClientHandshake
 import org.java_websocket.server.WebSocketServer
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -48,25 +49,30 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
     private fun dispatch(conn: WebSocket, request: JSONObject) {
         val id = request.optString("requestId")
         when (request.optString("type")) {
-            "target-app" -> {
+            "recent-apps" -> {
                 val prefs = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
-                val target = prefs.getString("target_package", PhoneAccessibilityService.targetPackage).orEmpty()
-                if (target.isBlank()) {
-                    respond(conn, id, true, JSONObject().put("packageName", "").put("label", "No native app detected yet."))
-                } else {
+                val selected = prefs.getString("target_package", PhoneAccessibilityService.targetPackage).orEmpty()
+                val recent = try { JSONArray(prefs.getString("recent_native_apps", "[]")) } catch (_: Exception) { JSONArray() }
+                if (selected.isNotBlank() && (0 until recent.length()).none { recent.optString(it) == selected }) recent.put(selected)
+                val apps = JSONArray()
+                for (index in 0 until recent.length()) {
+                    val target = recent.optString(index)
+                    if (target.isBlank() || target == appContext.packageName || target == "com.android.chrome") continue
                     val label = try {
                         val info = appContext.packageManager.getApplicationInfo(target, 0)
                         appContext.packageManager.getApplicationLabel(info).toString()
                     } catch (_: Exception) { target }
-                    respond(conn, id, true, JSONObject().put("packageName", target).put("label", label))
+                    apps.put(JSONObject().put("packageName", target).put("label", label))
                 }
+                respond(conn, id, true, JSONObject().put("apps", apps).put("selectedPackage", selected))
             }
             "select-app" -> {
                 val target = request.optString("packageName").trim()
                 val prefs = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
-                val detected = prefs.getString("target_package", PhoneAccessibilityService.targetPackage).orEmpty()
-                if (target.isBlank() || target != detected || target == appContext.packageName || target == "com.android.chrome") {
-                    respond(conn, id, false, error = "Choose the latest detected native Android app.")
+                val recent = try { JSONArray(prefs.getString("recent_native_apps", "[]")) } catch (_: Exception) { JSONArray() }
+                val wasRecentlySeen = (0 until recent.length()).any { recent.optString(it) == target }
+                if (target.isBlank() || !wasRecentlySeen || target == appContext.packageName || target == "com.android.chrome") {
+                    respond(conn, id, false, error = "Choose a recently detected native Android app.")
                 } else {
                     prefs.edit().putString("target_package", target).apply()
                     PhoneAccessibilityService.selectTargetPackage(target)
