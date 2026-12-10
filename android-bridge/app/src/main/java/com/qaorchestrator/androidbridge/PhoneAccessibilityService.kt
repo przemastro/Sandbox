@@ -258,7 +258,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 !node.isEditable && !node.isPassword && !node.isCheckable
             ) {
                 val label = accessibleLabel(node).replace(Regex("\\s+"), " ").trim().take(100)
-                if (label.isNotBlank() && !blocked.containsMatchIn(label)) {
+                val semanticId = node.viewIdResourceName.orEmpty().substringAfterLast('/').replace(Regex("([a-z])([A-Z])"), "$1 $2")
+                if (label.isNotBlank() && !blocked.containsMatchIn(label) && !blocked.containsMatchIn(semanticId)) {
                     val bounds = Rect().also(node::getBoundsInScreen)
                     val visible = Rect(bounds)
                     if (visible.intersect(visibleBounds) && !visible.isEmpty) {
@@ -279,13 +280,13 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun accessibleLabel(node: AccessibilityNodeInfo, depth: Int = 0): String {
         val direct = (node.text ?: node.contentDescription ?: "").toString().trim()
         if (direct.isNotEmpty()) return direct
-        if (depth >= 3) return node.viewIdResourceName?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
+        if (depth >= 3) return ""
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
             val childLabel = accessibleLabel(child, depth + 1)
             if (childLabel.isNotBlank()) return childLabel
         }
-        return node.viewIdResourceName?.substringAfterLast('/')?.replace('_', ' ').orEmpty()
+        return ""
     }
 
     private fun fingerprint(window: String, nodes: JSONArray): String {
