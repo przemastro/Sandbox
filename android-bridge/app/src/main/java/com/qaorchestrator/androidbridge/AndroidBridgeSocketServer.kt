@@ -10,11 +10,13 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
 
 class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServer(
     InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT)
 ) {
     private val paired = ConcurrentHashMap.newKeySet<WebSocket>()
+    private val explorationReportLock = Any()
 
     override fun onStart() { }
     override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {
@@ -100,6 +102,12 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
             }
             "screen" -> snapshot(conn, id, true)
             "inspect" -> snapshot(conn, id, false)
+            "run-exploration" -> startExploration(conn, id, request)
+            "exploration-result" -> explorationResult(conn, id, request.optString("runId"))
+            "stop-exploration" -> {
+                val stopped = PhoneAccessibilityService.current?.stopExploration() == true
+                respond(conn, id, true, JSONObject().put("stopped", stopped))
+            }
             "tap" -> {
                 val service = PhoneAccessibilityService.current
                 if (service == null) respond(conn, id, false, error = "Enable the accessibility service first.")
@@ -127,6 +135,116 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
             }
             else -> respond(conn, id, false, error = "Unsupported Android Bridge command.")
         }
+    }
+
+    private fun startExploration(conn: WebSocket, requestId: String, request: JSONObject) {
+        val service = PhoneAccessibilityService.current
+        if (service == null) {
+            respond(conn, requestId, false, error = "Enable the QA Android Bridge accessibility service first.")
+            return
+        }
+        val prefs = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+        val selected = prefs.getString("target_package", PhoneAccessibilityService.targetPackage).orEmpty()
+        val requested = request.optString("packageName", selected).trim()
+        if (selected.isBlank() || requested != selected) {
+            respond(conn, requestId, false, error = "Choose the target app in Orchestrator before starting exploration.")
+            return
+        }
+        val maxScreens = request.optInt("maxScreens", 8).coerceIn(1, 8)
+        val maxInteractions = request.optInt("maxInteractions", 12).coerceIn(0, 12)
+        val runId = UUID.randomUUID().toString()
+        val label = try {
+            appContext.packageManager.getApplicationLabel(appContext.packageManager.getApplicationInfo(selected, 0)).toString()
+        } catch (_: Exception) { selected }
+        val report = JSONObject()
+            .put("runId", runId)
+            .put("packageName", selected)
+            .put("appLabel", label)
+            .put("status", "running")
+            .put("startedAt", System.currentTimeMillis())
+            .put("updatedAt", System.currentTimeMillis())
+            .put("revision", 0)
+            .put("maxScreens", maxScreens)
+            .put("maxInteractions", maxInteractions)
+            .put("screens", JSONArray())
+            .put("steps", JSONArray())
+        saveExplorationReport(report)
+        val startError = service.startExploration(
+            runId = runId,
+            packageName = selected,
+            maxScreens = maxScreens,
+            maxInteractions = maxInteractions,
+            onProgress = { event ->
+                synchronized(explorationReportLock) {
+                    val latest = currentReport(runId) ?: return@synchronized
+                    latest.getJSONArray("steps").put(event)
+                    latest.put("updatedAt", System.currentTimeMillis()).put("revision", latest.optInt("revision") + 1)
+                    saveExplorationReport(latest)
+                }
+                sendExplorationProgress(conn, runId, event)
+            },
+            onScreen = { screen ->
+                synchronized(explorationReportLock) {
+                    val latest = currentReport(runId) ?: return@synchronized
+                    latest.getJSONArray("screens").put(screen)
+                    latest.put("updatedAt", System.currentTimeMillis()).put("revision", latest.optInt("revision") + 1)
+                    saveExplorationReport(latest)
+                }
+                sendExplorationProgress(conn, runId, JSONObject()
+                    .put("kind", "screen")
+                    .put("message", "Captured screen ${screen.optInt("screenNumber")}.")
+                    .put("screenNumber", screen.optInt("screenNumber")))
+            },
+            onFinished = { summary, error ->
+                synchronized(explorationReportLock) {
+                    val latest = currentReport(runId) ?: return@synchronized
+                    latest.put("status", if (error == null) "completed" else "failed")
+                        .put("finishedAt", System.currentTimeMillis())
+                        .put("updatedAt", System.currentTimeMillis())
+                        .put("revision", latest.optInt("revision") + 1)
+                    if (summary != null) latest.put("summary", summary)
+                    if (error != null) latest.put("error", error)
+                    saveExplorationReport(latest)
+                }
+                sendExplorationProgress(conn, runId, JSONObject()
+                    .put("kind", if (error == null) "complete" else "error")
+                    .put("message", error ?: "Exploration completed."))
+            }
+        )
+        if (startError != null) {
+            val failed = currentReport(runId) ?: report
+            failed.put("status", "failed").put("error", startError).put("finishedAt", System.currentTimeMillis())
+            saveExplorationReport(failed)
+            respond(conn, requestId, false, error = startError)
+            return
+        }
+        respond(conn, requestId, true, JSONObject().put("runId", runId).put("status", "running").put("appLabel", label))
+    }
+
+    private fun explorationResult(conn: WebSocket, requestId: String, runId: String) {
+        val report = synchronized(explorationReportLock) { currentReport(runId) }
+        if (report == null) respond(conn, requestId, false, error = "No saved exploration report was found for this run.")
+        else respond(conn, requestId, true, JSONObject().put("report", report))
+    }
+
+    private fun sendExplorationProgress(conn: WebSocket, runId: String, event: JSONObject) {
+        if (!conn.isOpen) return
+        try {
+            conn.send(JSONObject().put("type", "exploration-progress").put("runId", runId).put("event", event).toString())
+        } catch (_: Exception) { }
+    }
+
+    private fun saveExplorationReport(report: JSONObject) {
+        appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+            .edit().putString("last_exploration_report", report.toString()).apply()
+    }
+
+    private fun currentReport(runId: String): JSONObject? {
+        val raw = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+            .getString("last_exploration_report", null) ?: return null
+        return try {
+            JSONObject(raw).takeIf { it.optString("runId") == runId }
+        } catch (_: Exception) { null }
     }
 
     private fun snapshot(conn: WebSocket, id: String, includeScreenshot: Boolean) {
