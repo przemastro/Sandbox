@@ -69,7 +69,7 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                 val service = PhoneAccessibilityService.current
                 if (service == null) respond(conn, id, false, error = "Enable the accessibility service first.")
                 else {
-                    val ok = service.tap(request.optFloat("x"), request.optFloat("y"))
+                    val ok = service.tap(request.optDouble("x").toFloat(), request.optDouble("y").toFloat())
                     respond(conn, id, ok, JSONObject().put("sent", ok), if (!ok) "Android rejected the tap gesture." else null)
                 }
             }
