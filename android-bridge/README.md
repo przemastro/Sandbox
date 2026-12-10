@@ -11,15 +11,17 @@ The Android Bridge is a phone-side adapter for QA Orchestrator. It exposes a sma
 
 ## Adapter actions
 
-The adapter can open an HTTPS URL in Chrome, capture the current screen, inspect visible accessibility nodes, tap a point, scroll, type into a focused accessible field, and go Back. The Orchestrator displays the preview and logs each request and response. The phone listens only on `127.0.0.1:47831`; pairing and control traffic stay on the phone.
+The adapter can open an HTTPS URL in Chrome, capture the current screen, inspect visible accessibility nodes, tap a point, scroll, type into a focused accessible field, and go Back. The phone listens only on `127.0.0.1:47831`; pairing and control traffic stay on the phone.
 
-For native-app control on one phone:
+For native-app exploration on one phone:
 
 1. Open the Android app you want to test once. The Bridge records up to eight most recently opened native apps observed through its Accessibility service; it does not request Usage Access or enumerate all installed apps.
 2. In Orchestrator's **Android Bridge** panel, refresh the recent-app list and choose the target.
-3. Keep the target app and QA Orchestrator in Chrome visible side by side in Android split-screen.
-4. Use **Refresh preview**. The Bridge previews the selected app's visible split-screen window; tapping the image sends a tap to that position.
+3. Tap **Explore selected app**. The Bridge brings the selected app to the foreground and performs a bounded exploration of labeled, enabled controls. The current limits are six screens, eight taps, and 90 seconds.
+4. The phone shows the app while the Bridge taps through it. Orchestrator collects screenshots, accessibility trees, and an action log. Return to Orchestrator after the run to review or export the report.
+
+The exploration skips controls whose visible labels match common high-impact actions such as payment, deletion, submission, sign-in, or permission grants. This label filter is a guardrail, not a guarantee; use a demo or test account and a non-production app. The run does not read page JavaScript or the full DOM.
 
 The Bridge remembers the selected target. A later app opened on the phone is added to the top of the recent list.
 
-The adapter does not read page JavaScript or the full DOM. Chrome on Android does not expose the desktop extension API. Accessibility-based controls require the Android accessibility service to be enabled.
+Accessibility-based controls require the Android accessibility service to be enabled. Manual **Refresh preview** still requires the selected app to be visible; full-screen exploration avoids keeping the Orchestrator panel and target app on screen at the same time.
