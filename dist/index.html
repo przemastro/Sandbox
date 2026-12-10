@@ -94,6 +94,7 @@
           <div class="panel-head"><div><h2>Android Bridge</h2><p>Paired phone connection</p></div><span id="android-status" class="status-pill status-planned">Not connected</span></div>
           <div class="adapter-controls">
             <label for="android-pair-code">Pairing code from Android Bridge</label><div class="pair-row"><input id="android-pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button id="android-connect" class="primary" type="button">Connect</button></div>
+            <p id="android-connection-feedback" class="form-feedback" role="status" aria-live="polite"></p>
             <label for="android-native-app">Recently used native app</label><div class="pair-row"><select id="android-native-app" disabled><option value="">Refresh recent apps</option></select><button id="android-target-refresh" class="secondary" type="button" disabled>Refresh apps</button></div><p id="android-target-hint" class="form-feedback" role="status">Only the eight most recently opened native apps detected by Accessibility are listed.</p>
             <label for="android-target">Target URL</label><input id="android-target" type="url" placeholder="https://app.example.com" autocomplete="url">
             <div class="button-row"><button id="android-open" class="primary" type="button" disabled>Open URL</button><button id="android-refresh" class="secondary" type="button" disabled>Refresh preview</button></div>
