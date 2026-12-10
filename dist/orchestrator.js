@@ -239,7 +239,8 @@ function renderAndroidPreview(snapshot){
   $('android-tree').textContent=snapshot?.tree||snapshot?.accessibility||'No screen captured yet.';
 }
 function setAndroidControls(connected){
-  for(const idName of ['android-open','android-refresh','android-back','android-scroll','android-disconnect','android-type'])$(idName).disabled=!connected;
+  for(const idName of ['android-open','android-refresh','android-back','android-scroll','android-disconnect','android-type','android-target-refresh'])$(idName).disabled=!connected;
+  $('android-native-app').disabled=!connected;
   setStatus($('android-status'),connected?'connected':'planned',connected?'Connected':'Not connected');
 }
 async function logged(adapter,label,action){
@@ -303,10 +304,41 @@ async function androidAction(type,label,fields={}){
   if(type==='screen'||type==='inspect')renderAndroidPreview(result);
   return result;
 }
+async function refreshAndroidTarget(){
+  if(!androidBridgeConnected())return;
+  const result=await logged('android','Refresh last-used native app',()=>androidBridgeCommand('target-app'));
+  const select=$('android-native-app');select.replaceChildren();
+  const packageName=result?.packageName||'';
+  const option=document.createElement('option');
+  if(packageName){
+    option.value=packageName;
+    option.textContent=`${result.label||packageName} · ${packageName}`;
+    select.disabled=false;
+    $('android-target-hint').textContent=`Last native app detected: ${result.label||packageName}. Keep it visible beside Orchestrator in split-screen.`;
+  }else{
+    option.value='';
+    option.textContent='No native app detected yet';
+    select.disabled=true;
+    $('android-target-hint').textContent='Open the Android app you want to test once, then refresh this selector.';
+  }
+  select.append(option);
+  return result;
+}
+async function selectAndroidTarget(){
+  const packageName=$('android-native-app').value;
+  if(!packageName)return;
+  const result=await logged('android','Select native app target',()=>androidBridgeCommand('select-app',{packageName}));
+  $('android-target-hint').textContent=`Target selected: ${result?.label||packageName}. Keep it visible beside Orchestrator in split-screen.`;
+  await androidAction('screen','Capture selected app screen');
+}
 async function connectAndroid(){
   const code=$('android-pair-code').value.trim();
-  try{await logged('android','Pair phone',()=>connectAndroidBridge(code));$('android-pair-code').value='';setAndroidControls(true);await androidAction('screen','Capture phone screen');}
-  catch(error){setStatus($('android-status'),'error','Connection failed');}
+  try{
+    await logged('android','Pair phone',()=>connectAndroidBridge(code));
+  }catch(error){setStatus($('android-status'),'error','Connection failed');return;}
+  $('android-pair-code').value='';setAndroidControls(true);
+  await refreshAndroidTarget().catch(()=>{});
+  await androidAction('screen','Capture phone screen').catch(()=>{});
 }
 function repoDetails(value){
   const url=new URL(value);if(url.protocol!=='https:'||url.hostname!=='github.com')throw new Error('Enter a GitHub repository URL.');
@@ -371,6 +403,8 @@ $('browser-focus').onclick=()=>focusBrowser();
 $('browser-finish').onclick=()=>finishBrowser();
 $('android-connect').onclick=()=>connectAndroid();
 $('android-open').onclick=async()=>{try{const url=cleanTarget($('android-target').value.trim());await androidAction('open','Open target URL',{url});await androidAction('screen','Capture phone screen');}catch(error){addLog('android',error.message,'error');}};
+$('android-target-refresh').onclick=()=>refreshAndroidTarget().catch(()=>{});
+$('android-native-app').addEventListener('change',()=>selectAndroidTarget().catch(()=>{}));
 $('android-refresh').onclick=()=>androidAction('screen','Capture phone screen');
 $('android-back').onclick=()=>androidAction('back','Back');
 $('android-scroll').onclick=()=>androidAction('scroll','Scroll down',{direction:'down'});
