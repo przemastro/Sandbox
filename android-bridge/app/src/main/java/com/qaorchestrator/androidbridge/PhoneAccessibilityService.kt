@@ -147,14 +147,21 @@ class PhoneAccessibilityService : AccessibilityService() {
     ): String? {
         if (activeExploration != null) return "An Android exploration is already running."
         if (packageName.isBlank() || packageName != targetPackage) return "Choose the target Android app before starting exploration."
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-            ?: return "Android cannot launch the selected app. Reopen it once, then select it again."
         val run = Exploration(runId, packageName, maxScreens.coerceIn(1, 8), maxInteractions.coerceIn(0, 12), onProgress, onScreen, onFinished)
         activeExploration = run
         onProgress(JSONObject().put("kind", "status").put("message", "Opening the selected app on the phone…"))
         try {
-            launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            startActivity(launchIntent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // This system-provided sender can launch a known package even when package visibility
+                // filtering makes getLaunchIntentForPackage() return null.
+                val launchSender = packageManager.getLaunchIntentSenderForPackage(packageName)
+                startIntentSender(launchSender, null, android.content.Intent.FLAG_ACTIVITY_NEW_TASK, 0, 0)
+            } else {
+                val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                    ?: return failExploration(run, "Android could not find a launchable activity for $packageName. Open the app manually and select it again.")
+                launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                startActivity(launchIntent)
+            }
             run.waitingForUiChange = true
             scheduleExploration(run, 1200)
             return null
@@ -163,6 +170,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             mainHandler.removeCallbacksAndMessages(run)
             return "Could not open the selected app: ${error.message ?: "Android refused the launch."}"
         }
+    }
+
+    private fun failExploration(run: Exploration, message: String): String {
+        activeExploration = null
+        mainHandler.removeCallbacksAndMessages(run)
+        return message
     }
 
     fun stopExploration(): Boolean {
