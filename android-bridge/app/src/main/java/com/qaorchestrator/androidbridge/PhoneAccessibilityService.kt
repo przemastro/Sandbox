@@ -21,7 +21,7 @@ import java.security.MessageDigest
 
 class PhoneAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var activeExploration: Exploration? = null
+    @Volatile private var activeExploration: Exploration? = null
 
     private data class ExploreFrame(val fingerprint: String, val attempted: MutableSet<String> = mutableSetOf())
     private data class Candidate(val node: AccessibilityNodeInfo, val label: String, val key: String)
@@ -37,6 +37,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val stack: MutableList<ExploreFrame> = mutableListOf(),
         var screenCount: Int = 0,
         var interactionCount: Int = 0,
+        var waitingNoticeSent: Boolean = false,
         var visibilityRetries: Int = 0,
         var waitingForUiChange: Boolean = false,
         val startedAt: Long = SystemClock.elapsedRealtime()
@@ -61,7 +62,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }, run, SystemClock.uptimeMillis() + 450)
         }
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (run != null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val openedPackage = event.packageName?.toString() ?: return
         if (openedPackage != "com.android.chrome" &&
             openedPackage != applicationContext.packageName &&
@@ -150,32 +151,21 @@ class PhoneAccessibilityService : AccessibilityService() {
         val run = Exploration(runId, packageName, maxScreens.coerceIn(1, 8), maxInteractions.coerceIn(0, 12), onProgress, onScreen, onFinished)
         activeExploration = run
         onProgress(JSONObject().put("kind", "status").put("message", "Opening the selected app on the phone…"))
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                // This system-provided sender can launch a known package even when package visibility
-                // filtering makes getLaunchIntentForPackage() return null.
-                val launchSender = packageManager.getLaunchIntentSenderForPackage(packageName)
-                startIntentSender(launchSender, null, android.content.Intent.FLAG_ACTIVITY_NEW_TASK, 0, 0)
-            } else {
-                val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-                    ?: return failExploration(run, "Android could not find a launchable activity for $packageName. Open the app manually and select it again.")
-                launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                startActivity(launchIntent)
+        mainHandler.post {
+            if (activeExploration !== run) return@post
+            try {
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                    ?: android.content.Intent(android.content.Intent.ACTION_MAIN)
+                        .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+                        .setPackage(packageName)
+                startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                run.onProgress(JSONObject().put("kind", "status").put("message", "Open the selected app manually now."))
             }
             run.waitingForUiChange = true
             scheduleExploration(run, 1200)
-            return null
-        } catch (error: Exception) {
-            activeExploration = null
-            mainHandler.removeCallbacksAndMessages(run)
-            return "Could not open the selected app: ${error.message ?: "Android refused the launch."}"
         }
-    }
-
-    private fun failExploration(run: Exploration, message: String): String {
-        activeExploration = null
-        mainHandler.removeCallbacksAndMessages(run)
-        return message
+        return null
     }
 
     fun stopExploration(): Boolean {
@@ -197,6 +187,20 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         if (run.screenCount >= run.maxScreens || run.interactionCount >= run.maxInteractions) {
             finishExploration(run, null)
+            return
+        }
+        run.waitingForUiChange = false
+        if (run.screenCount == 0 && targetWindow() == null) {
+            val elapsed = SystemClock.elapsedRealtime() - run.startedAt
+            if (elapsed >= 30000L) {
+                finishExploration(run, "No active window for ${run.packageName} after 30 seconds. Start again and open the app on the phone.")
+                return
+            }
+            if (!run.waitingNoticeSent) {
+                run.waitingNoticeSent = true
+                run.onProgress(JSONObject().put("kind", "status").put("message", "Open the selected app now. Exploration starts automatically."))
+            }
+            scheduleExploration(run, 500)
             return
         }
         snapshot(true) { result, error ->
@@ -367,6 +371,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val buffer = screenshot.hardwareBuffer
                 try {
+                    if (activeExploration != null && targetWindow() == null) {
+                        done(null, "The selected app left the foreground.")
+                        return
+                    }
                     val bitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
                         ?: run { done(null, "Could not read the Android screen capture."); return }
                     val screenRect = Rect(bounds.left, bounds.top, bounds.right, bounds.bottom)
@@ -393,6 +401,17 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun targetWindow(): Pair<AccessibilityNodeInfo, Rect>? {
+        val run = activeExploration
+        if (run != null) {
+            val root = rootInActiveWindow
+            if (root != null && root.packageName?.toString() != run.packageName) return null
+            val window = windows.firstOrNull { it.isActive && it.root?.packageName?.toString() == run.packageName }
+            val visibleRoot = root ?: window?.root ?: return null
+            val bounds = Rect()
+            if (window != null) window.getBoundsInScreen(bounds)
+            if (bounds.isEmpty) visibleRoot.getBoundsInScreen(bounds)
+            return if (bounds.isEmpty) null else visibleRoot to bounds
+        }
         val target = targetPackage
         val expectedHost = try { lastUrl?.let { java.net.URL(it).host.lowercase() } } catch (_: Exception) { null }
         val candidates = (windows ?: emptyList()).mapNotNull { window ->
