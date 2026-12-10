@@ -31,27 +31,46 @@ export function connectAndroidBridge(code) {
   disconnectAndroidBridge();
   return new Promise((resolve,reject)=>{
     if (!/^\d{6}$/.test(code)) { reject(new Error('Enter the six-digit code shown in Android Bridge.')); return; }
-    let paired=false;
-    const channel=new WebSocket('ws://127.0.0.1:47831/bridge');
+    let channel;
+    try { channel=new WebSocket('ws://127.0.0.1:47831/bridge'); }
+    catch(error) {
+      reject(new Error('The browser refused the local Bridge connection: '+(error?.message||'WebSocket could not be created.')));
+      return;
+    }
     socket=channel;
-    const timer=setTimeout(()=>{
-      if (!paired) { channel.close(); reject(new Error('Android Bridge did not answer. Check that the companion app is open and its Bridge service is running.')); }
+    let paired=false;
+    let settled=false;
+    let timer;
+    const fail=message=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      reject(new Error(message));
+    };
+    timer=setTimeout(()=>{
+      if (!paired) {
+        fail('No response from Android Bridge at 127.0.0.1:47831 within 7 seconds. Confirm Orchestrator and Bridge are open on this same phone, then restart the Bridge service.');
+        channel.close();
+      }
     },7000);
-    channel.addEventListener('open',()=>channel.send(JSON.stringify({type:'pair',code})));
+    channel.addEventListener('open',()=>{
+      try { channel.send(JSON.stringify({type:'pair',code})); }
+      catch(error) { fail('Could not send the pairing request: '+(error?.message||'unknown WebSocket error')+'.'); }
+    });
     channel.addEventListener('message',event=>{
       let message;
       try { message=JSON.parse(event.data); } catch { return; }
       if (message.type==='paired') {
         paired=true;
+        settled=true;
         clearTimeout(timer);
         notify({type:'state',state:'connected'});
         resolve(message);
         return;
       }
       if (message.type==='pair-error') {
-        clearTimeout(timer);
         channel.close();
-        reject(new Error(message.message || 'Pairing code was rejected.'));
+        fail(message.message || 'Android Bridge rejected the pairing code. Read the current six-digit code in the Bridge app and try again.');
         return;
       }
       if (message.type==='response' && pending.has(message.requestId)) {
@@ -64,15 +83,17 @@ export function connectAndroidBridge(code) {
       }
       notify(message);
     });
-    channel.addEventListener('close',()=>{
+    channel.addEventListener('close',event=>{
       clearTimeout(timer);
       if (socket===channel) socket=undefined;
-      if (!paired) reject(new Error('Could not connect to Android Bridge on this phone.'));
+      if (!paired) {
+        const detail=event.reason?' Bridge closed the connection: '+event.reason:'';
+        fail('Connection closed before pairing (WebSocket code '+event.code+'). Check the current pairing code and that both apps are open on this phone.'+detail);
+      }
       notify({type:'state',state:'disconnected'});
     });
     channel.addEventListener('error',()=>{
-      clearTimeout(timer);
-      if (!paired) reject(new Error('Could not reach Android Bridge at 127.0.0.1:47831. Start the companion app on this phone.'));
+      if (!paired) fail('The browser could not reach Android Bridge at 127.0.0.1:47831. Check that Orchestrator is open on this same phone and that Chrome allows local network access.');
       notify({type:'state',state:'error'});
     });
   });
