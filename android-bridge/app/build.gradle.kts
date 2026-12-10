@@ -6,7 +6,6 @@ plugins {
 android {
     namespace = "com.qaorchestrator.androidbridge"
     compileSdk = 35
-
     defaultConfig {
         applicationId = "com.qaorchestrator.androidbridge"
         minSdk = 30
