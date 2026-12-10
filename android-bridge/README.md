@@ -11,8 +11,13 @@ The Android Bridge is a phone-side adapter for QA Orchestrator. It exposes a sma
 
 ## Adapter actions
 
-The adapter can open an HTTPS URL in Chrome, capture the current screen, inspect visible accessibility nodes, tap a point, scroll, type into a focused accessible field, and go Back. The Orchestrator displays the preview and logs each request and response. The phone listens only on `127.0.0.1:47831`; pairing and control traffic stay on the phone.
+The adapter can open an HTTPS URL in Chrome, capture the selected app's visible screen, inspect its visible accessibility nodes, tap a point, scroll, type into a focused accessible field, and go Back. The Orchestrator displays the preview and logs each request and response. The phone listens only on `127.0.0.1:47831); pairing and control traffic stay on the phone.
 
-For live control on one phone, open Chrome and QA Orchestrator in split-screen. The preview shows the phone screen; tapping the image sends a tap to that position.
+## Native app preview on one phone
 
-The adapter does not read page JavaScript or the full DOM. Chrome on Android does not expose the desktop extension API. Accessibility-based controls require the Android accessibility service to be enabled.
+1. Open the Android app you want to test once. The Bridge remembers it as the target app.
+2. Put QA Orchestrator in Chrome and that target app side by side using Android split-screen.
+3. In Orchestrator, use **Refresh Preview**. The preview is cropped to the target app's visible split-screen window. Tapping the preview sends a tap to that position.
+4. Keep both apps visible while controlling the target app. If the target app is not visible, the Bridge asks you to arrange split-screen and refresh again.
+
+Chrome remains the default target until another Android app is opened. The Bridge does not read page JavaScript or the full DOM. Chrome on Android does not expose the desktop extension API. Accessibility-based controls require the Android accessibility service to be enabled.
