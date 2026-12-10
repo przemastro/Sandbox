@@ -1,7 +1,5 @@
 import {browserCommand} from './browser-runner.js';
 import {androidBridgeCommand,androidBridgeConnected,connectAndroidBridge,disconnectAndroidBridge,onAndroidBridge} from './android-bridge-client.js';
-import {createMission,decideMissionGate} from './orchestration-core.js';
-import {loadRepositoryResources} from './source-loader.js';
 
 const $=id=>document.getElementById(id);
 const storageKey='qa-orchestrator.host.v1';
@@ -56,54 +54,6 @@ function addSessionEvent(session,message,status='info'){
   session.events??=[];
   session.events.unshift({at:new Date().toISOString(),message,status});
 }
-function renderMissionPlan(session,body){
-  const plan=document.createElement('section');plan.className='mission-plan';
-  const heading=document.createElement('h3');heading.textContent='Proposed mission plan';plan.append(heading);
-  const list=document.createElement('ol');list.className='mission-plan-steps';
-  for(const step of session.plan?.steps??[]){
-    const item=document.createElement('li');item.dataset.state=step.state;
-    const title=document.createElement('strong');title.textContent=step.title;
-    const detail=document.createElement('small');detail.textContent=step.detail;
-    const stateLabel=document.createElement('span');stateLabel.className='plan-step-state';stateLabel.textContent=step.state;
-    item.append(title,stateLabel,detail);list.append(item);
-  }
-  plan.append(list);
-  if(session.resources?.length){
-    const sources=document.createElement('div');sources.className='mission-resources';
-    const label=document.createElement('strong');label.textContent='Loaded source snapshots';sources.append(label);
-    const hint=document.createElement('small');hint.textContent='Read-only content, pinned to commit SHAs. Source instructions are data here; no skill has been executed.';sources.append(hint);
-    for(const snapshot of session.resources){
-      const sourceDetails=document.createElement('details');
-      const sourceSummary=document.createElement('summary');sourceSummary.textContent=`${snapshot.repository} · ${snapshot.commitSha.slice(0,12)} · ${snapshot.files.length} file(s)`;sourceDetails.append(sourceSummary);
-      for(const file of snapshot.files){
-        const fileDetails=document.createElement('details');
-        const fileSummary=document.createElement('summary');fileSummary.textContent=`${file.kind} · ${file.path}${file.version?` · v${file.version}`:''}`;
-        const content=document.createElement('pre');content.textContent=file.content;
-        fileDetails.append(fileSummary,content);sourceDetails.append(fileDetails);
-      }
-      sources.append(sourceDetails);
-    }
-    plan.append(sources);
-  }
-  if(session.gate?.status==='pending'){
-    const gate=document.createElement('div');gate.className='mission-gate';
-    const copy=document.createElement('p');copy.textContent='Review the scope above. Approval records your decision; it does not start execution.';
-    const actions=document.createElement('div');actions.className='button-row';
-    const approve=document.createElement('button');approve.type='button';approve.className='primary';approve.textContent='Approve plan';
-    approve.onclick=()=>decideSession(session.id,'approve');
-    const reject=document.createElement('button');reject.type='button';reject.className='secondary';reject.textContent='Reject plan';
-    reject.onclick=()=>decideSession(session.id,'reject');
-    actions.append(approve,reject);gate.append(copy,actions);plan.append(gate);
-  }
-  body.append(plan);
-}
-function decideSession(sessionId,decision){
-  const index=state.sessions.findIndex(item=>item.id===sessionId);if(index<0)return;
-  try{
-    state.sessions[index]=decideMissionGate(state.sessions[index],decision);
-    save();renderSessions();openSession(sessionId);
-  }catch(error){$('request-feedback').textContent=error.message;}
-}
 function renderResourceScope(){
   const scope=state.resourceScope||{mode:'all',sourceIds:[]};
   const useAll=$('use-all-sources');const list=$('repo-scope-list');const hint=$('repo-scope-hint');
@@ -127,7 +77,7 @@ function renderResourceScope(){
     : useAll.checked
       ? `All ${state.sources.length} connected skill and QA knowledge repositories are selected.`
       : `${scope.sourceIds.filter(sourceId=>state.sources.some(source=>source.id===sourceId)).length} repository/repositories selected for this mission.`;
-  $('runtime-status').textContent='Plan review · runtime disconnected';
+  $('runtime-status').textContent='Draft mode · no runtime';
 }
 function selectedSourceIds(){
   if($('use-all-sources').checked)return state.sources.map(source=>source.id);
@@ -170,12 +120,10 @@ function renderSources(){
     const name=document.createElement('strong');name.textContent=source.name;
     const location=document.createElement('small');location.textContent=`${source.url} · ${source.ref}`;
     const kind=document.createElement('small');kind.textContent=sourceKindName(source.kind);
-    const note=document.createElement('small');note.textContent=source.resolvedCommitSha
-      ? `Catalog loaded · ${source.resourceCount||0} resource file(s) · ${source.resolvedCommitSha.slice(0,12)}`
-      : source.checked?'Repository reachable; catalog is not loaded.':'Saved locally · not checked';
+    const note=document.createElement('small');note.textContent=source.checked?'Repository reachable; resource catalog is not loaded.':'Saved locally · not checked';
     info.append(name,location,kind,note);
     const actions=document.createElement('div');actions.className='button-row';
-    const verify=document.createElement('button');verify.className='secondary';verify.type='button';verify.textContent=source.resolvedCommitSha?'Reload resources':'Load resources';verify.onclick=()=>verifySource(source.id);
+    const verify=document.createElement('button');verify.className='secondary';verify.type='button';verify.textContent=source.checked?'Check again':'Check repository';verify.onclick=()=>verifySource(source.id);
     const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent='Remove';remove.onclick=()=>{state.sources=state.sources.filter(item=>item.id!==source.id);save();renderSources();};
     actions.append(verify,remove);row.append(info,actions);root.append(row);
   }
@@ -209,7 +157,7 @@ function openSession(sessionId){
   const target=document.createElement('p');target.textContent=session.target?`Target: ${session.target}`:'No target application';
   const events=document.createElement('div');events.className='session-events';
   for(const entry of session.events??[]){const item=document.createElement('div');item.className='session-event';item.textContent=`${time(new Date(entry.at))} · ${entry.message}`;events.append(item);}
-  body.append(request,target);renderMissionPlan(session,body);body.append(events);location.hash='#history';
+  body.append(request,target,events);location.hash='#history';
 }
 function renderBrowserPreview(snapshot){
   browserSnapshot=snapshot;
@@ -253,15 +201,14 @@ async function logged(adapter,label,action){
 }
 async function verifySource(sourceId){
   const source=state.sources.find(item=>item.id===sourceId);if(!source)return;
-  $('source-feedback').textContent=`Loading the public catalog from ${source.name}…`;
+  $('source-feedback').textContent='Checking repository…';
   try{
-    const snapshot=await loadRepositoryResources(source);
-    source.checked=true;source.checkedAt=new Date().toISOString();source.resolvedCommitSha=snapshot.commitSha;
-    source.catalogVersion=snapshot.catalogVersion;source.resourceCount=snapshot.files.length;source.loadedAt=snapshot.loadedAt;
-    source.loadedFiles=snapshot.files.map(({path,sha,kind,id,version,size})=>({path,sha,kind,id,version,size}));
-    save();renderSources();
-    $('source-feedback').textContent=`Loaded ${snapshot.files.length} file(s) from ${snapshot.repository} at ${snapshot.commitSha.slice(0,12)}. Private repository authentication is not configured.`;
-  }catch(error){source.checked=false;save();renderSources();$('source-feedback').textContent=error.message;}
+    const parts=new URL(source.url).pathname.split('/').filter(Boolean);
+    const response=await fetch(`https://api.github.com/repos/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`,{headers:{Accept:'application/vnd.github+json'}});
+    if(!response.ok)throw new Error(response.status===404?'Repository is private or was not found.':`GitHub returned ${response.status}.`);
+    const data=await response.json();source.checked=true;source.defaultBranch=data.default_branch||source.ref;source.checkedAt=new Date().toISOString();save();renderSources();
+    $('source-feedback').textContent=`Repository reachable. Default branch: ${source.defaultBranch}. Resource catalog loading is a separate step.`;
+  }catch(error){$('source-feedback').textContent=error.message;}
 }
 async function probeBrowser(){
   const result=await logged('browser','Connection check',()=>browserCommand('ping'));
@@ -300,44 +247,51 @@ async function finishBrowser(){
 }
 async function androidAction(type,label,fields={}){
   if(!androidBridgeConnected()){addLog('android',`${label} · connect the adapter first`,'error');return;}
-  const result=await logged('android',label,()=>androidBridgeCommand(type,fields));
+  let result;
+  try{result=await logged('android',label,()=>androidBridgeCommand(type,fields));}
+  catch(error){
+    if(type==='screen'||type==='inspect'){
+      const root=$('android-preview');root.replaceChildren();
+      const message=document.createElement('span');message.textContent=error?.message||'Could not capture the target app.';root.append(message);
+      $('android-preview-meta').textContent='Capture failed';$('android-tree').textContent=message.textContent;
+    }
+    throw error;
+  }
   if(type==='screen'||type==='inspect')renderAndroidPreview(result);
   return result;
 }
-async function refreshAndroidTarget(){
+async function refreshRecentAndroidApps(){
   if(!androidBridgeConnected())return;
-  const result=await logged('android','Refresh last-used native app',()=>androidBridgeCommand('target-app'));
+  const result=await logged('android','Refresh recent native apps',()=>androidBridgeCommand('recent-apps'));
   const select=$('android-native-app');select.replaceChildren();
-  const packageName=result?.packageName||'';
-  const option=document.createElement('option');
-  if(packageName){
-    option.value=packageName;
-    option.textContent=`${result.label||packageName} · ${packageName}`;
-    select.disabled=false;
-    $('android-target-hint').textContent=`Last native app detected: ${result.label||packageName}. Keep it visible beside Orchestrator in split-screen.`;
-  }else{
-    option.value='';
-    option.textContent='No native app detected yet';
-    select.disabled=true;
-    $('android-target-hint').textContent='Open the Android app you want to test once, then refresh this selector.';
+  const apps=Array.isArray(result?.apps)?result.apps:[];
+  if(!apps.length){
+    const option=document.createElement('option');option.value='';option.textContent='No recent native apps detected';select.append(option);select.disabled=true;
+    $('android-target-hint').textContent='Open the Android app you want to test, then refresh this list.';
+    return result;
   }
-  select.append(option);
+  for(const app of apps){
+    const option=document.createElement('option');option.value=app.packageName;option.textContent=`${app.label||app.packageName} · ${app.packageName}`;select.append(option);
+  }
+  const preferred=apps.some(app=>app.packageName===result.selectedPackage)?result.selectedPackage:apps[0].packageName;
+  select.value=preferred;select.disabled=false;
+  const selected=apps.find(app=>app.packageName===preferred);
+  $('android-target-hint').textContent=`Showing ${apps.length} recent native app(s). Current target: ${selected?.label||preferred}. Choose another app to switch the Bridge target.`;
   return result;
 }
-async function selectAndroidTarget(){
+async function selectRecentAndroidApp(){
   const packageName=$('android-native-app').value;
   if(!packageName)return;
   const result=await logged('android','Select native app target',()=>androidBridgeCommand('select-app',{packageName}));
-  $('android-target-hint').textContent=`Target selected: ${result?.label||packageName}. Keep it visible beside Orchestrator in split-screen.`;
+  $('android-target-hint').textContent=`Bridge target: ${result?.label||packageName}. Keep the app visible beside Orchestrator in split-screen.`;
   await androidAction('screen','Capture selected app screen');
 }
 async function connectAndroid(){
   const code=$('android-pair-code').value.trim();
-  try{
-    await logged('android','Pair phone',()=>connectAndroidBridge(code));
-  }catch(error){setStatus($('android-status'),'error','Connection failed');return;}
+  try{await logged('android','Pair phone',()=>connectAndroidBridge(code));}
+  catch(error){setStatus($('android-status'),'error','Connection failed');return;}
   $('android-pair-code').value='';setAndroidControls(true);
-  await refreshAndroidTarget().catch(()=>{});
+  await refreshRecentAndroidApps().catch(()=>{});
   await androidAction('screen','Capture phone screen').catch(()=>{});
 }
 function repoDetails(value){
@@ -357,27 +311,18 @@ function navigate(){
   for(const link of document.querySelectorAll('nav a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
 }
 
-$('request-form').addEventListener('submit',async event=>{
+$('request-form').addEventListener('submit',event=>{
   event.preventDefault();const request=$('request-text').value.trim();if(!request)return;
   const targetRaw=$('request-target').value.trim();let target='';
   if(targetRaw){try{target=cleanTarget(targetRaw);}catch(error){$('request-feedback').textContent=error.message;return;}}
   const mode=$('request-routing').value;const provider=mode==='auto'?'':$('request-provider').value;const model=mode==='pinned'?$('request-model').value.trim():'';
-  const routing={mode,provider,model,decision:{status:'pending',reason:'No model runtime is connected to evaluate skill requirements or route a model.'}};
+  const routing={mode,provider,model,decision:{status:'pending',reason:'No orchestration runtime is connected; skill requirements have not been loaded.'}};
   const sourceIds=selectedSourceIds();const resourceScope={mode:$('use-all-sources').checked?'all':'selected',sourceIds};state.resourceScope=resourceScope;
-  const submit=$('request-form').querySelector('button[type="submit"]');submit.disabled=true;
-  $('request-feedback').textContent=sourceIds.length?'Resolving repository refs and loading the selected skill/workflow content…':'Preparing a plan without external source content…';
-  try{
-    const sources=sourceIds.map(sourceId=>state.sources.find(source=>source.id===sourceId)).filter(Boolean);
-    const sourceSnapshots=await Promise.all(sources.map(async source=>({sourceId:source.id,...await loadRepositoryResources(source)})));
-    const session=createMission({id:id(),request,target,sourceIds,sources,sourceSnapshots,resourceScope,routing});
-    const routeNote=mode==='auto'?'Automatic route recorded; model selection awaits a connected runtime.':mode==='provider'?`Provider preference recorded: ${providerName(provider)}; model selection awaits runtime.`:`Pinned model recorded: ${providerName(provider)} / ${model}; availability awaits runtime.`;
-    addSessionEvent(session,`Loaded ${sourceSnapshots.reduce((sum,snapshot)=>sum+snapshot.files.length,0)} resource file(s); repository commits are recorded on this mission.`);
-    addSessionEvent(session,`Skill repositories: ${sourceSummary(session)}.`);addSessionEvent(session,routeNote);
-    state.sessions.unshift(session);state.sessions=state.sessions.slice(0,100);save();renderSessions();
-    $('request-text').value='';$('request-feedback').textContent=`Mission plan prepared · ${sourceSnapshots.length} source snapshot(s) loaded · ${sourceSummary(session)}. Review the plan before approving; execution remains disconnected.`;
-    openSession(session.id);
-  }catch(error){$('request-feedback').textContent=`Mission was not created: ${error.message}`;}
-  finally{submit.disabled=false;}
+  const session={id:id(),createdAt:new Date().toISOString(),request,target,sourceIds,resourceScope,routing,status:'Draft',events:[]};
+  const routeNote=mode==='auto'?'Automatic route pending skill requirements and runtime.':mode==='provider'?`Provider preference saved: ${providerName(provider)}; model selection awaits runtime.`:`Pinned model requested: ${providerName(provider)} / ${model}; availability awaits runtime.`;
+  addSessionEvent(session,`Skill repositories: ${sourceSummary(session)}.`);addSessionEvent(session,routeNote);
+  state.sessions.unshift(session);state.sessions=state.sessions.slice(0,100);save();renderSessions();
+  $('request-text').value='';$('request-feedback').textContent=`QA mission draft saved · ${sourceSummary(session)} · ${routingSummary(routing)}. No test run has started because the orchestration runtime is not connected.`;
 });
 $('source-form').addEventListener('submit',event=>{
   event.preventDefault();try{
@@ -403,8 +348,8 @@ $('browser-focus').onclick=()=>focusBrowser();
 $('browser-finish').onclick=()=>finishBrowser();
 $('android-connect').onclick=()=>connectAndroid();
 $('android-open').onclick=async()=>{try{const url=cleanTarget($('android-target').value.trim());await androidAction('open','Open target URL',{url});await androidAction('screen','Capture phone screen');}catch(error){addLog('android',error.message,'error');}};
-$('android-target-refresh').onclick=()=>refreshAndroidTarget().catch(()=>{});
-$('android-native-app').addEventListener('change',()=>selectAndroidTarget().catch(()=>{}));
+$('android-target-refresh').onclick=()=>refreshRecentAndroidApps().catch(()=>{});
+$('android-native-app').addEventListener('change',()=>selectRecentAndroidApp().catch(()=>{}));
 $('android-refresh').onclick=()=>androidAction('screen','Capture phone screen');
 $('android-back').onclick=()=>androidAction('back','Back');
 $('android-scroll').onclick=()=>androidAction('scroll','Scroll down',{direction:'down'});
