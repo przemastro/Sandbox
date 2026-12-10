@@ -30,7 +30,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(248, 246, 252))
         }
         content.addView(TextView(this).apply {
-            text = "QA Android Bridge"
+            text = "QA Android Bridge · 1.1"
             textSize = 26f
             setTextColor(Color.rgb(39, 31, 57))
         }, fullWidth())
@@ -57,19 +57,38 @@ class MainActivity : Activity() {
         content.addView(button("Enable Accessibility service") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }, fullWidth())
-        content.addView(button("Start Android Bridge") {
-            val intent = Intent(this, BridgeForegroundService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-            stateView.text = "Bridge is running on this phone at 127.0.0.1:47831. Return to the Orchestrator and enter the code above."
-        }, fullWidth())
+        val toggle = button("Start Android Bridge") {
+            if (BridgeForegroundService.running) stopService(Intent(this, BridgeForegroundService::class.java))
+            else startBridge()
+        }
+        content.addView(toggle, fullWidth())
         stateView = TextView(this).apply {
-            text = if (BridgeForegroundService.running) "Bridge is running." else "Bridge is stopped."
+            text = BridgeForegroundService.status
             textSize = 14f
             setTextColor(Color.rgb(76, 69, 91))
             setPadding(0, 18, 0, 0)
         }
         content.addView(stateView, fullWidth())
         setContentView(content)
+        if (savedInstanceState == null && !BridgeForegroundService.running) startBridge()
+        stateView.post(object : Runnable {
+            override fun run() {
+                if (isDestroyed || isFinishing || !stateView.isAttachedToWindow) return
+                val status = BridgeForegroundService.status
+                stateView.text = status
+                toggle.text = if (BridgeForegroundService.running) "Stop Bridge" else "Start Android Bridge"
+                toggle.isEnabled = BridgeForegroundService.running || status == "Stopped" || status.startsWith("Startup failed")
+                stateView.postDelayed(this, 500)
+            }
+        })
+    }
+
+    private fun startBridge() {
+        try {
+            startForegroundService(Intent(this, BridgeForegroundService::class.java))
+        } catch (e: Exception) {
+            BridgeForegroundService.status = "Startup failed · ${e.message}"
+        }
     }
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
