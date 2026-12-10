@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
@@ -13,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executor
 
 class PhoneAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -24,16 +26,27 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val openedPackage = event.packageName?.toString() ?: return
         if (openedPackage != "com.android.chrome" &&
-            openedPackage != packageName &&
+            openedPackage != applicationContext.packageName &&
             !openedPackage.startsWith("com.android.systemui") &&
+            !openedPackage.startsWith("com.android.settings") &&
             !openedPackage.contains("launcher", ignoreCase = true) &&
             !openedPackage.contains("inputmethod", ignoreCase = true)
         ) {
             targetPackage = openedPackage
-            getSharedPreferences("bridge", MODE_PRIVATE).edit().putString("target_package", openedPackage).apply()
+            val prefs = getSharedPreferences("bridge", MODE_PRIVATE)
+            val recent = mutableListOf(openedPackage)
+            val previous = try { JSONArray(prefs.getString("recent_native_apps", "[]")) } catch (_: Exception) { JSONArray() }
+            for (index in 0 until previous.length()) {
+                val value = previous.optString(index)
+                if (value.isNotBlank() && value != openedPackage && value !in recent && recent.size < 8) recent.add(value)
+            }
+            val recentJson = JSONArray().apply { recent.forEach { put(it) } }
+            prefs.edit()
+                .putString("target_package", openedPackage)
+                .putString("recent_native_apps", recentJson.toString())
+                .apply()
         }
     }
-
     override fun onInterrupt() { }
     override fun onDestroy() {
         if (current === this) current = null
@@ -103,10 +116,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             return
         }
         val tree = JSONArray()
-        collectNodes(root, "0", tree, 0)
+        if (root != null) collectNodes(root, "0", tree, 0)
         val result = JSONObject()
-            .put("packageName", root.packageName?.toString() ?: "")
-            .put("window", root.className?.toString() ?: "")
+            .put("packageName", root?.packageName?.toString() ?: "")
+            .put("window", root?.className?.toString() ?: "")
             .put("url", lastUrl)
             .put("nodes", tree)
             .put("width", bounds.width())
