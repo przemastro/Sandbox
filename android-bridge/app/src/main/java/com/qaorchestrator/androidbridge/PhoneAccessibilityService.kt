@@ -15,7 +15,10 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 class PhoneAccessibilityService : AccessibilityService() {
-    override fun onServiceConnected() { current = this }
+    override fun onServiceConnected() {
+        current = this
+        targetPackage = getSharedPreferences("bridge", MODE_PRIVATE).getString("target_package", null)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -27,6 +30,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             !openedPackage.contains("inputmethod", ignoreCase = true)
         ) {
             targetPackage = openedPackage
+            getSharedPreferences("bridge", MODE_PRIVATE).edit().putString("target_package", openedPackage).apply()
         }
     }
 
@@ -136,6 +140,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun targetWindow(): Pair<AccessibilityNodeInfo, Rect>? {
         val target = targetPackage
+        val expectedHost = try { lastUrl?.let { java.net.URL(it).host.lowercase() } } catch (_: Exception) { null }
         val candidates = (windows ?: emptyList()).mapNotNull { window ->
             val root = window.root ?: return@mapNotNull null
             val bounds = Rect().also(window::getBoundsInScreen)
@@ -144,7 +149,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (target != null && pkg != target) return@mapNotNull null
             if (target == null && pkg != "com.android.chrome") return@mapNotNull null
             val summary = nodeSummary(root).lowercase()
-            Triple(root, bounds, if (lastUrl != null && summary.contains(try { java.net.URL(lastUrl!!).host.lowercase() } catch (_: Exception) { "" })) 2 else 1)
+            Triple(root, bounds, if (expectedHost != null && summary.contains(expectedHost)) 2 else 1)
         }
         return candidates.maxByOrNull { it.third }?.let { it.first to it.second }
     }
@@ -183,6 +188,12 @@ class PhoneAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var current: PhoneAccessibilityService? = null
         @Volatile var lastUrl: String? = null
-        @Volatile private var targetPackage: String? = null
+        @Volatile var targetPackage: String? = null
+            private set
+
+        fun selectTargetPackage(packageName: String) {
+            targetPackage = packageName
+            current?.getSharedPreferences("bridge", MODE_PRIVATE)?.edit()?.putString("target_package", packageName)?.apply()
+        }
     }
 }
