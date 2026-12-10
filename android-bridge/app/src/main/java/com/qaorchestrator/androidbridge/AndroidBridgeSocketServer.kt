@@ -48,6 +48,31 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
     private fun dispatch(conn: WebSocket, request: JSONObject) {
         val id = request.optString("requestId")
         when (request.optString("type")) {
+            "target-app" -> {
+                val prefs = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                val target = prefs.getString("target_package", PhoneAccessibilityService.targetPackage).orEmpty()
+                if (target.isBlank()) {
+                    respond(conn, id, true, JSONObject().put("packageName", "").put("label", "No native app detected yet."))
+                } else {
+                    val label = try {
+                        val info = appContext.packageManager.getApplicationInfo(target, 0)
+                        appContext.packageManager.getApplicationLabel(info).toString()
+                    } catch (_: Exception) { target }
+                    respond(conn, id, true, JSONObject().put("packageName", target).put("label", label))
+                }
+            }
+            "select-app" -> {
+                val target = request.optString("packageName").trim()
+                val info = try { appContext.packageManager.getApplicationInfo(target, 0) } catch (_: Exception) { null }
+                if (target.isBlank() || info == null || target == appContext.packageName || target == "com.android.chrome") {
+                    respond(conn, id, false, error = "Choose a detected native Android app.")
+                } else {
+                    appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE).edit().putString("target_package", target).apply()
+                    PhoneAccessibilityService.selectTargetPackage(target)
+                    val label = appContext.packageManager.getApplicationLabel(info).toString()
+                    respond(conn, id, true, JSONObject().put("packageName", target).put("label", label))
+                }
+            }
             "open" -> {
                 val raw = request.optString("url")
                 try {
