@@ -8,7 +8,8 @@
 .hero-mark b { font-size: .85rem; }
 .request-form { display: grid; gap: 8px; padding: 16px; }
 .request-form>label,.request-field label,.source-form>label,.adapter-controls>label { color: var(--muted); font-size: .88rem; font-weight: 650; }
-.request-form textarea,.request-form input,.request-form select,.source-form input,.adapter-controls input { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font: inherit; }
+.request-form textarea,.request-form input,.request-form select,.source-form input,.adapter-controls input,.adapter-controls select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font: inherit; }
+.adapter-controls select { flex: 1; }
 .request-form textarea { min-height: 112px; resize: vertical; }
 .request-context { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 5px; }
 .request-field { display: grid; min-width: 0; gap: 6px; }
