@@ -113,7 +113,7 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                         val runner = PhoneAccessibilityService.current?.scenarios ?: error("Enable the accessibility service first.")
                         val runId = UUID.fromString(request.getString("runId")).toString()
                         val data = when (request.getString("type")) {
-                            "run-scenarios" -> runner.start(runId, request.getJSONArray("scenarios"), request.getString("skillDigest"))
+                            "run-scenarios" -> runner.start(runId, request.getJSONArray("scenarios"), request.getString("skillDigest"), request.getString("packageName"), request.getJSONArray("plans"))
                             "stop-scenarios" -> { runner.stop(runId); runner.result(runId, -1) }
                             else -> runner.result(runId, request.optInt("image", -1))
                         }

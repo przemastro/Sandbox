@@ -25,7 +25,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     internal val scenarios by lazy { ScenarioRunner(this) }
     internal val exploring get() = activeExploration != null
-    internal fun scenarioForeground() = targetPackage == "pl.asqo.trails" && rootInActiveWindow?.packageName?.toString() == targetPackage
+    internal fun scenarioForeground(expected: String) = expected.isNotBlank() && targetPackage == expected && rootInActiveWindow?.packageName?.toString() == expected
 
     private data class ExploreFrame(val fingerprint: String, val attempted: MutableSet<String> = mutableSetOf())
     private data class Candidate(val node: AccessibilityNodeInfo, val label: String, val key: String)
@@ -153,20 +153,20 @@ class PhoneAccessibilityService : AccessibilityService() {
     fun prepareScenarioApp(packageName: String, done: (Boolean, String?) -> Unit) {
         mainHandler.post {
             fun ready() = rootInActiveWindow?.packageName?.toString() == packageName
-            if (packageName != "pl.asqo.trails" || packageName != targetPackage || activeExploration != null) {
-                done(false, "Select Szlak QA and finish any active exploration.")
+            if (packageName.isBlank() || packageName != targetPackage || activeExploration != null) {
+                done(false, "Select a target app and finish any active exploration.")
                 return@post
             }
             if (!ready()) {
                 try { launchSelectedPackage(packageName) }
-                catch (_: Exception) { done(false, "Android could not launch Szlak QA."); return@post }
+                catch (_: Exception) { done(false, "Android could not launch the selected app."); return@post }
             }
             val deadline = SystemClock.elapsedRealtime() + 7000
             fun checkWindow() {
                 when {
                     packageName != targetPackage || activeExploration != null -> done(false, "Android target changed.")
                     ready() -> done(true, null)
-                    SystemClock.elapsedRealtime() >= deadline -> done(false, "Android did not confirm the Szlak QA window after launch.")
+                    SystemClock.elapsedRealtime() >= deadline -> done(false, "Android did not confirm the selected app window after launch.")
                     else -> mainHandler.postDelayed({ checkWindow() }, 200)
                 }
             }

@@ -8,10 +8,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 
-/** Executes only the packaged Szlak QA skill. The phone owns the run between start and result. */
+/** Executes only the packaged scenario skill. The phone owns the run between start and result. */
 internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
     private val handler = Handler(Looper.getMainLooper())
     private var engine: WebView? = null
+    private var target = ""
     private var runId = ""
     private var report = JSONObject()
     private val images = mutableMapOf<Int, String>()
@@ -35,7 +36,7 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
         engine = null
     }
 
-    fun start(id: String, scenarios: JSONArray, digest: String): JSONObject {
+    fun start(id: String, scenarios: JSONArray, digest: String, packageName: String, plans: JSONArray): JSONObject {
         if (id == runId && id.isNotEmpty()) return report
         require(!running) { "Another scenario run is active." }
         require(scenarios.length() in 1..30 && (0 until scenarios.length()).all {
@@ -45,14 +46,16 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
         val hash = MessageDigest.getInstance("SHA-256").digest(script.trimEnd().toByteArray())
             .joinToString("") { "%02x".format(it) }
         require(hash == digest) { "The phone and Mission have different scenario skill versions. Update Android Bridge." }
-        require(PhoneAccessibilityService.targetPackage == "pl.asqo.trails" && !service.exploring) { "Select Szlak QA and stop exploration first." }
+        require(packageName.isNotBlank() && PhoneAccessibilityService.targetPackage == packageName && !service.exploring) { "Select the target app and stop exploration first." }
+        require(plans.length() == scenarios.length() && plans.toString().length <= 262144) { "Invalid step plan." }
+        target = packageName
         runId = id
         images.clear()
         report = JSONObject().put("runId", id).put("status", "running")
         handler.postDelayed({ finish("Scenario execution timed out.") }, 120000)
-        service.prepareScenarioApp("pl.asqo.trails") { ok, error ->
+        service.prepareScenarioApp(packageName) { ok, error ->
             if (!running || runId != id) return@prepareScenarioApp
-            if (!ok) finish(error ?: "Szlak QA did not open.")
+            if (!ok) finish(error ?: "Selected app did not open.")
             else try {
                 val view = WebView(service)
                 engine = view
@@ -86,11 +89,11 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
                         if (engine !== page) return
                         page.evaluateJavascript("(() => {" + script + """
                             let resume; window.resolveScenarioDevice = value => resume(value);
-                            const device = (op,arg) => new Promise(ok => {
-                                resume=ok; phone.request(op,String(arg ?? ''));
+                            const device = (op,arg) => new Promise((ok,fail) => {
+                                resume=value=>value?.deviceError?fail(Error(value.deviceError)):ok(value); phone.request(op,String(arg ?? ''));
                             });
                             const setTimeout = (fn,ms) => device('pause',ms).then(fn);
-                            run($scenarios,device).then(rows=>phone.request('complete',JSON.stringify(rows)))
+                            run($scenarios,device,$plans).then(rows=>phone.request('complete',JSON.stringify(rows)))
                                 .catch(e=>phone.request('error',String(e.message||e)));
                         """.trimIndent() + "})();", null)
                     }
@@ -106,13 +109,13 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
     }
 
     private fun device(view: WebView, op: String, arg: String) {
-        require(service.scenarioForeground()) { "Szlak QA left the foreground." }
+        require(service.scenarioForeground(target)) { "Selected app left the foreground." }
         service.snapshot(op == "evidence") { snap, error ->
             if (engine !== view || !running) return@snapshot
             try {
                 if (op == "evidence" && snap == null) { reply(view, false); return@snapshot }
-                require(snap != null && snap.optString("packageName") == "pl.asqo.trails" && service.scenarioForeground()) {
-                    error ?: "Szlak QA left the foreground."
+                require(snap != null && snap.optString("packageName") == target && service.scenarioForeground(target)) {
+                    error ?: "Selected app left the foreground."
                 }
                 val nodes = snap.getJSONArray("nodes")
                 val y = snap.getInt("originY")
@@ -121,20 +124,23 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
                     b.getInt(3) > y && b.getInt(1) < y + snap.getInt("height")
                 }
                 when (op) {
-                    "inspect" -> reply(view, JSONArray(visible.map { it.optString("text") }.filter { it.isNotEmpty() }))
+                    "inspect" -> reply(view, JSONArray(visible))
                     "evidence" -> { images[arg.toInt()] = snap.getString("screenshot"); reply(view, true) }
-                    "scroll" -> { check(service.scroll("down")) { "Scroll rejected." }; reply(view, true) }
+                    "scroll" -> { require(arg in setOf("up", "down")); check(service.scroll(if (arg == "down") "up" else "down")) { "Scroll rejected." }; reply(view, true) }
+                    "type" -> { check(service.typeText(arg)) { "No editable field." }; reply(view, true) }
                     "tap" -> {
-                        require(arg in setOf("Zmień trasę", "Oblicz trasę", "Skrzyczne", "Bez dodatkowego punktu"))
-                        val b = visible.firstOrNull { it.optString("text") == arg && it.optBoolean("enabled") }
-                            ?.getJSONArray("bounds") ?: error("Not visible: $arg")
+                        val b = visible.singleOrNull { node -> node.optBoolean("enabled") && listOf("text", "description", "viewId").any { node.optString(it) == arg } }
+                            ?.getJSONArray("bounds") ?: error("Missing or ambiguous target: $arg")
                         check(service.tap((b.getInt(0)+b.getInt(2))/2f - snap.getInt("originX"),
                             (b.getInt(1)+b.getInt(3))/2f - y)) { "Tap rejected." }
                         reply(view, true)
                     }
                     else -> error("Unsupported scenario action.")
                 }
-            } catch (e: Exception) { finish(e.message ?: "Scenario action failed.") }
+            } catch (e: Exception) {
+                if (!service.scenarioForeground(target)) finish("Selected app left the foreground.")
+                else reply(view, JSONObject().put("deviceError", e.message ?: "Scenario action failed."))
+            }
         }
     }
 }
