@@ -46,7 +46,11 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
         val hash = MessageDigest.getInstance("SHA-256").digest(script.trimEnd().toByteArray())
             .joinToString("") { "%02x".format(it) }
         require(hash == digest) { "The phone and Mission have different scenario skill versions. Update Android Bridge." }
-        require(packageName.isNotBlank() && PhoneAccessibilityService.targetPackage == packageName && !service.exploring) { "Select the target app and stop exploration first." }
+        require(packageName.isNotBlank()) { "Mission sent an empty target package." }
+        require(!service.exploring) { "Exploration is still running on the phone." }
+        require(PhoneAccessibilityService.targetPackage == packageName) {
+            "Mission selected $packageName. Android Bridge selected ${PhoneAccessibilityService.targetPackage ?: "(none)"}."
+        }
         require(plans.length() == scenarios.length() && plans.toString().length <= 262144) { "Invalid step plan." }
         target = packageName
         runId = id
