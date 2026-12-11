@@ -107,6 +107,20 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
             }
             "screen" -> snapshot(conn, id, true)
             "inspect" -> snapshot(conn, id, false)
+            "run-scenarios", "scenario-result", "stop-scenarios" -> {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    try {
+                        val runner = PhoneAccessibilityService.current?.scenarios ?: error("Enable the accessibility service first.")
+                        val runId = UUID.fromString(request.getString("runId")).toString()
+                        val data = when (request.getString("type")) {
+                            "run-scenarios" -> runner.start(runId, request.getJSONArray("scenarios"), request.getString("skillDigest"))
+                            "stop-scenarios" -> { runner.stop(runId); runner.result(runId, -1) }
+                            else -> runner.result(runId, request.optInt("image", -1))
+                        }
+                        respond(conn, id, true, data)
+                    } catch (e: Exception) { respond(conn, id, false, error = e.message ?: "Scenario command failed.") }
+                }
+            }
             "prepare-scenario-app" -> {
                 val service = PhoneAccessibilityService.current
                 if (service == null) respond(conn, id, false, error = "Enable the accessibility service first.")

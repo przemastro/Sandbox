@@ -23,6 +23,10 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var activeExploration: Exploration? = null
 
+    internal val scenarios by lazy { ScenarioRunner(this) }
+    internal val exploring get() = activeExploration != null
+    internal fun scenarioForeground() = targetPackage == "pl.asqo.trails" && rootInActiveWindow?.packageName?.toString() == targetPackage
+
     private data class ExploreFrame(val fingerprint: String, val attempted: MutableSet<String> = mutableSetOf())
     private data class Candidate(val node: AccessibilityNodeInfo, val label: String, val key: String)
     private data class Exploration(
@@ -62,7 +66,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }, run, SystemClock.uptimeMillis() + 450)
         }
-        if (run != null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (run != null || scenarios.running || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val openedPackage = event.packageName?.toString() ?: return
         if (openedPackage != "com.android.chrome" &&
             openedPackage != applicationContext.packageName &&
@@ -88,6 +92,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
     override fun onInterrupt() { }
     override fun onDestroy() {
+        scenarios.finish("Android accessibility service stopped.")
         activeExploration?.let { finishExploration(it, "The Android accessibility service stopped during exploration.") }
         if (current === this) current = null
         super.onDestroy()
@@ -178,7 +183,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         onScreen: (JSONObject) -> Unit,
         onFinished: (JSONObject?, String?) -> Unit
     ): String? {
-        if (activeExploration != null) return "An Android exploration is already running."
+        if (activeExploration != null || scenarios.running) return "Another Android run is active."
         if (packageName.isBlank() || packageName != targetPackage) return "Choose the target Android app before starting exploration."
         val run = Exploration(runId, packageName, maxScreens.coerceIn(1, 8), maxInteractions.coerceIn(0, 12), onProgress, onScreen, onFinished)
         activeExploration = run
