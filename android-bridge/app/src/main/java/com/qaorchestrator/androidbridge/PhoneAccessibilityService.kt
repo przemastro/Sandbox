@@ -137,6 +137,38 @@ class PhoneAccessibilityService : AccessibilityService() {
         return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
     }
 
+    private fun launchSelectedPackage(packageName: String) {
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+            ?: android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+                .setPackage(packageName)
+        startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    fun prepareScenarioApp(packageName: String, done: (Boolean, String?) -> Unit) {
+        mainHandler.post {
+            fun ready() = rootInActiveWindow?.packageName?.toString() == packageName
+            if (packageName != "pl.asqo.trails" || packageName != targetPackage || activeExploration != null) {
+                done(false, "Select Szlak QA and finish any active exploration.")
+                return@post
+            }
+            if (!ready()) {
+                try { launchSelectedPackage(packageName) }
+                catch (_: Exception) { done(false, "Android could not launch Szlak QA."); return@post }
+            }
+            val deadline = SystemClock.elapsedRealtime() + 7000
+            fun checkWindow() {
+                when {
+                    packageName != targetPackage || activeExploration != null -> done(false, "Android target changed.")
+                    ready() -> done(true, null)
+                    SystemClock.elapsedRealtime() >= deadline -> done(false, "Android did not confirm the Szlak QA window after launch.")
+                    else -> mainHandler.postDelayed({ checkWindow() }, 200)
+                }
+            }
+            checkWindow()
+        }
+    }
+
     fun startExploration(
         runId: String,
         packageName: String,
@@ -154,11 +186,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         mainHandler.post {
             if (activeExploration !== run) return@post
             try {
-                val launch = packageManager.getLaunchIntentForPackage(packageName)
-                    ?: android.content.Intent(android.content.Intent.ACTION_MAIN)
-                        .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-                        .setPackage(packageName)
-                startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                launchSelectedPackage(packageName)
             } catch (_: Exception) {
                 run.onProgress(JSONObject().put("kind", "status").put("message", "Open the selected app manually now."))
             }
@@ -350,7 +378,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val root = target?.first
         val bounds = target?.second
         if (root == null || bounds == null) {
-            done(null, "Target app is not visible. Select the app, then start a full-screen exploration.")
+            done(null, "Android Bridge could not read the selected app window.")
             return
         }
         val tree = JSONArray()
@@ -413,6 +441,14 @@ class PhoneAccessibilityService : AccessibilityService() {
             return if (bounds.isEmpty) null else visibleRoot to bounds
         }
         val target = targetPackage
+        if (target != null) {
+            val root = rootInActiveWindow
+            if (root != null && root.packageName?.toString() == target) {
+                val bounds = Rect()
+                root.getBoundsInScreen(bounds)
+                if (!bounds.isEmpty) return root to bounds
+            }
+        }
         val expectedHost = try { lastUrl?.let { java.net.URL(it).host.lowercase() } } catch (_: Exception) { null }
         val candidates = (windows ?: emptyList()).mapNotNull { window ->
             val root = window.root ?: return@mapNotNull null

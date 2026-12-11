@@ -107,6 +107,13 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
             }
             "screen" -> snapshot(conn, id, true)
             "inspect" -> snapshot(conn, id, false)
+            "prepare-scenario-app" -> {
+                val service = PhoneAccessibilityService.current
+                if (service == null) respond(conn, id, false, error = "Enable the accessibility service first.")
+                else service.prepareScenarioApp(request.optString("packageName")) { ok, error ->
+                    respond(conn, id, ok, JSONObject().put("ready", ok), error)
+                }
+            }
             "run-exploration" -> startExploration(conn, id, request)
             "exploration-result" -> explorationResult(conn, id, request.optString("runId"))
             "stop-exploration" -> {
