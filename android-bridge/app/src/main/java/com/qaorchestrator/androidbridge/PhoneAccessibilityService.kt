@@ -75,7 +75,6 @@ class PhoneAccessibilityService : AccessibilityService() {
             !openedPackage.contains("launcher", ignoreCase = true) &&
             !openedPackage.contains("inputmethod", ignoreCase = true)
         ) {
-            targetPackage = openedPackage
             val prefs = getSharedPreferences("bridge", MODE_PRIVATE)
             val recent = mutableListOf(openedPackage)
             val previous = try { JSONArray(prefs.getString("recent_native_apps", "[]")) } catch (_: Exception) { JSONArray() }
@@ -85,7 +84,6 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             val recentJson = JSONArray().apply { recent.forEach { put(it) } }
             prefs.edit()
-                .putString("target_package", openedPackage)
                 .putString("recent_native_apps", recentJson.toString())
                 .apply()
         }
