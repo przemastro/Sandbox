@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 import org.json.JSONObject
@@ -25,7 +26,15 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     internal val scenarios by lazy { ScenarioRunner(this) }
     internal val exploring get() = activeExploration != null
-    internal fun scenarioForeground(expected: String) = expected.isNotBlank() && targetPackage == expected && rootInActiveWindow?.packageName?.toString() == expected
+    private fun foregroundPackage(): String? {
+        rootInActiveWindow?.packageName?.toString()?.let { return it }
+        return windows.firstOrNull {
+            it.isActive && it.isFocused && it.type == AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root?.packageName?.toString()
+    }
+
+    internal fun scenarioForeground(expected: String) =
+        expected.isNotBlank() && targetPackage == expected && foregroundPackage() == expected
 
     private data class ExploreFrame(val fingerprint: String, val attempted: MutableSet<String> = mutableSetOf())
     private data class Candidate(val node: AccessibilityNodeInfo, val label: String, val key: String)
@@ -150,7 +159,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     fun prepareScenarioApp(packageName: String, done: (Boolean, String?) -> Unit) {
         mainHandler.post {
-            fun ready() = rootInActiveWindow?.packageName?.toString() == packageName
+            fun ready() = scenarioForeground(packageName)
             if (packageName.isBlank() || packageName != targetPackage || activeExploration != null) {
                 done(false, "Select a target app and finish any active exploration.")
                 return@post
@@ -159,12 +168,12 @@ class PhoneAccessibilityService : AccessibilityService() {
                 try { launchSelectedPackage(packageName) }
                 catch (_: Exception) { done(false, "Android could not launch the selected app."); return@post }
             }
-            val deadline = SystemClock.elapsedRealtime() + 7000
+            val deadline = SystemClock.elapsedRealtime() + 15000
             fun checkWindow() {
                 when {
                     packageName != targetPackage || activeExploration != null -> done(false, "Android target changed.")
                     ready() -> done(true, null)
-                    SystemClock.elapsedRealtime() >= deadline -> done(false, "Android did not confirm the selected app window after launch.")
+                    SystemClock.elapsedRealtime() >= deadline -> done(false, "App launch timed out after 15s. Expected: $packageName. Foreground: ${foregroundPackage() ?: "(no accessible window)"}.")
                     else -> mainHandler.postDelayed({ checkWindow() }, 200)
                 }
             }
