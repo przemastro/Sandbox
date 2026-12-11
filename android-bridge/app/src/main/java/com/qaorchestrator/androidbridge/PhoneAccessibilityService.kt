@@ -150,6 +150,23 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun launchSelectedPackage(packageName: String) {
+        val launcher = getSystemService(android.content.pm.LauncherApps::class.java)
+        val profile = android.os.Process.myUserHandle()
+        val entry = try {
+            launcher?.getActivityList(packageName, profile)?.firstOrNull()
+        } catch (_: SecurityException) {
+            null
+        }
+        if (launcher != null && entry != null) {
+            try {
+                launcher.startMainActivity(entry.componentName, profile, null, null)
+                return
+            } catch (_: SecurityException) {
+                // Some profiles restrict launcher access. Use the package launch intent below.
+            } catch (_: android.content.ActivityNotFoundException) {
+                // The launcher entry may have changed since discovery.
+            }
+        }
         val launch = packageManager.getLaunchIntentForPackage(packageName)
             ?: android.content.Intent(android.content.Intent.ACTION_MAIN)
                 .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
