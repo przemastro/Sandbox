@@ -139,10 +139,16 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                     } catch (e: Exception) { respond(conn, id, false, error = e.message ?: "Scenario command failed.") }
                 }
             }
+            "exploration-ticket" -> {
+                val pkg = request.optString("packageName")
+                if (pkg.isBlank() || pkg != PhoneAccessibilityService.targetPackage) respond(conn,id,false,error="Select the app in Connections first.")
+                else respond(conn,id,true,JSONObject().put("ticket",ExplorationActivity.issue(pkg)))
+            }
             "exploration-finished" -> {
                 val status = request.optString("status")
                 if (status !in setOf("completed", "failed", "stopped")) respond(conn, id, false, error = "Invalid run status.")
                 else {
+                    ExplorationActivity.close(request.optString("ticket"))
                     RunNotice.show(appContext, "Eksploracja", status)
                     respond(conn, id, true, JSONObject().put("accepted", true))
                 }

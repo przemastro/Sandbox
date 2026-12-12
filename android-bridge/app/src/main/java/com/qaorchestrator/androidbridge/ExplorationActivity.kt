@@ -1,0 +1,79 @@
+package com.qaorchestrator.androidbridge
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import java.util.UUID
+
+/** User-initiated entry from the paired PWA. Only a ticket issued by the local bridge is accepted. */
+class ExplorationActivity : Activity() {
+    companion object {
+        private var ticket = ""
+        private var target = ""
+        private var active: ExplorationActivity? = null
+
+        @Synchronized fun issue(pkg: String): String {
+            require(pkg.isNotEmpty() && pkg == PhoneAccessibilityService.targetPackage)
+            target = pkg
+            ticket = UUID.randomUUID().toString()
+            return ticket
+        }
+
+        @Synchronized private fun consume(value: String): String? {
+            if (value.isEmpty() || value != ticket || target != PhoneAccessibilityService.targetPackage) return null
+            ticket = ""
+            return target
+        }
+
+        fun close(value: String) {
+            Handler(Looper.getMainLooper()).post {
+                active?.takeIf { it.runTicket == value }?.leave()
+            }
+        }
+    }
+
+    private var runTicket = ""
+    private val handler = Handler(Looper.getMainLooper())
+    private var launched = false
+    private fun leave() {
+        if (launched) finishActivity(1)
+        finish()
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        runTicket = intent.data?.lastPathSegment.orEmpty()
+        if (state?.getString("run") == runTicket && runTicket.isNotEmpty()) {
+            launched = true
+        } else {
+            val pkg = consume(runTicket)
+            val launch = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
+            if (launch == null) { finish(); return }
+            launch.flags = 0
+            try {
+                startActivityForResult(launch, 1)
+                launched = true
+            } catch (_: RuntimeException) { finish(); return }
+        }
+        active = this
+        handler.postDelayed({ leave() }, 125000)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putString("run", runTicket)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1) finish()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (active === this) active = null
+        super.onDestroy()
+    }
+}

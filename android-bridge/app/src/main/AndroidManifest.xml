@@ -10,6 +10,14 @@
         </intent>
     </queries>
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="QA Android Bridge" android:usesCleartextTraffic="true">
+        <activity android:name=".ExplorationActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="asqo-explore" android:host="launch" />
+            </intent-filter>
+        </activity>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
