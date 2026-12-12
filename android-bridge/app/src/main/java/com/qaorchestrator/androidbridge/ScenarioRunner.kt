@@ -19,8 +19,26 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
     private val images = mutableMapOf<Int, String>()
     val running get() = report.optString("status") == "running"
 
+    private val journal = service.getSharedPreferences("scenario-journal", 0)
+
+    private fun persist() {
+        check(journal.edit().putString(runId, report.toString()).commit()) { "Cannot persist scenario state." }
+    }
+
+    private fun previous(id: String): JSONObject? {
+        val saved = journal.getString(id, null) ?: return null
+        val record = JSONObject(saved)
+        if (record.optString("status") == "running") {
+            record.put("status", "failed").put("error", "Bridge restarted during execution. Inspect the screen before retrying; the last action may have completed.")
+        }
+        return record
+    }
+
     fun result(id: String, image: Int): JSONObject {
-        require(id == runId && id.isNotEmpty()) { "Unknown scenario run." }
+        if (id != runId) {
+            val saved = previous(id) ?: error("Unknown scenario run.")
+            return if (image >= 0) JSONObject().put("image", "") else saved
+        }
         return if (image >= 0) JSONObject().put("image", images[image].orEmpty()) else report
     }
 
@@ -32,6 +50,7 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
         if (!running) return
         report.put("status", if (error == null) "completed" else "failed")
         if (error != null) report.put("error", error)
+        persist()
         if (!managedReturn) ExplorationActivity.returnToPanel(service)
         handler.removeCallbacksAndMessages(null)
         engine?.destroy()
@@ -39,7 +58,13 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
     }
 
     fun start(id: String, scenarios: JSONArray, digest: String, packageName: String, plans: JSONArray, managed: Boolean): JSONObject {
-        if (id == runId && id.isNotEmpty()) return report
+        val payload = JSONArray().put(packageName).put(digest).put(scenarios).put(plans).put(managed).toString()
+        val signature = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray()).joinToString("") { "%02x".format(it) }
+        val existing = if (id == runId) report else previous(id)
+        if (existing != null) {
+            require(existing.optString("signature") == signature) { "Run ID bound to different inputs." }
+            return existing
+        }
         require(!running) { "Another scenario run is active." }
         require(scenarios.length() in 1..30 && (0 until scenarios.length()).all {
             scenarios.getString(it).length in 1..32768
@@ -58,7 +83,8 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
         target = packageName
         runId = id
         images.clear()
-        report = JSONObject().put("runId", id).put("status", "running")
+        report = JSONObject().put("runId", id).put("status", "running").put("signature", signature).put("packageName", packageName)
+        persist()
         handler.postDelayed({ finish("Scenario execution timed out.") }, 120000)
         service.prepareScenarioApp(packageName) { ok, error ->
             if (!running || runId != id) return@prepareScenarioApp
