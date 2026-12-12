@@ -105,7 +105,10 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                         val info = appContext.packageManager.getApplicationInfo(target, 0)
                         appContext.packageManager.getApplicationLabel(info).toString()
                     } catch (_: Exception) { target }
-                    respond(conn, id, true, JSONObject().put("packageName", target).put("label", label))
+                    val build = try {
+                        appContext.packageManager.getPackageInfo(target, 0).longVersionCode.toString()
+                    } catch (_: Exception) { null }
+                    respond(conn, id, true, JSONObject().put("packageName", target).put("label", label).put("build", build))
                 }
             }
             "open" -> {
