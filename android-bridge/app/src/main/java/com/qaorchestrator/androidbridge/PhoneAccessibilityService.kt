@@ -167,6 +167,10 @@ class PhoneAccessibilityService : AccessibilityService() {
                 // The launcher entry may have changed since discovery.
             }
         }
+        launchViaIntent(packageName)
+    }
+
+    private fun launchViaIntent(packageName: String) {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
             ?: android.content.Intent(android.content.Intent.ACTION_MAIN)
                 .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
@@ -186,12 +190,19 @@ class PhoneAccessibilityService : AccessibilityService() {
                 catch (_: Exception) { done(false, "Android could not launch the selected app."); return@post }
             }
             val deadline = SystemClock.elapsedRealtime() + 15000
+            var retried = false
             fun checkWindow() {
                 when {
                     packageName != targetPackage || activeExploration != null -> done(false, "Android target changed.")
                     ready() -> done(true, null)
                     SystemClock.elapsedRealtime() >= deadline -> done(false, "App launch timed out after 15s. Expected: $packageName. Foreground: ${foregroundPackage() ?: "(no accessible window)"}.")
-                    else -> mainHandler.postDelayed({ checkWindow() }, 200)
+                    else -> {
+                        if (!retried && SystemClock.elapsedRealtime() >= deadline - 11000) {
+                            retried = true
+                            try { launchViaIntent(packageName) } catch (_: Exception) { /* Continue waiting for the first launch. */ }
+                        }
+                        mainHandler.postDelayed({ checkWindow() }, 200)
+                    }
                 }
             }
             checkWindow()

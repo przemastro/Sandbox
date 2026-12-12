@@ -70,6 +70,10 @@ class MainActivity : Activity() {
         }
         content.addView(stateView, fullWidth())
         setContentView(content)
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked_notifications", false)) {
+            prefs.edit().putBoolean("asked_notifications", true).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 42)
+        }
         if (savedInstanceState == null && !BridgeForegroundService.running) startBridge()
         stateView.post(object : Runnable {
             override fun run() {
