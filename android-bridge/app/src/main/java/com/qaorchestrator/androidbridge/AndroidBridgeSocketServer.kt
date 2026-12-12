@@ -148,8 +148,12 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                 val status = request.optString("status")
                 if (status !in setOf("completed", "failed", "stopped")) respond(conn, id, false, error = "Invalid run status.")
                 else {
-                    ExplorationActivity.close(request.optString("ticket"))
-                    RunNotice.show(appContext, "Eksploracja", status)
+                    val run = request.optString("runId")
+                    if (run.matches(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))) {
+                        ExplorationActivity.close(request.optString("ticket"), run)
+                    } else {
+                        ExplorationActivity.close(request.optString("ticket"), "")
+                    }
                     respond(conn, id, true, JSONObject().put("accepted", true))
                 }
             }

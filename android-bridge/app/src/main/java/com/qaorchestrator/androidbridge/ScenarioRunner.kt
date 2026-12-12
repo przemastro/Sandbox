@@ -31,13 +31,7 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
         if (!running) return
         report.put("status", if (error == null) "completed" else "failed")
         if (error != null) report.put("error", error)
-        val rows = report.optJSONArray("rows")
-        val failed = rows != null && (0 until rows.length()).any { rows.optJSONObject(it)?.optString("result") == "Fail" }
-        RunNotice.show(service, "Testy", when {
-            error == "Stopped by user." -> "stopped"
-            error != null || failed -> "failed"
-            else -> "completed"
-        })
+        ExplorationActivity.returnToPanel(service)
         handler.removeCallbacksAndMessages(null)
         engine?.destroy()
         engine = null

@@ -14,6 +14,14 @@ class ExplorationActivity : Activity() {
         private var target = ""
         private var active: ExplorationActivity? = null
 
+        fun returnToPanel(context: android.content.Context, runId: String = "") {
+            val url = android.net.Uri.parse("https://qa-orchestrator.blithekelp.chatgpt.site/").buildUpon()
+            if (runId.isNotEmpty()) url.appendQueryParameter("mapResult", UUID.fromString(runId).toString())
+            val intent = Intent(Intent.ACTION_VIEW, url.fragment("run").build())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { context.startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
+        }
+
         @Synchronized fun issue(pkg: String): String {
             require(pkg.isNotEmpty() && pkg == PhoneAccessibilityService.targetPackage)
             target = pkg
@@ -27,9 +35,14 @@ class ExplorationActivity : Activity() {
             return target
         }
 
-        fun close(value: String) {
+        fun close(value: String, runId: String) {
             Handler(Looper.getMainLooper()).post {
-                active?.takeIf { it.runTicket == value }?.leave()
+                val activity = active?.takeIf { it.runTicket == value }
+                if (activity != null) {
+                    activity.leave(runId)
+                } else {
+                    PhoneAccessibilityService.current?.let { returnToPanel(it, runId) }
+                }
             }
         }
     }
@@ -37,8 +50,9 @@ class ExplorationActivity : Activity() {
     private var runTicket = ""
     private val handler = Handler(Looper.getMainLooper())
     private var launched = false
-    private fun leave() {
+    private fun leave(runId: String = "") {
         if (launched) finishActivity(1)
+        if (runId.isNotEmpty()) returnToPanel(this, runId)
         finish()
     }
 
