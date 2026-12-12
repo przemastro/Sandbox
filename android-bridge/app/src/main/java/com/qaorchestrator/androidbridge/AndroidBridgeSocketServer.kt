@@ -37,14 +37,22 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
             val type = request.optString("type")
             if (conn !in paired) {
                 val entered = request.optString("code")
-                val expected = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE).getString("pair_code", "")
-                if (type != "pair" || entered != expected) {
+                val prefs = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                val token = request.optString("token")
+                val resumed = type == "resume" && token.matches(Regex("[a-f0-9-]{36}")) && prefs.contains(trustKey(token))
+                val codeMatched = type == "pair" && entered.matches(Regex("[0-9]{6}")) && entered == prefs.getString("pair_code", null)
+                if (!resumed && !codeMatched) {
                     conn.send(JSONObject().put("type", "pair-error").put("message", "Pairing code does not match the Android Bridge app.").toString())
                     conn.close(1008, "Pairing failed")
                     return
                 }
                 paired.add(conn)
-                conn.send(JSONObject().put("type", "paired").put("device", "Android phone").toString())
+                val reply = JSONObject().put("type", "paired").put("device", "Android phone")
+                if (codeMatched && request.optBoolean("remember")) {
+                    val issued = UUID.randomUUID().toString()
+                    if (prefs.edit().putBoolean(trustKey(issued), true).commit()) reply.put("token", issued)
+                }
+                conn.send(reply.toString())
                 return
             }
             dispatch(conn, request)
@@ -53,9 +61,19 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
         }
     }
 
+    private fun trustKey(token: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8))
+        return "trusted_" + android.util.Base64.encodeToString(digest, android.util.Base64.NO_WRAP)
+    }
+
     private fun dispatch(conn: WebSocket, request: JSONObject) {
         val id = request.optString("requestId")
         when (request.optString("type")) {
+            "forget-browser" -> {
+                val key = trustKey(request.optString("token"))
+                val removed = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE).edit().remove(key).commit()
+                respond(conn, id, removed, JSONObject())
+            }
             "recent-apps" -> {
                 val prefs = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
                 val selected = prefs.getString("target_package", PhoneAccessibilityService.targetPackage).orEmpty()
