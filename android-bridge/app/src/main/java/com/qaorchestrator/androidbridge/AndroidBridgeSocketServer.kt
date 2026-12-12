@@ -131,7 +131,7 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                         val runner = PhoneAccessibilityService.current?.scenarios ?: error("Enable the accessibility service first.")
                         val runId = UUID.fromString(request.getString("runId")).toString()
                         val data = when (request.getString("type")) {
-                            "run-scenarios" -> runner.start(runId, request.getJSONArray("scenarios"), request.getString("skillDigest"), request.getString("packageName"), request.getJSONArray("plans"))
+                            "run-scenarios" -> runner.start(runId, request.getJSONArray("scenarios"), request.getString("skillDigest"), request.getString("packageName"), request.getJSONArray("plans"), request.optBoolean("managedReturn"))
                             "stop-scenarios" -> { runner.stop(runId); runner.result(runId, -1) }
                             else -> runner.result(runId, request.optInt("image", -1))
                         }
@@ -142,7 +142,7 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
             "exploration-ticket" -> {
                 val pkg = request.optString("packageName")
                 if (pkg.isBlank() || pkg != PhoneAccessibilityService.targetPackage) respond(conn,id,false,error="Select the app in Connections first.")
-                else respond(conn,id,true,JSONObject().put("ticket",ExplorationActivity.issue(pkg)))
+                else respond(conn,id,true,JSONObject().put("ticket",ExplorationActivity.issue(pkg)).put("scenarioReturn",true))
             }
             "exploration-finished" -> {
                 val status = request.optString("status")
@@ -150,7 +150,7 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                 else {
                     val run = request.optString("runId")
                     if (run.matches(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))) {
-                        ExplorationActivity.close(request.optString("ticket"), run)
+                        ExplorationActivity.close(request.optString("ticket"), run, request.optBoolean("scenario"))
                     } else {
                         ExplorationActivity.close(request.optString("ticket"), "")
                     }

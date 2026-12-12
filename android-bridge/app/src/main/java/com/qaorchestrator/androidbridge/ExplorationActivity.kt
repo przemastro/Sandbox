@@ -14,9 +14,9 @@ class ExplorationActivity : Activity() {
         private var target = ""
         private var active: ExplorationActivity? = null
 
-        fun returnToPanel(context: android.content.Context, runId: String = "") {
+        fun returnToPanel(context: android.content.Context, runId: String = "", scenario: Boolean = false) {
             val url = android.net.Uri.parse("https://qa-orchestrator.blithekelp.chatgpt.site/").buildUpon()
-            if (runId.isNotEmpty()) url.appendQueryParameter("mapResult", UUID.fromString(runId).toString())
+            if (runId.isNotEmpty()) url.appendQueryParameter(if (scenario) "scenarioResult" else "mapResult", UUID.fromString(runId).toString())
             val intent = Intent(Intent.ACTION_VIEW, url.fragment("run").build())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try { context.startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
@@ -35,13 +35,13 @@ class ExplorationActivity : Activity() {
             return target
         }
 
-        fun close(value: String, runId: String) {
+        fun close(value: String, runId: String, scenario: Boolean = false) {
             Handler(Looper.getMainLooper()).post {
                 val activity = active?.takeIf { it.runTicket == value }
                 if (activity != null) {
-                    activity.leave(runId)
+                    activity.leave(runId, scenario)
                 } else {
-                    PhoneAccessibilityService.current?.let { returnToPanel(it, runId) }
+                    PhoneAccessibilityService.current?.let { returnToPanel(it, runId, scenario) }
                 }
             }
         }
@@ -50,9 +50,9 @@ class ExplorationActivity : Activity() {
     private var runTicket = ""
     private val handler = Handler(Looper.getMainLooper())
     private var launched = false
-    private fun leave(runId: String = "") {
+    private fun leave(runId: String = "", scenario: Boolean = false) {
         if (launched) finishActivity(1)
-        if (runId.isNotEmpty()) returnToPanel(this, runId)
+        if (runId.isNotEmpty()) returnToPanel(this, runId, scenario)
         finish()
     }
 

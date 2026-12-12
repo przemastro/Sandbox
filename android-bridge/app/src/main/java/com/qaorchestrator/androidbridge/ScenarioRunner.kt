@@ -12,6 +12,7 @@ import java.security.MessageDigest
 internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
     private val handler = Handler(Looper.getMainLooper())
     private var engine: WebView? = null
+    private var managedReturn = false
     private var target = ""
     private var runId = ""
     private var report = JSONObject()
@@ -31,13 +32,13 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
         if (!running) return
         report.put("status", if (error == null) "completed" else "failed")
         if (error != null) report.put("error", error)
-        ExplorationActivity.returnToPanel(service)
+        if (!managedReturn) ExplorationActivity.returnToPanel(service)
         handler.removeCallbacksAndMessages(null)
         engine?.destroy()
         engine = null
     }
 
-    fun start(id: String, scenarios: JSONArray, digest: String, packageName: String, plans: JSONArray): JSONObject {
+    fun start(id: String, scenarios: JSONArray, digest: String, packageName: String, plans: JSONArray, managed: Boolean): JSONObject {
         if (id == runId && id.isNotEmpty()) return report
         require(!running) { "Another scenario run is active." }
         require(scenarios.length() in 1..30 && (0 until scenarios.length()).all {
@@ -53,6 +54,7 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
             "Mission selected $packageName. Android Bridge selected ${PhoneAccessibilityService.targetPackage ?: "(none)"}."
         }
         require(plans.length() == scenarios.length() && plans.toString().length <= 262144) { "Invalid step plan." }
+        managedReturn = managed
         target = packageName
         runId = id
         images.clear()
