@@ -162,8 +162,19 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
                     "scroll" -> { require(arg in setOf("up", "down")); check(service.scroll(if (arg == "down") "up" else "down")) { "Scroll rejected." }; reply(view, true) }
                     "type" -> { check(service.typeText(arg)) { "No editable field." }; reply(view, true) }
                     "tap" -> {
-                        val b = visible.singleOrNull { node -> node.optBoolean("enabled") && listOf("text", "description", "viewId").any { node.optString(it) == arg } }
-                            ?.getJSONArray("bounds") ?: error("Missing or ambiguous target: $arg")
+                        val matches = visible.filter { node -> node.optBoolean("enabled") && listOf("text", "description", "viewId").any { node.optString(it) == arg } }
+                        // Android exposes both the Spinner and its selected TextView.
+                        // Collapse only duplicates within that single control's subtree.
+                        val spinner = matches.singleOrNull { it.optBoolean("clickable") && it.optString("className") == "android.widget.Spinner" }
+                        val chosen = matches.singleOrNull() ?: spinner?.takeIf { parent ->
+                            val id = parent.optString("id")
+                            id.isNotBlank() && matches.all { child ->
+                                child === parent || (!child.optBoolean("clickable") &&
+                                    child.optString("className") == "android.widget.TextView" &&
+                                    child.optString("id").startsWith(id + "."))
+                            }
+                        }
+                        val b = chosen?.getJSONArray("bounds") ?: error("Missing or ambiguous target: $arg")
                         check(service.tap((b.getInt(0)+b.getInt(2))/2f - snap.getInt("originX"),
                             (b.getInt(1)+b.getInt(3))/2f - y)) { "Tap rejected." }
                         reply(view, true)
