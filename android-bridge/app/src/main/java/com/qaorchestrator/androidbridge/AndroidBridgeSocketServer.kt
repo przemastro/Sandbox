@@ -78,7 +78,6 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                 val prefs = appContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
                 val selected = prefs.getString("target_package", PhoneAccessibilityService.targetPackage).orEmpty()
                 val recent = try { JSONArray(prefs.getString("recent_native_apps", "[]")) } catch (_: Exception) { JSONArray() }
-                if (selected.isNotBlank() && (0 until recent.length()).none { recent.optString(it) == selected }) recent.put(selected)
                 val apps = JSONArray()
                 for (index in 0 until recent.length()) {
                     val target = recent.optString(index)
@@ -105,10 +104,10 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
                         val info = appContext.packageManager.getApplicationInfo(target, 0)
                         appContext.packageManager.getApplicationLabel(info).toString()
                     } catch (_: Exception) { target }
-                    val build = try {
-                        appContext.packageManager.getPackageInfo(target, 0).longVersionCode.toString()
+                    val info = try {
+                        appContext.packageManager.getPackageInfo(target, 0)
                     } catch (_: Exception) { null }
-                    respond(conn, id, true, JSONObject().put("packageName", target).put("label", label).put("build", build))
+                    respond(conn, id, true, JSONObject().put("packageName", target).put("label", label).put("build", info?.longVersionCode?.toString()).put("versionName", info?.versionName))
                 }
             }
             "open" -> {
