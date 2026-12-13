@@ -51,8 +51,36 @@ class ExplorationActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var launched = false
     private fun leave(runId: String = "", scenario: Boolean = false) {
-        if (launched) finishActivity(1)
-        if (runId.isNotEmpty()) returnToPanel(this, runId, scenario)
+        if (isFinishing || returning) return
+        returning = true
+        pendingRun = runId
+        pendingScenario = scenario
+        handler.removeCallbacksAndMessages(null)
+        if (launched) {
+            finishActivity(1)
+            // Some launchers do not deliver an activity result.
+            handler.postDelayed({ completeReturn() }, 1500)
+        } else completeReturn()
+    }
+
+    private var returning = false
+    private var pendingRun = ""
+    private var pendingScenario = false
+
+    override fun onResume() {
+        super.onResume()
+        if (returning) completeReturn()
+    }
+
+    private fun completeReturn() {
+        if (!returning || isFinishing) return
+        returning = false
+        handler.removeCallbacksAndMessages(null)
+        // Finishing the child restores the calling PWA in the same task.
+        // For a separate task, open the result only once the bridge is resumed.
+        if (pendingRun.isNotEmpty() && isTaskRoot) {
+            returnToPanel(this, pendingRun, pendingScenario)
+        }
         finish()
     }
 
@@ -82,7 +110,10 @@ class ExplorationActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1) finish()
+        if (requestCode == 1) {
+            launched = false
+            if (!returning) finish()
+        }
     }
 
     override fun onDestroy() {
