@@ -18,8 +18,13 @@ class ExplorationActivity : Activity() {
             val url = android.net.Uri.parse("https://qa-orchestrator.blithekelp.chatgpt.site/").buildUpon()
             if (runId.isNotEmpty()) url.appendQueryParameter(if (scenario) "scenarioResult" else "mapResult", UUID.fromString(runId).toString())
             val intent = Intent(Intent.ACTION_VIEW, url.fragment("run").build())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try { context.startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
+                .addFlags(if (context is Activity) Intent.FLAG_ACTIVITY_SINGLE_TOP else Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(intent)
+            } catch (e: RuntimeException) {
+                android.util.Log.w("QA-Return", "Cannot open the result URL", e)
+                return
+            }
         }
 
         @Synchronized fun issue(pkg: String): String {
@@ -70,7 +75,7 @@ class ExplorationActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (returning) completeReturn()
+        if (returning) handler.post { completeReturn() }
     }
 
     private fun completeReturn() {
@@ -79,10 +84,13 @@ class ExplorationActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         // Task membership cannot tell us whether the caller is still visible.
         // On watchdog expiry open Mission without assuming the run succeeded.
-        if (pendingRun.isNotEmpty() || returningFromTimeout) {
+        if (pendingRun.isNotEmpty() || returningFromTimeout || pendingScenario) {
             returnToPanel(this, pendingRun, pendingScenario)
         }
-        finish()
+        // Keep the result intent ahead of the Bridge launcher in a shared task.
+        if (!isTaskRoot && pendingRun.isNotEmpty()) {
+            handler.postDelayed({ if (!isFinishing) finish() }, 350)
+        } else finish()
     }
 
     override fun onCreate(state: Bundle?) {
