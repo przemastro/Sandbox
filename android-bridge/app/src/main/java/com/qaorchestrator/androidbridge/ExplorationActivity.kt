@@ -64,6 +64,7 @@ class ExplorationActivity : Activity() {
     }
 
     private var returning = false
+    private var returningFromTimeout = false
     private var pendingRun = ""
     private var pendingScenario = false
 
@@ -76,9 +77,9 @@ class ExplorationActivity : Activity() {
         if (!returning || isFinishing) return
         returning = false
         handler.removeCallbacksAndMessages(null)
-        // Finishing the child restores the calling PWA in the same task.
-        // For a separate task, open the result only once the bridge is resumed.
-        if (pendingRun.isNotEmpty() && isTaskRoot) {
+        // Task membership cannot tell us whether the caller is still visible.
+        // On watchdog expiry open Mission without assuming the run succeeded.
+        if (pendingRun.isNotEmpty() || returningFromTimeout) {
             returnToPanel(this, pendingRun, pendingScenario)
         }
         finish()
@@ -100,7 +101,7 @@ class ExplorationActivity : Activity() {
             } catch (_: RuntimeException) { finish(); return }
         }
         active = this
-        handler.postDelayed({ leave() }, 125000)
+        handler.postDelayed({ returningFromTimeout = true; leave() }, 125000)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
