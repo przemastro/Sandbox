@@ -72,15 +72,13 @@
 .adapter-setup { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: .84rem; }
 .adapter-setup summary { color: var(--blue); font-weight: 650; }
 .adapter-setup ol { display: grid; gap: 6px; margin: 8px 0 2px; padding-left: 20px; color: var(--muted); }
-.source-form { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,.8fr) minmax(130px,.7fr) auto; gap: 8px 10px; align-items: center; padding: 15px; }
-.source-form label[for="source-url"] { grid-column: 1; grid-row: 1; }
-.source-form #source-url { grid-column: 1; grid-row: 2; }
-.source-form label[for="source-kind"] { grid-column: 2; grid-row: 1; }
-.source-form #source-kind { grid-column: 2; grid-row: 2; }
-.source-form label[for="source-ref"] { grid-column: 3; grid-row: 1; }
-.source-form #source-ref { grid-column: 3; grid-row: 2; }
-.source-form button { grid-column: 4; grid-row: 2; }
-.source-form .form-feedback { grid-column: 1/-1; }
+.source-editor { margin: 0 15px 12px; }
+.source-editor summary { cursor: pointer; padding: 12px 0; font-weight: 650; }
+.source-form { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) auto; align-items: end; gap: 12px; padding: 4px 0 12px; }
+.source-form label { display: grid; min-width: 0; gap: 5px; }
+#repos-panel { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
+#repos-panel .panel, #repos-panel .panel-head > div { min-width: 0; }
+#source-feedback:not(:empty) { padding: 0 15px 12px; }
 .source-list,.session-list { display: grid; }
 .source-row,.session-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 15px; border-bottom: 1px solid var(--line); }
 .source-row:last-child,.session-row:last-child { border-bottom: 0; }
@@ -134,7 +132,7 @@
   .preview-screen { min-height: 210px; }
   .phone-preview { min-height: 270px; }
   .source-form { grid-template-columns: minmax(0,1fr); }
-  .source-form label[for],.source-form :is(input,select),.source-form button,.source-form .form-feedback { grid-column: 1; grid-row: auto; }
+  .source-row .button-row { display: grid; width: 100%; grid-template-columns: minmax(0,1fr); }
   .source-form :is(input,select),.source-form button { min-height: 44px; font-size: 16px; }
   .source-row,.session-row { align-items: flex-start; flex-direction: column; padding: 12px; }
   .source-row .secondary,.session-row .secondary { width: 100%; min-height: 42px; }
@@ -143,6 +141,16 @@
   .adapter-log time { font-size: .65rem; }
   .setting-row { padding: 13px 12px; }
 }
+.android-exploration-results { display: grid; gap: 12px; padding: 14px; border-top: 1px solid var(--line); }
+.android-exploration-results[hidden] { display: none; }
+.android-exploration-steps { display: grid; gap: 5px; }
+.android-exploration-step { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); font-size: .82rem; }
+.android-exploration-screens { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.android-screen-card { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--well); }
+.android-screen-card h3 { overflow-wrap: anywhere; font-size: .88rem; }
+.android-screen-card img { display: block; width: 100%; max-height: 430px; object-fit: contain; border-radius: 7px; background: #101722; }
+.android-screen-card a { color: var(--blue); font-size: .8rem; }
+@media (max-width: 640px) { .android-exploration-results { padding: 12px; }.android-exploration-screens { grid-template-columns: minmax(0,1fr); }.android-screen-card img { max-height: 520px; } }
 .model-runtime-section { display: grid; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
 .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .section-heading h2 { margin-bottom: 3px; font-size: 1.05rem; }
@@ -159,3 +167,5 @@
   .section-heading { align-items: flex-start; flex-direction: column; }
   .provider-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+.source-form [hidden] { display: none; }

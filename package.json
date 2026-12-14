@@ -1,1 +1,1 @@
-{"name":"qa-orchestrator","private":true,"type":"module"}
+{"name":"qa-orchestrator","private":true,"type":"module","scripts":{"build":"node scripts/build-worker.js"}}

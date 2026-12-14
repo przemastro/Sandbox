@@ -6,11 +6,11 @@ export function browserCommand(type, fields={}) {
   }
   return new Promise((resolve,reject)=>{
     let deadline;
-    if (['ping','open','browser-smoke'].includes(type)) {
+    if (['ping','open','browser-smoke','sync','capture'].includes(type)) {
       deadline=setTimeout(()=>reject(new Error(type==='ping'
         ? 'Browser Bridge did not answer the connection check. Reload the extension and refresh Projects.'
         : type==='open' ? 'Browser Bridge did not confirm the test tab opened. Check your tabs before retrying.'
-        : 'Browser Smoke did not finish in time. Check its browser tab before retrying.')),type==='browser-smoke' ? 240000 : 8000);
+        : ['sync','capture'].includes(type)?'Browser capture timed out.': 'Browser Smoke did not finish in time. Check its browser tab before retrying.')),type==='browser-smoke' ? 240000 : ['sync','capture'].includes(type)?30000:8000);
     }
     try {
       chrome.runtime.sendMessage(bridgeId,{type,...fields},response=>{

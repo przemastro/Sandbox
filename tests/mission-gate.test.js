@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gateReason,requireApproval,restoreChecks} from '../dist/mission-gate.js';
+import {decide} from '../dist/quarantine.js';
+import {validateAll} from '../dist/skill-validator.js';
+const db=new Map();
+globalThis.localStorage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+const repo='demo/repo',revision='abcd';
+const steps=[{use:'story-loader',input:'files',output:'stories'},{use:'story-to-gherkin',input:'stories',output:'drafts'}];
+const [load,prepare]=steps.map(s=>({repo,revision,name:s.use}));
+const adapter=m=>({id:repo+'/'+m.name,revision});
+const read=async(r,v,path)=>{
+ const id=path.split('/')[1],m=steps.find(s=>s.use===id);
+ return path.endsWith('.md')?'name: '+id:path.endsWith('.js')?'async function run(input){return input}':JSON.stringify({...m,id,version:'1',runtime:'isolated-js-v1',entry:'run.js',capabilities:id==='story-loader'?['story-repository-read']:[]});
+};
+const invoke=async(c,rows)=>rows[0].text.includes('Given')&&['Scenario: '+rows[0].text];
+test('Load stories is independent of quarantined Gherkin and inspector. Resume requires the approved revision',async()=>{
+ const skills=[adapter(load),adapter(prepare)];
+ await validateAll(skills,read,async(c,x)=>x,{steps});
+ decide(skills[0],'approved');
+ assert.doesNotThrow(()=>requireApproval(load));
+ assert.match(gateReason(prepare),/story-to-gherkin · Quarantined/);
+ assert.match(gateReason({...load,name:'app-inspector'}),/Quarantined/);
+ const source=readFileSync('dist/workflow.js','utf8');
+ const body=source.slice(source.indexOf(' async function execute(i,'),source.indexOf(' function previewRoute()'));
+ const saved=[{file:'QA-102'}];
+ const env={requireApproval,verified:[load],checks:[],w:{steps},moduleFor:async(w,i,cb)=>cb(prepare),events:[],localReply:null,modelFetch:()=>assert.fail('unexpected AI call')};
+ const execute=Function(...Object.keys(env),body+';return execute')(...Object.values(env));
+ await assert.rejects(execute(1,saved,new AbortController().signal),/Quarantined/);
+ assert.deepEqual(saved,[{file:'QA-102'}]);assert.equal(env.events.length,0);
+ await validateAll([skills[1]],read,invoke,{steps},true);
+ decide(skills[1],'approved');
+ await restoreChecks([load,prepare],read,invoke,{steps});
+ requireApproval(prepare);
+ assert.throws(()=>requireApproval({...prepare,revision:'new'}),/Quarantined/);
+ decide(skills[1],'held');assert.throws(()=>requireApproval(prepare),/Quarantined/);
+ decide(skills[1],'rejected');assert.throws(()=>requireApproval(prepare),/Rejected/);
+ requireApproval(load);
+});
+test('Map stops before opening the device when App Inspector is held',async()=>{
+ const source=readFileSync('dist/workflow.js','utf8');
+ const body=source.slice(source.indexOf(' async function exploreWithSkill()'),source.indexOf(' function mapUsage('));
+ let draws=0;
+ const explore=Function('starting','savingMap','mapGate','draw',body+';return exploreWithSkill')(false,false,()=>gateReason({repo,revision,name:'app-inspector'}),()=>draws++);
+ await explore();assert.equal(draws,1);
+});

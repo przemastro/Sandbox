@@ -15,7 +15,14 @@ function showHelp() {
     : android
       ? 'Open this page in Chrome or Edge, outside the ChatGPT in-app browser. Tap the page once and keep it open for about 30 seconds; then choose “Install app” from the browser menu. If you only see “Create shortcut”, open the page in Chrome or Edge.'
       : 'Open this page in Chrome or Edge and choose “Install app” from the browser menu.';
-  help.append(title,details);
+  const close=document.createElement('button');
+  close.type='button';
+  close.textContent='×';
+  close.setAttribute('aria-label','Close installation help');
+  close.onclick=()=>{help.hidden=true; button.focus({preventScroll:true});};
+  help.onkeydown=event=>{if(event.key==='Escape')close.click();};
+  help.append(title,close,details);
+  close.focus({preventScroll:true});
 }
 
 button?.addEventListener('click',async()=>{

@@ -1,2 +1,7 @@
 /dist/server/
 /dist/.openai/
+
+/android-local/app/src/main/assets/
+/android-local/*.apk*
+/android-local/.gradle/
+/android-local/app/build/

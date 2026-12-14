@@ -1,20 +1,25 @@
+import {iconButton} from './ui-icons.js';
+import {saveRun,renderRuns} from './run-history.js';
+import {readConfig,saveConfig,validRepo,validRef,validPath,hasSources} from './source-config.js';
+import {read} from './runtime.js';
+import {browserCheck,suiteVerdict} from './mission-engine.js';
 import {browserCommand} from './browser-runner.js';
 import {androidBridgeCommand,androidBridgeConnected,connectAndroidBridge,disconnectAndroidBridge,onAndroidBridge} from './android-bridge-client.js';
 
 const $=id=>document.getElementById(id);
-const storageKey='qa-orchestrator.host.v1';
-const defaultState={sources:[],sessions:[],browserLog:[],androidLog:[],iosLog:[],browserSessionId:'',resourceScope:{mode:'all',sourceIds:[]},executionPreference:{mode:'auto',provider:'openai',model:''}};
-let state=loadState();
+const APP_BUILD=200;
+if($('app-build'))$('app-build').textContent='Build '+APP_BUILD;
+import {workflow} from './workflow.js';
+renderRuns();
+const memory = new Map();
+const defaultState={sources:[],sessions:[],browserLog:[],androidLog:[],iosLog:[],androidExploration:null,browserSessionId:'',resourceScope:{mode:'all',sourceIds:[]},executionPreference:{mode:'auto',provider:'openai',model:''}};
+let state=structuredClone(defaultState);
+state.sources=readConfig();
 let selectedSessionId='';
 let browserSnapshot;
-let androidSnapshot;
 let busy=new Set();
+let explorationPollTimer;
 
-function loadState(){
-  try { return {...defaultState,...JSON.parse(localStorage.getItem(storageKey)||'{}'),settings:{...defaultState.settings,...JSON.parse(localStorage.getItem(storageKey)||'{}').settings}}; }
-  catch { return structuredClone(defaultState); }
-}
-function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}}
 function id(){return crypto.randomUUID();}
 function time(value=Date.now()){return new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(value);}
 function date(value){return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));}
@@ -35,7 +40,7 @@ function addLog(adapter,message,status='info'){
   const key=adapter==='browser'?'browserLog':adapter==='ios'?'iosLog':'androidLog';
   state[key].unshift({id:id(),at:new Date().toISOString(),message:safeText(message),status});
   state[key]=state[key].slice(0,100);
-  save();
+
   renderLogs(adapter);
 }
 function renderLogs(adapter){
@@ -54,35 +59,6 @@ function addSessionEvent(session,message,status='info'){
   session.events??=[];
   session.events.unshift({at:new Date().toISOString(),message,status});
 }
-function renderResourceScope(){
-  const scope=state.resourceScope||{mode:'all',sourceIds:[]};
-  const useAll=$('use-all-sources');const list=$('repo-scope-list');const hint=$('repo-scope-hint');
-  useAll.checked=scope.mode!=='selected';
-  list.replaceChildren();list.hidden=useAll.checked;
-  for(const source of state.sources){
-    const label=document.createElement('label');label.className='repo-scope-option';
-    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=source.id;
-    checkbox.checked=useAll.checked||scope.sourceIds.includes(source.id);
-    checkbox.addEventListener('change',()=>{
-      state.resourceScope={mode:'selected',sourceIds:[...list.querySelectorAll('input:checked')].map(input=>input.value)};
-      save();hint.textContent=state.resourceScope.sourceIds.length
-        ? `${state.resourceScope.sourceIds.length} repository/repositories selected for this task.`
-        : 'No repositories selected; this task will use no external skills or workflows.';
-    });
-    const info=document.createElement('span');const name=document.createElement('strong');name.textContent=source.name;
-    const ref=document.createElement('small');ref.textContent=`${source.ref} · ${sourceKindName(source.kind)}`;info.append(name,ref);label.append(checkbox,info);list.append(label);
-  }
-  hint.textContent=!state.sources.length
-    ? 'No repositories connected yet. Add skill and QA knowledge sources in Connections; a draft can still be saved.'
-    : useAll.checked
-      ? `All ${state.sources.length} connected skill and QA knowledge repositories are selected.`
-      : `${scope.sourceIds.filter(sourceId=>state.sources.some(source=>source.id===sourceId)).length} repository/repositories selected for this mission.`;
-  $('runtime-status').textContent='Draft mode · no runtime';
-}
-function selectedSourceIds(){
-  if($('use-all-sources').checked)return state.sources.map(source=>source.id);
-  return [...$('repo-scope-list').querySelectorAll('input:checked')].map(input=>input.value);
-}
 function sourceSummary(session={}){
   const sourceIds=session.sourceIds??(session.sourceId?[session.sourceId]:[]);
   if(!sourceIds.length)return 'No skill or QA knowledge repositories';
@@ -99,52 +75,28 @@ function routingSummary(routing={}){
   if(routing.mode==='provider')return `Provider preference · ${providerName(routing.provider)}`;
   return 'Automatic routing · pending';
 }
-function updateRoutingControls(persist=true){
-  const mode=$('request-routing').value;
-  $('provider-field').hidden=mode==='auto';
-  $('model-field').hidden=mode!=='pinned';
-  $('request-model').required=mode==='pinned';
-  $('routing-hint').textContent=mode==='auto'
-    ? 'Routing preference saved with the draft. A connected runtime will choose from models compatible with the selected skills.'
-    : mode==='provider'
-      ? 'Provider preference saved with the draft. Model selection requires a connected runtime.'
-      : 'The requested provider and model ID are saved with the draft; availability requires a connected runtime.';
-  if(persist){state.executionPreference={mode,provider:$('request-provider').value,model:$('request-model').value.trim()};save();}
-}
+const sourceChecks=new Map();
 function renderSources(){
+  $('quick-sources').textContent=state.sources.length+' source'+(state.sources.length===1?'':'s');
+  $('quick-sources').dataset.on=String(state.sources.length>0);
+  $('sources-mission').hidden=!hasSources(state.sources);
   const root=$('source-list');root.replaceChildren();
-  if(!state.sources.length){root.innerHTML='<p class="empty-state">No repositories connected.</p>';renderResourceScope();return;}
+  if(!state.sources.length){root.innerHTML='<p class="empty-state">No sources configured yet.</p>';return;}
   for(const source of state.sources){
-    const row=document.createElement('div');row.className='source-row';
+    const row=document.createElement('div');row.className='history-entry repository-entry';row.setAttribute('role','listitem');
     const info=document.createElement('div');info.className='source-info';
     const name=document.createElement('strong');name.textContent=source.name;
-    const location=document.createElement('small');location.textContent=`${source.url} · ${source.ref}`;
-    const kind=document.createElement('small');kind.textContent=sourceKindName(source.kind);
-    const note=document.createElement('small');note.textContent=source.checked?'Repository reachable; resource catalog is not loaded.':'Saved locally · not checked';
-    info.append(name,location,kind,note);
+    const kind=document.createElement('small');kind.textContent=[sourceKindName(source.kind),source.ref].filter(Boolean).join(" · ");
+    const note=document.createElement('small');note.setAttribute('role','status');
+    note.textContent=sourceChecks.get(source.id)?.message||(source.kind==='skills'?'':source.path);
+    info.append(name,kind,note);
     const actions=document.createElement('div');actions.className='button-row';
-    const verify=document.createElement('button');verify.className='secondary';verify.type='button';verify.textContent=source.checked?'Check again':'Check repository';verify.onclick=()=>verifySource(source.id);
-    const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent='Remove';remove.onclick=()=>{state.sources=state.sources.filter(item=>item.id!==source.id);save();renderSources();};
+    const verify=document.createElement('button');verify.className='secondary';verify.type='button';const check=sourceChecks.get(source.id);verify.disabled=!!check?.pending;
+    iconButton(verify,'verify','Check repository · '+source.name);verify.classList.add('wf-icon');
+    verify.onclick=()=>verifySource(source,verify,note);
+    const remove=document.createElement('button');remove.className='secondary';remove.type='button';iconButton(remove,'trash','Remove '+source.name+' from Mission sources');remove.classList.add('wf-icon','remove-source');remove.onclick=()=>{setSources(state.sources.filter(item=>item.id!==source.id));};
     actions.append(verify,remove);row.append(info,actions);root.append(row);
   }
-  renderResourceScope();
-}
-function renderSessionRows(root,sessions){
-  root.replaceChildren();
-  if(!sessions.length){root.innerHTML='<p class="empty-state">No sessions yet. Create a request to begin.</p>';return;}
-  for(const session of sessions){
-    const row=document.createElement('button');row.type='button';row.className='session-row';row.setAttribute('aria-label',`Open session: ${session.request.slice(0,80)}`);
-    const info=document.createElement('span');info.className='session-info';
-    const title=document.createElement('strong');title.textContent=session.request.split('\n')[0].slice(0,100)||'Untitled request';
-    const meta=document.createElement('small');meta.textContent=`${session.status} · ${date(session.createdAt)} · ${routingSummary(session.routing||{mode:session.provider?'pinned':'auto',provider:session.provider,model:session.model})} · ${sourceSummary(session)}`;
-    info.append(title,meta);const status=document.createElement('span');status.className='status-pill status-planned';status.textContent=session.status;
-    row.append(info,status);row.onclick=()=>openSession(session.id);root.append(row);
-  }
-}
-function renderSessions(){
-  const ordered=[...state.sessions].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
-  renderSessionRows($('recent-sessions'),ordered.slice(0,4));
-  renderSessionRows($('session-history'),ordered);
 }
 function openSession(sessionId){
   const session=state.sessions.find(item=>item.id===sessionId);if(!session)return;
@@ -174,21 +126,51 @@ function renderBrowserPreview(snapshot){
       button.onclick=()=>performBrowserAction(action,latest.id);actions.append(button);
     }
   }
+  $('smoke-run').disabled=!latest||snapshot.closed||!state.browserSessionId;
   $('browser-refresh').disabled=!snapshot?.captures?.length;
 }
-function renderAndroidPreview(snapshot){
-  androidSnapshot=snapshot;
-  const root=$('android-preview');root.replaceChildren();
-  if(snapshot?.screenshot){const image=document.createElement('img');image.src=snapshot.screenshot;image.alt='Current Android adapter preview';image.addEventListener('click',event=>{
-    const bounds=image.getBoundingClientRect();const x=Math.round((event.clientX-bounds.left)/bounds.width*image.naturalWidth);const y=Math.round((event.clientY-bounds.top)/bounds.height*image.naturalHeight);
-    void androidAction('tap','Tap screen',{x,y});
-  });root.append(image);$('android-preview-meta').textContent=snapshot.width&&snapshot.height?`${snapshot.width} × ${snapshot.height}`:'Screen captured';}
-  else {const text=document.createElement('span');text.textContent='Connect the phone to show its current screen.';root.append(text);$('android-preview-meta').textContent='Waiting for connection';}
-  $('android-tree').textContent=snapshot?.tree||snapshot?.accessibility||'No screen captured yet.';
+function renderAndroidExploration(report){
+  const section=$('android-exploration-results');
+  if(!report){section.hidden=true;return;}
+  section.hidden=false;
+  const screens=Array.isArray(report.screens)?report.screens:[];
+  const steps=Array.isArray(report.steps)?report.steps:[];
+  const status=report.status==='running'?'Running on phone':report.status==='failed'?'Stopped with an error':'Completed';
+  const duration=report.summary?.durationMs?` · ${(report.summary.durationMs/1000).toFixed(1)} sec`:'';
+  $('android-exploration-summary').textContent=`${status} · ${report.appLabel||report.packageName} · ${screens.length} screen(s) · ${report.summary?.interactionCount??steps.filter(item=>item.kind==='step'&&item.message?.startsWith('Tapped ')).length} tap(s)${duration}${report.error?' · '+report.error:''}`;
+  const stepsRoot=$('android-exploration-steps');stepsRoot.replaceChildren();
+  for(const entry of steps){
+    const row=document.createElement('div');row.className='android-exploration-step';
+    const stamp=entry.at?`${time(new Date(entry.at))} · `:'';
+    row.textContent=stamp+(entry.message||entry.kind||'Bridge event');stepsRoot.append(row);
+  }
+  const screensRoot=$('android-exploration-screens');screensRoot.replaceChildren();
+  for(const screen of screens){
+    const card=document.createElement('article');card.className='android-screen-card';
+    const title=document.createElement('h3');title.textContent=`Screen ${screen.screenNumber||screensRoot.children.length+1} · ${screen.window||'Android screen'}`;card.append(title);
+    if(screen.screenshot){const image=document.createElement('img');image.src=screen.screenshot;image.alt=`Android exploration screen ${screen.screenNumber||''}`;card.append(image);
+      const download=document.createElement('a');download.href=screen.screenshot;download.download=`android-screen-${String(screen.screenNumber||screensRoot.children.length+1).padStart(2,'0')}.jpg`;download.textContent='Download screenshot';card.append(download);}
+    const details=document.createElement('details');details.className='tree-details';
+    const summary=document.createElement('summary');summary.textContent=`Accessibility tree · ${screen.nodes?.length||0} nodes`;
+    const pre=document.createElement('pre');pre.textContent=JSON.stringify(screen.nodes||[],null,2);details.append(summary,pre);card.append(details);screensRoot.append(card);
+  }
+  $('android-stop-exploration').disabled=report.status!=='running';
+}
+function updateAndroidExploration(report){
+  if(report.runId && report.startedAt)saveRun('android-'+report.runId,'Exploration · '+(report.appLabel||report.packageName),report.startedAt,report.summary?.durationMs??(report.finishedAt?report.finishedAt-report.startedAt:null),report.status,[],{target:report.packageName,steps:report.steps,evidence:(report.screens||[]).map(s=>({runId:report.runId,screen:s.screenNumber,window:s.window}))});
+  state.androidExploration=report;renderAndroidExploration(report);setAndroidControls(androidBridgeConnected());
+  $('android-exploration-feedback').textContent=report.status==='running'
+    ? (report.steps?.at(-1)?.message || 'Waiting for the selected app…')
+    : report.status==='failed' ? (report.error||'Exploration stopped.')
+      : 'Exploration report is ready. It includes screenshots and accessibility data for the screens visited.';
 }
 function setAndroidControls(connected){
-  for(const idName of ['android-open','android-refresh','android-back','android-scroll','android-disconnect','android-type','android-target-refresh'])$(idName).disabled=!connected;
+  $('quick-android').textContent=connected?'Android connected':'Android offline';
+  $('quick-android').dataset.on=String(connected);
+  for(const idName of ['android-disconnect','android-target-refresh'])$(idName).disabled=!connected;
   $('android-native-app').disabled=!connected;
+  $('android-run-exploration').disabled=!connected||!$('android-native-app').value||state.androidExploration?.status==='running';
+  $('android-stop-exploration').disabled=!connected||state.androidExploration?.status!=='running';
   setStatus($('android-status'),connected?'connected':'planned',connected?'Connected':'Not connected');
 }
 async function logged(adapter,label,action){
@@ -199,16 +181,31 @@ async function logged(adapter,label,action){
   catch(error){addLog(adapter,`${label} · ${error?.message||'failed'}`,'error');if(adapter==='browser')setStatus($(status),'error','Unavailable');throw error;}
   finally{busy.delete(adapter);}
 }
-async function verifySource(sourceId){
-  const source=state.sources.find(item=>item.id===sourceId);if(!source)return;
-  $('source-feedback').textContent='Checking repository…';
+function setSources(sources){
+  saveConfig(sources);state.sources=sources;renderSources();
+  window.dispatchEvent(new Event('mission-sources-changed'));
+}
+async function checkPublicSource(source){
+  const sha=await read(source.name,source.ref);
+  if(source.kind!=='skills'){
+    const text=await read(source.name,sha,source.path);
+    if(!text.trim()||text.length>262144)throw Error('Choose a nonempty knowledge document under 256 KB.');
+  }
+  return sha;
+}
+async function verifySource(source,button,note){
+  if(sourceChecks.get(source.id)?.pending)return;
+  sourceChecks.set(source.id,{pending:true,message:'Checking public access…'});
+  note.textContent='Checking public access…';button.disabled=true;
+  let message;
   try{
-    const parts=new URL(source.url).pathname.split('/').filter(Boolean);
-    const response=await fetch(`https://api.github.com/repos/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`,{headers:{Accept:'application/vnd.github+json'}});
-    if(!response.ok)throw new Error(response.status===404?'Repository is private or was not found.':`GitHub returned ${response.status}.`);
-    const data=await response.json();source.checked=true;source.defaultBranch=data.default_branch||source.ref;source.checkedAt=new Date().toISOString();save();renderSources();
-    $('source-feedback').textContent=`Repository reachable. Default branch: ${source.defaultBranch}. Resource catalog loading is a separate step.`;
-  }catch(error){$('source-feedback').textContent=error.message;}
+    const sha=await checkPublicSource(source);
+    message='Verified · '+source.ref+' · '+sha.slice(0,8);
+  }catch(error){message='Check failed · '+error.message}
+  if(!state.sources.some(s=>s.id===source.id)){sourceChecks.delete(source.id);return}
+  sourceChecks.set(source.id,{message});
+  if(button.isConnected){note.textContent=message;button.disabled=false}
+  else renderSources();
 }
 async function probeBrowser(){
   const result=await logged('browser','Connection check',()=>browserCommand('ping'));
@@ -223,7 +220,7 @@ async function syncBrowser(){
 }
 async function openBrowserTarget(){
   let url;try{url=cleanTarget($('browser-target').value.trim());}catch(error){addLog('browser',error.message,'error');return;}
-  state.browserSessionId=id();save();
+  state.browserSessionId=id();
   await logged('browser','Open preview',async()=>{
     const result=await browserCommand('open',{id:state.browserSessionId,url,manual:true});
     await syncBrowser();return result;
@@ -243,23 +240,9 @@ async function focusBrowser(){
 }
 async function finishBrowser(){
   if(!state.browserSessionId)return;
-  await logged('browser','Close preview session',async()=>{const result=await browserCommand('finish',{id:state.browserSessionId,persisted:browserSnapshot?.captures?.length||0});state.browserSessionId='';save();renderBrowserPreview();return result;}).catch(()=>{});
+  await logged('browser','Close preview session',async()=>{const result=await browserCommand('finish',{id:state.browserSessionId,persisted:browserSnapshot?.captures?.length||0});state.browserSessionId='';renderBrowserPreview();return result;}).catch(()=>{});
 }
-async function androidAction(type,label,fields={}){
-  if(!androidBridgeConnected()){addLog('android',`${label} · connect the adapter first`,'error');return;}
-  let result;
-  try{result=await logged('android',label,()=>androidBridgeCommand(type,fields));}
-  catch(error){
-    if(type==='screen'||type==='inspect'){
-      const root=$('android-preview');root.replaceChildren();
-      const message=document.createElement('span');message.textContent=error?.message||'Could not capture the target app.';root.append(message);
-      $('android-preview-meta').textContent='Capture failed';$('android-tree').textContent=message.textContent;
-    }
-    throw error;
-  }
-  if(type==='screen'||type==='inspect')renderAndroidPreview(result);
-  return result;
-}
+
 async function refreshRecentAndroidApps(){
   if(!androidBridgeConnected())return;
   const result=await logged('android','Refresh recent native apps',()=>androidBridgeCommand('recent-apps'));
@@ -273,40 +256,148 @@ async function refreshRecentAndroidApps(){
   for(const app of apps){
     const option=document.createElement('option');option.value=app.packageName;option.textContent=`${app.label||app.packageName} · ${app.packageName}`;select.append(option);
   }
-  const preferred=apps.some(app=>app.packageName===result.selectedPackage)?result.selectedPackage:apps[0].packageName;
+  const preferred=apps.some(app=>app.packageName===result.selectedPackage)?result.selectedPackage:'';
+  if(!preferred)select.prepend(new Option('Choose a recent app',''));
+  select.dataset.origin='Android Bridge';
   select.value=preferred;select.disabled=false;
+  if(!preferred){
+    $('android-target-hint').textContent='Choose an app. If missing, open it on the phone and tap Refresh Apps.';
+    $('android-run-exploration').disabled=true;return result;
+  }
   const selected=apps.find(app=>app.packageName===preferred);
-  $('android-target-hint').textContent=`Showing ${apps.length} recent native app(s). Current target: ${selected?.label||preferred}. Choose another app to switch the Bridge target.`;
+  $('android-target-hint').textContent=`${apps.length} recent app(s). Target: ${selected?.label||preferred}. Explore opens it full-screen on the phone.`;
+  $('android-run-exploration').disabled=false;
   return result;
 }
 async function selectRecentAndroidApp(){
   const packageName=$('android-native-app').value;
   if(!packageName)return;
   const result=await logged('android','Select native app target',()=>androidBridgeCommand('select-app',{packageName}));
-  $('android-target-hint').textContent=`Bridge target: ${result?.label||packageName}. Keep the app visible beside Orchestrator in split-screen.`;
-  await androidAction('screen','Capture selected app screen');
+  $('android-target-hint').textContent=`Bridge target: ${result?.label||packageName}. Tap Explore to open it full-screen and map its screens.`;
+  $('android-run-exploration').disabled=false;
 }
+const trustKey='qa-android-browser-token';
+let reconnectPaused=false, resuming=false;
+function refreshTrust(){
+  const saved=Boolean(localStorage.getItem(trustKey));
+  $('forget-android').hidden=!saved;
+  $('remember-android').checked=saved;
+  $('android-pair-code').placeholder=saved?'Saved pairing':'6-digit code';
+  $('android-connect').textContent=saved?'Reconnect':'Connect';
+}
+async function resumeAndroid(){
+  const token=localStorage.getItem(trustKey);
+  if(!token||reconnectPaused||document.hidden||resuming||busy.has('android')||androidBridgeConnected())return;
+  resuming=true;
+  try{
+    await connectAndroidBridge('',{token});
+    if(reconnectPaused)return;
+    setAndroidControls(true);
+    $('android-connection-feedback').textContent='Connected through saved pairing.';
+    await refreshRecentAndroidApps();
+  }catch(error){
+    if(reconnectPaused)return;
+    if(error.message.startsWith('Saved pairing expired')){
+      localStorage.removeItem(trustKey);refreshTrust();
+    }
+    $('android-connection-feedback').textContent=error.retryable?'Start Android Bridge on this phone to reconnect.':error.message;
+  }finally{resuming=false;}
+}
+refreshTrust();
+window.setInterval(resumeAndroid,10000);
+window.addEventListener('pageshow',()=>{refreshTrust();void resumeAndroid();});
+$('forget-android').onclick=async()=>{
+  reconnectPaused=true;
+  try{
+    const token=localStorage.getItem(trustKey);
+    if(!androidBridgeConnected())await connectAndroidBridge('',{token});
+    await androidBridgeCommand('forget-browser',{token});
+    localStorage.removeItem(trustKey);refreshTrust();
+    $('android-disconnect').click();
+    $('android-connection-feedback').textContent='Browser forgotten. Pair again with the six-digit code.';
+  }catch(error){$('android-connection-feedback').textContent='Start the Bridge and retry forgetting this browser. '+error.message;}
+};
 async function connectAndroid(){
   const code=$('android-pair-code').value.trim();
   const feedback=$('android-connection-feedback');
+  if(busy.has('android'))return;
+  if(!code&&localStorage.getItem(trustKey)){reconnectPaused=false;await resumeAndroid();return;}
+  if(resuming)return;
+  reconnectPaused=false;
+  $('android-connect').disabled=true;
   feedback.textContent='Connecting to Android Bridge…';
   try{
-    await logged('android','Pair phone',()=>connectAndroidBridge(code));
+    const remember=$('remember-android').checked;
+    const result=await logged('android','Pair phone',()=>connectAndroidBridge(code,{remember}));
+    if(result?.token){
+      localStorage.setItem(trustKey,result.token);
+      refreshTrust();
+    }else if(remember){
+      feedback.textContent='Connected for this session only. The Android Bridge did not issue a pairing token. Update the Bridge on this phone, then pair once from this installed app.';
+      $('remember-android').checked=false;
+    }
   }catch(error){
     setStatus($('android-status'),'error','Connection failed');
     feedback.textContent=error?.message||'Connection failed for an unknown reason. Check the Android adapter log for details.';
     return;
-  }
+  }finally{$('android-connect').disabled=false;}
   $('android-pair-code').value='';
+  memory.set('qa-android-pair-code',code);
   setAndroidControls(true);
-  feedback.textContent='Connected. Loading recent apps and phone screen…';
+  if(!feedback.textContent.startsWith('Connected for this session only.'))feedback.textContent=localStorage.getItem(trustKey)?'Connected. Pairing saved in this app.':'Connected for this session.';
   await refreshRecentAndroidApps().catch(error=>addLog('android','Could not load recent apps: '+(error?.message||'unknown error'),'error'));
+  setAndroidControls(true);
+}
+async function runAndroidExploration(){
+  const packageName=$('android-native-app').value;
+  if(!packageName){$('android-exploration-feedback').textContent='Choose a recently used native app first.';return;}
+  $('android-run-exploration').disabled=true;
+  $('android-exploration-feedback').textContent='Starting Android exploration…';
   try{
-    await androidAction('screen','Capture phone screen');
-    feedback.textContent='Connected to Android Bridge.';
+    const result=await logged('android','Start app exploration',()=>androidBridgeCommand('run-exploration',{packageName,maxScreens:6,maxInteractions:8}));
+    const report={runId:result.runId,packageName,appLabel:result.appLabel,status:'running',startedAt:Date.now(),revision:0,screens:[],steps:[{kind:'status',message:'Opening the selected app on the phone…'}]};
+    memory.set('qa-android-active-run',result.runId);
+    updateAndroidExploration(report);
+    $('android-exploration-feedback').textContent='If the app does not open, tap its icon within 30 seconds. Exploration will start automatically.';
+    setAndroidControls(true);
+    clearTimeout(explorationPollTimer);
+    explorationPollTimer=setTimeout(()=>{if(!document.hidden)void refreshAndroidExploration();},2500);
   }catch(error){
-    feedback.textContent='Connected, but the phone screen could not be read: '+(error?.message||'unknown error');
+    $('android-exploration-feedback').textContent=error?.message||'Could not start Android exploration.';
+    $('android-run-exploration').disabled=false;
   }
+}
+async function stopAndroidExploration(){
+  if(!androidBridgeConnected())return;
+  try{
+    await logged('android','Stop app exploration',()=>androidBridgeCommand('stop-exploration'));
+    await refreshAndroidExploration();
+  }catch(error){$('android-exploration-feedback').textContent=error?.message||'Could not stop the exploration.';}
+}
+async function refreshAndroidExploration(){
+  const runId=state.androidExploration?.runId||memory.get('qa-android-active-run');
+  if(!runId)return;
+  const pairCode=memory.get('qa-android-pair-code');
+  if(!androidBridgeConnected()&&!reconnectPaused&&localStorage.getItem(trustKey))await resumeAndroid();
+  else if(!androidBridgeConnected()&&!reconnectPaused&&pairCode){
+    try{await connectAndroidBridge(pairCode);setAndroidControls(true);}
+    catch(error){$('android-exploration-feedback').textContent=error?.message||'Bridge reconnection failed.';return;}
+  }
+  if(!androidBridgeConnected())return;
+  try{
+    const result=await androidBridgeCommand('exploration-result',{runId});
+    if(result?.report){updateAndroidExploration(result.report);if(result.report.status!=='running')memory.delete('qa-android-active-run');}
+  }catch(error){
+    if(!String(error?.message||'').includes('No saved exploration report'))addLog('android','Could not refresh exploration report: '+(error?.message||'unknown error'),'error');
+  }
+  if(state.androidExploration?.status==='running'&&document.visibilityState==='visible'){
+    clearTimeout(explorationPollTimer);explorationPollTimer=setTimeout(()=>void refreshAndroidExploration(),2200);
+  }
+}
+function exportAndroidExploration(){
+  if(!state.androidExploration)return;
+  const blob=new Blob([JSON.stringify(state.androidExploration,null,2)],{type:'application/json'});
+  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`android-exploration-${state.androidExploration.runId}.json`;link.click();URL.revokeObjectURL(link.href);
 }
 function repoDetails(value){
   const url=new URL(value);if(url.protocol!=='https:'||url.hostname!=='github.com')throw new Error('Enter a GitHub repository URL.');
@@ -316,73 +407,109 @@ function repoDetails(value){
   return {owner,name,url:`https://github.com/${owner}/${name}`};
 }
 function navigate(){
-  const ids=['run','connections','history'];
+  const ids=['run','connections','history','maintenance'];
   const requested=location.hash.slice(1);const section=ids.includes(requested)?requested:'run';
   if(section!==requested)history.replaceState(null,'','#'+section);
   for(const idName of ids)$(idName).hidden=idName!==section;
-  const titles={run:['QA Assistant','I handle the testing. You approve the important calls.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Return to earlier requests, activity and results.']};
+  const titles={maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
   $('page-title').textContent=titles[section][0];$('page-subtitle').textContent=titles[section][1];
   for(const link of document.querySelectorAll('nav a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
 }
 
-$('request-form').addEventListener('submit',event=>{
-  event.preventDefault();const request=$('request-text').value.trim();if(!request)return;
-  const targetRaw=$('request-target').value.trim();let target='';
-  if(targetRaw){try{target=cleanTarget(targetRaw);}catch(error){$('request-feedback').textContent=error.message;return;}}
-  const mode=$('request-routing').value;const provider=mode==='auto'?'':$('request-provider').value;const model=mode==='pinned'?$('request-model').value.trim():'';
-  const routing={mode,provider,model,decision:{status:'pending',reason:'No orchestration runtime is connected; skill requirements have not been loaded.'}};
-  const sourceIds=selectedSourceIds();const resourceScope={mode:$('use-all-sources').checked?'all':'selected',sourceIds};state.resourceScope=resourceScope;
-  const session={id:id(),createdAt:new Date().toISOString(),request,target,sourceIds,resourceScope,routing,status:'Draft',events:[]};
-  const routeNote=mode==='auto'?'Automatic route pending skill requirements and runtime.':mode==='provider'?`Provider preference saved: ${providerName(provider)}; model selection awaits runtime.`:`Pinned model requested: ${providerName(provider)} / ${model}; availability awaits runtime.`;
-  addSessionEvent(session,`Skill repositories: ${sourceSummary(session)}.`);addSessionEvent(session,routeNote);
-  state.sessions.unshift(session);state.sessions=state.sessions.slice(0,100);save();renderSessions();
-  $('request-text').value='';$('request-feedback').textContent=`QA mission draft saved · ${sourceSummary(session)} · ${routingSummary(routing)}. No test run has started because the orchestration runtime is not connected.`;
+$('source-kind').onchange=()=>{$('knowledge-field').hidden=$('source-kind').value==='skills'};
+$('source-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=event.currentTarget.querySelector('button');if(button.disabled)return;button.disabled=true;
+  try{
+    const repo=repoDetails($('source-url').value.trim());
+    const source={id:id(),name:repo.owner+'/'+repo.name,url:repo.url,ref:$('source-ref').value.trim()||'HEAD',kind:$('source-kind').value,path:$('knowledge-path').value.trim()};
+    if(!validRepo(source.name)||!validRef(source.ref))throw Error('Enter a valid GitHub repository and branch or ref.');
+    if(source.kind!=='skills'&&(!validPath(source.path)||!/[.](md|txt)$/i.test(source.path)))throw Error('Enter the path to a Markdown or text file.');
+    if(state.sources.some(s=>s.name===source.name&&s.ref===source.ref&&s.kind===source.kind&&(s.kind==='skills'||s.path===source.path)))throw Error('This source is already configured.');
+    $('source-feedback').textContent='Checking public access…';
+    const sha=await checkPublicSource(source);
+    sourceChecks.set(source.id,{message:'Verified · '+source.ref+' · '+sha.slice(0,8)});
+    setSources([...state.sources,source]);$('source-url').value='';
+    $('source-feedback').textContent=hasSources(state.sources)?'Configuration saved. Open Mission to use these sources.':'Knowledge saved. Add a skills and workflows repository to open Mission.';
+  }catch(error){$('source-feedback').textContent=error.message}finally{button.disabled=false}
 });
-$('source-form').addEventListener('submit',event=>{
-  event.preventDefault();try{
-    const repo=repoDetails($('source-url').value.trim());const ref=$('source-ref').value.trim();if(!ref)throw new Error('Enter a branch or ref.');
-    if(state.sources.some(item=>item.url===repo.url&&item.ref===ref))throw new Error('That source and ref are already configured.');
-    state.sources.push({id:id(),name:`${repo.owner}/${repo.name}`,url:repo.url,ref,kind:$('source-kind').value,checked:false});save();renderSources();$('source-url').value='';$('source-feedback').textContent='Source saved in this browser. Check the repository to confirm it is reachable.';
-  }catch(error){$('source-feedback').textContent=error.message;}
-});
-$('use-all-sources').addEventListener('change',()=>{
-  const sourceIds=state.resourceScope?.mode==='selected'
-    ? state.resourceScope.sourceIds.filter(sourceId=>state.sources.some(source=>source.id===sourceId))
-    : state.sources.map(source=>source.id);
-  state.resourceScope=$('use-all-sources').checked?{mode:'all',sourceIds:[]}:{mode:'selected',sourceIds};
-  save();renderResourceScope();
-});
-$('request-routing').addEventListener('change',()=>updateRoutingControls());
-$('request-provider').addEventListener('change',()=>updateRoutingControls());
-$('request-model').addEventListener('input',()=>updateRoutingControls());
 $('browser-probe').onclick=()=>probeBrowser().catch(()=>{});
 $('browser-open').onclick=()=>openBrowserTarget();
+$('smoke-run').onclick=async()=>{
+ const session=state.browserSessionId,heading=$('smoke-heading').value.trim(),notice=$('smoke-result');
+ if(!heading||!session){notice.textContent='Open a preview and enter an expected heading.';return}
+ if(busy.has('browser'))return;
+ const previous=browserSnapshot?.captures?.at(-1)?.view?.id,start=Date.now();
+ notice.textContent='Checking…';
+ await logged('browser','Heading check',async()=>{
+  let row=browserCheck(null,heading,previous);
+  try{
+   await browserCommand('capture',{id:session});
+   const result=await browserCommand('sync',{id:session,offset:0,persisted:0});
+   if(state.browserSessionId!==session||result.closed||result.error)throw Error('Preview changed or unavailable.');
+   renderBrowserPreview(result);
+   row=browserCheck(result.captures?.at(-1)?.view,heading,previous);
+   setStatus($('browser-status'),'ok','Connected');
+  }finally{
+   notice.textContent=row.result+' · '+row.note;
+   saveRun(id(),'Browser smoke',start,Date.now()-start,suiteVerdict([row]),[],{target:'Browser',project:null,evidence:[row]});
+  }
+ }).catch(()=>{});
+};
 $('browser-refresh').onclick=()=>captureBrowser();
 $('browser-focus').onclick=()=>focusBrowser();
 $('browser-finish').onclick=()=>finishBrowser();
 $('android-connect').onclick=()=>connectAndroid();
-$('android-open').onclick=async()=>{try{const url=cleanTarget($('android-target').value.trim());await androidAction('open','Open target URL',{url});await androidAction('screen','Capture phone screen');}catch(error){addLog('android',error.message,'error');}};
-$('android-target-refresh').onclick=()=>refreshRecentAndroidApps().catch(()=>{});
-$('android-native-app').addEventListener('change',()=>selectRecentAndroidApp().catch(()=>{}));
-$('android-refresh').onclick=()=>androidAction('screen','Capture phone screen');
-$('android-back').onclick=()=>androidAction('back','Back');
-$('android-scroll').onclick=()=>androidAction('scroll','Scroll down',{direction:'down'});
-$('android-type').onclick=()=>{const text=$('android-type-text').value;if(text)void androidAction('type','Send text',{text});};
-$('android-disconnect').onclick=()=>{disconnectAndroidBridge();setAndroidControls(false);addLog('android','Disconnected by user','info');};
-document.querySelectorAll('[data-clear-log]').forEach(button=>button.onclick=()=>{const adapter=button.dataset.clearLog;state[adapter==='browser'?'browserLog':adapter==='ios'?'iosLog':'androidLog']=[];save();renderLogs(adapter);});
-$('export-sessions').onclick=()=>{
-  const blob=new Blob([JSON.stringify({sessions:state.sessions,sources:state.sources,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});
-  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='qa-orchestrator-sessions.json';link.click();URL.revokeObjectURL(link.href);
+$('android-run-exploration').onclick=()=>runAndroidExploration();
+$('android-stop-exploration').onclick=()=>stopAndroidExploration();
+$('android-export-exploration').onclick=()=>exportAndroidExploration();
+$('android-target-refresh').onclick=()=>refreshRecentAndroidApps().catch(e=>{$('android-target-hint').textContent=e.message});
+$('android-native-app').addEventListener('change',()=>{ $('android-native-app').dataset.origin='Your selection';selectRecentAndroidApp().catch(e=>{ $('android-target-hint').textContent=e.message+' Open the app and refresh the list.'; $('android-run-exploration').disabled=true }) });
+$('android-disconnect').onclick=async()=>{
+  reconnectPaused=true;
+  if(state.androidExploration?.status==='running')await stopAndroidExploration().catch(()=>{});
+  memory.delete('qa-android-pair-code');memory.delete('qa-android-active-run');
+  disconnectAndroidBridge();setAndroidControls(false);addLog('android','Disconnected by user','info');
 };
-$('delete-session').onclick=()=>{state.sessions=state.sessions.filter(item=>item.id!==selectedSessionId);selectedSessionId='';$('session-detail').hidden=true;save();renderSessions();};
+document.querySelectorAll('[data-clear-log]').forEach(button=>button.onclick=()=>{const adapter=button.dataset.clearLog;state[adapter==='browser'?'browserLog':adapter==='ios'?'iosLog':'androidLog']=[];renderLogs(adapter);});
+$('delete-session').onclick=()=>{state.sessions=state.sessions.filter(item=>item.id!==selectedSessionId);selectedSessionId='';$('session-detail').hidden=true;};
+history.scrollRestoration='manual';
+window.addEventListener('pageshow',()=>requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'})));
 window.addEventListener('hashchange',navigate);
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){
+    if(state.androidExploration?.status==='running')void refreshAndroidExploration();
+    else if(localStorage.getItem(trustKey))void resumeAndroid();
+    else if(!reconnectPaused&&!androidBridgeConnected()&&!busy.has('android')){
+      const code=memory.get('qa-android-pair-code');
+      if(code)connectAndroidBridge(code).then(refreshRecentAndroidApps).catch(error=>{
+        $('android-connection-feedback').textContent=error.message;
+      });
+    }
+  }
+  else clearTimeout(explorationPollTimer);
+});
 onAndroidBridge(event=>{
   if(event.type==='state'){
     const connected=event.state==='connected';setAndroidControls(connected);addLog('android',`Connection state: ${event.state}`,connected?'ok':event.state==='error'?'error':'info');
-    if(!connected)renderAndroidPreview();
+    if(connected) $('android-connection-feedback').textContent='Connected to Android Bridge.';
+  }else if(event.type==='exploration-progress'){
+    if(event.runId===state.androidExploration?.runId){
+      const progress=event.event?.message||'Android exploration is running.';
+      $('android-exploration-feedback').textContent=progress;
+      if(event.event?.kind==='complete'||event.event?.kind==='error')void refreshAndroidExploration();
+    }
   }else if(event.type==='response')addLog('android','Received adapter event','info');
 });
-renderSources();renderSessions();renderLogs('browser');renderLogs('android');renderLogs('ios');setAndroidControls(androidBridgeConnected());navigate();
-if(state.executionPreference){$('request-routing').value=state.executionPreference.mode||'auto';$('request-provider').value=state.executionPreference.provider||'openai';$('request-model').value=state.executionPreference.model||'';}
-updateRoutingControls(false);
-if(state.browserSessionId){void syncBrowser().then(()=>setStatus($('browser-status'),'connected','Session restored')).catch(error=>{state.browserSessionId='';save();setStatus($('browser-status'),'planned','Not checked');});}
+renderSources();renderLogs('browser');renderLogs('android');renderLogs('ios');renderAndroidExploration(state.androidExploration);setAndroidControls(androidBridgeConnected());navigate();
+if(state.browserSessionId){void syncBrowser().then(()=>setStatus($('browser-status'),'connected','Session restored')).catch(error=>{state.browserSessionId='';setStatus($('browser-status'),'planned','Not checked');});}
+if(state.androidExploration?.status==='running')void refreshAndroidExploration();
+
+workflow({
+ sources:()=>state.sources,
+ command: androidBridgeCommand, connected: androidBridgeConnected,
+ target: $('android-native-app'),
+ report: ()=>state.androidExploration,
+ feedback: $('android-exploration-feedback'),
+ start: runAndroidExploration, stop:stopAndroidExploration, download:exportAndroidExploration
+});

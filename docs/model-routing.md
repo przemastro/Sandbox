@@ -1,5 +1,17 @@
 # Model routing contract
 
+## Implemented in PWA v159
+
+The active provider is OpenAI. The supported models are gpt-4.1-mini and gpt-4.1. The browser remembers mode and manual selection on this device. Preview runs locally on sample text. Actual requests can include additional skill instructions, map data and QA context.
+
+- Auto balances record count, input length, branches, maintenance tasks and complexity. A low cost tier keeps Auto on mini.
+- Economy selects mini. Quality selects the full model. Manual pins the chosen model.
+- Auto + fallback allows one mini to full upgrade for HTTP 502, 503 or 504 inside the original timeout. A low cost tier or disabled fallback prevents upgrades.
+- The current payload supports text, structured JSON and function calls. Model capabilities are distinct from device permissions. Unsupported declared capabilities block execution.
+- Run history records attempted models, HTTP status, decision reason and reported model when available.
+
+The sections below describe the target architecture. Multi-provider discovery and hard spending limits are pending.
+
 ## Request modes
 
 - `auto`: choose from the connected model catalog using skill and workflow requirements.

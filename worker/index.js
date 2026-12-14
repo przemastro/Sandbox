@@ -273,8 +273,15 @@ async function run(request,url) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if(url.pathname==='/api/quality-feedback')return qualityFeedback(request,env);
+    if(url.pathname==='/api/missions')return missionAPI(request,env,ctx);
+    if(url.pathname==='/api/checkpoint')return checkpointAPI(request,env);
+    if(url.pathname==='/api/budget')return budgetAPI(request,env);
+    if(url.pathname==='/api/model-task' && request.method==='HEAD')return modelTransportCheck();
+    if(url.pathname==='/api/model-task')return modelTask(request, env);
+    if(url.pathname==='/api/source')return publicSource(url);
     if (url.pathname === '/api/diagnostics') return run(request,url);
     const aliases = {'/':'/index.html','/downloads/holodeck-browser-bridge.zip':'/downloads/browser-bridge.zip'};
     const path = Object.hasOwn(aliases,url.pathname) ? aliases[url.pathname] : url.pathname;
@@ -288,3 +295,13 @@ export default {
     return new Response(result,{headers});
   }
 };
+
+async function publicSource(url){
+ const repo=url.searchParams.get('repo'),ref=url.searchParams.get('ref'),path=url.searchParams.get('path');
+ if(!/^[a-z0-9][a-z0-9-]*\/[a-z0-9_.-]+$/i.test(repo||'')||['.','..'].includes(repo.split('/')[1])||
+   !/^[a-z0-9_][a-z0-9_./-]{0,180}$/i.test(ref||'')||ref.split('/').some(v=>!v||v==='.'||v==='..')||
+   (path&&(path.length>512||path.split('/').some(v=>!v||v==='.'||v==='..'||!/^[\w. -]+$/.test(v)))))return new Response(null,{status:400});
+ const remote=path?'https://raw.githubusercontent.com/'+repo+'/'+ref+'/'+path.split('/').map(encodeURIComponent).join('/'):'https://api.github.com/repos/'+repo+'/commits/'+encodeURIComponent(ref);
+ const upstream=await fetch(remote,{headers:{'User-Agent':'ASQO-Source-Reader'},redirect:'error',cache:'no-store'});
+ return new Response(upstream.body,{status:upstream.status,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+}
