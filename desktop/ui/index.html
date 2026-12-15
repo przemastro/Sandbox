@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QA Orchestrator">
+<meta name="description" content="A neutral control center for QA tasks, connected adapters, and session evidence.">
+<title>QA Orchestrator</title>
+
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="orchestrator.css">
+<script type="module" src="orchestrator.js"></script>
+
+<link rel="stylesheet" href="workflow.css">
+<link rel="stylesheet" href="finish.css">
+<link rel="stylesheet" href="desktop.css"></head>
+<body class="compact">
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#run"><span class="logo" aria-hidden="true"></span><span>QA Orchestrator</span><small id="app-build"></small></a>
+    <nav class="desktop-nav" aria-label="Main navigation">
+      <a href="#run" aria-current="page"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h16v16H4z M9 8l6 4-6 4z"/></svg><span class="nav-label">QA Assistant</span></a>
+      <a href="#connections"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 10v3 M6 16v-3h12v3"/></svg><span class="nav-label">Connections</span></a>
+      <a href="#history"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"/></svg><span class="nav-label">History</span></a>
+      <a href="#maintenance"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"/></svg><span class="nav-label">Maintenance</span></a>
+    </nav>
+  </aside>
+  <main>
+    <header class="main-header">
+      <svg class="signal-art" aria-hidden="true" viewBox="0 0 360 132" fill="none">
+      <defs><linearGradient id="signal" x2="1" y2="0"><stop stop-color="#958aff" stop-opacity="0"/><stop offset=".48" stop-color="#aaacff"/><stop offset="1" stop-color="#5aebc8"/></linearGradient></defs>
+      <g stroke="url(#signal)" stroke-width="1.6">
+       <path d="M0 68H88C132 68 128 27 169 27H210C243 27 239 66 273 66H360"/>
+       <path d="M0 68H360" stroke-dasharray="4 6"/>
+       <path d="M0 68H88C132 68 128 106 169 106H210C243 106 239 66 273 66H360"/>
+      </g>
+      <g fill="#172339" stroke-width="2"><circle cx="170" cy="27" r="6" stroke="#ada6ff"/><circle cx="170" cy="106" r="6" stroke="#ada6ff"/><circle cx="213" cy="66" r="5" stroke="#84bcf5"/></g>
+      <circle cx="289" cy="66" r="38" fill="#62edc7" fill-opacity=".08"/><circle cx="289" cy="66" r="26" fill="#12363d" stroke="#62edc7" stroke-width="1.5"/>
+      <path d="m278 66 7 7 15-16" stroke="#66efcb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+     </svg>
+     <div class="page-copy"><h1 id="page-title">QA Assistant</h1><p id="page-subtitle">I handle the testing. You approve the important calls.</p><div class="quick-state"><span id="quick-android"></span><span id="quick-sources"></span></div></div>
+      <button id="pwa-install" class="primary install-button" type="button"><span aria-hidden="true">↓</span><span>Install app</span></button>
+    </header>
+
+    <aside class="offline-notice"><strong>Desktop · Offline preview</strong> Local demo only · AI, devices and external repositories unavailable.
+ <details><summary>Try a local workflow</summary>Connections → Sources → Review skills. Validate and approve normalize-text. In Workflow add Load JSON with <code>"  Test   QA  "</code>, Human decision, then normalize-text. Expected result: Test QA. Use synthetic data only.</details></aside><div id="qa-safety" role="group" aria-label="Emergency controls">
+      <span id="qa-stop-state" role="status">Mission controls</span>
+      <button id="qa-stop-all" type="button" disabled>Stop all</button>
+    </div>
+    <section id="run" class="shell-page">
+      <div id="workflow"></div>
+    </section>
+
+    <section id="connections" class="shell-page" hidden>
+      <div class="local-bar"><strong>On this device</strong><button class="secondary" id="more-tools" aria-expanded="false">More tools</button></div>
+      <details class="panel history-extra" id="android-local"><summary>QA Local · Android app</summary><p>Android 11+ · Test build. Local history, checkpoints and spending limits are separate from this PWA. GitHub and OpenAI need internet. Set limits before use.</p><div class="local-bar"><a href="downloads/qa-local.apk" download>Download APK</a><a href="downloads/qa-local-source.zip" download>Android Studio project</a></div></details>
+      <div class="connection-tabs" role="tablist" aria-label="Connection type"><button type="button" id="tab-android-card" role="tab" aria-controls="android-card" aria-selected="true" tabindex="0">Android</button>
+<button type="button" id="tab-browser-card" role="tab" aria-controls="browser-card" aria-selected="false" tabindex="-1">Browser</button>
+<button type="button" id="tab-ios-card" role="tab" aria-controls="ios-card" aria-selected="false" tabindex="-1">iOS</button>
+<button type="button" id="tab-repos-panel" role="tab" aria-controls="repos-panel" aria-selected="false" tabindex="-1">Sources</button>
+<button type="button" id="tab-models-panel" role="tab" aria-controls="models-panel" aria-selected="false" tabindex="-1">Models</button>
+<button type="button" id="tab-credentials-panel" role="tab" aria-controls="credentials-panel" aria-selected="false" tabindex="-1">Credentials</button></div>
+        <article class="panel adapter-card" id="android-card" role="tabpanel" aria-labelledby="tab-android-card">
+          <div class="panel-head"><div><h2>Android Bridge</h2><p>Paired phone connection</p></div><span id="android-status" class="status-pill status-planned">Not connected</span></div>
+          <div class="adapter-controls">
+            <label for="android-pair-code">Pairing code from Android Bridge</label><div class="pair-row"><input id="android-pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button id="android-connect" class="primary" type="button">Connect</button></div>
+            <label class="remember-browser"><input id="remember-android" type="checkbox"><span>Remember this browser</span></label><button id="forget-android" class="secondary" type="button" hidden>Forget this browser</button>
+            <p id="android-connection-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+            <label for="android-native-app">Recently used native app</label><div class="pair-row"><select id="android-native-app" disabled><option value="">Refresh recent apps</option></select><button id="android-target-refresh" class="secondary" type="button" disabled>Refresh apps</button></div><p id="android-target-hint" class="form-feedback" role="status">Only the eight most recently opened native apps detected by Accessibility are listed.</p>
+            <div class="button-row"><button id="android-run-exploration" class="primary" type="button" disabled>Explore selected app</button><button id="android-stop-exploration" class="secondary" type="button" disabled>Stop</button></div>
+            <p id="android-exploration-feedback" class="form-feedback" role="status" aria-live="polite">Run starts the selected app full-screen, taps safe navigation controls, and saves screenshots with accessibility data.</p>
+          </div>
+          <button id="android-disconnect" class="secondary" type="button" disabled>Disconnect</button>
+          <section id="android-exploration-results" class="android-exploration-results" hidden>
+            <div class="preview-heading"><strong>Latest exploration</strong><button id="android-export-exploration" class="secondary" type="button">Export report</button></div>
+            <p id="android-exploration-summary" class="form-feedback"></p>
+            <div id="android-exploration-steps" class="android-exploration-steps"></div>
+            <div id="android-exploration-screens" class="android-exploration-screens"></div>
+          </section>
+          <details class="adapter-setup"><summary>Android Bridge setup</summary><ol><li><a href="/downloads/android-bridge-source.zip" download>Download Android Bridge 1.1.0 sources</a> and open it in Android Studio.</li><li>Install it on the phone, enable its accessibility service, and start the Bridge service.</li><li>Enter the six-digit pairing code shown in the Android Bridge app.</li></ol></details>
+          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="android" type="button">Clear</button></div><ol id="android-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
+        </article>
+        <article class="panel adapter-card" id="browser-card" role="tabpanel" aria-labelledby="tab-browser-card" hidden>
+          <div class="panel-head"><div><h2>Browser Bridge</h2><p>Desktop browser connection</p></div><span id="browser-status" class="status-pill status-planned">Not checked</span></div>
+          <div class="adapter-controls"><button id="browser-probe" class="secondary" type="button">Check connection</button><label for="browser-target">Target URL</label><input id="browser-target" type="url" placeholder="https://app.example.com" autocomplete="url"><button id="browser-open" class="primary" type="button">Open preview</button><div class="button-row"><button id="browser-focus" class="secondary" type="button" disabled>Focus test tab</button><button id="browser-finish" class="secondary" type="button" disabled>Close preview</button></div></div>
+          <div class="preview-wrap"><div class="preview-heading"><strong>Preview</strong><button id="browser-refresh" class="secondary" type="button" disabled>Refresh</button></div><div id="browser-preview" class="preview-screen"><span>Open a target to see its current view.</span></div><div id="browser-actions" class="adapter-action-list"></div></div>
+          <section class="story-repository"><label>Browser smoke · expected heading<input id="smoke-heading" maxlength="120" placeholder="Exact visible heading"></label>
+          <button type="button" class="secondary" id="smoke-run" disabled>Check heading</button>
+          <small id="smoke-result" role="status">Open a preview to check its first 20 visible headings. The expected heading is saved in History.</small></section>
+          <details class="adapter-setup"><summary>Browser Bridge setup</summary><ol><li><a href="/downloads/browser-bridge.zip" download>Download Browser Bridge 2.9.0</a> and unzip it.</li><li>Open your browser’s extensions page, enable developer mode, and choose <strong>Load unpacked</strong>.</li><li>Select the unzipped folder, return here, and check the connection.</li></ol></details>
+          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="browser" type="button">Clear</button></div><ol id="browser-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
+        </article>
+        <article class="panel adapter-card ios-card" id="ios-card" role="tabpanel" aria-labelledby="tab-ios-card" hidden>
+          <div class="panel-head"><div><h2>iOS Bridge</h2><p>iPhone or iOS Simulator</p></div><span id="ios-status" class="status-pill status-planned">Runtime not connected</span></div>
+          <div class="adapter-controls"><p>The iOS adapter needs a local macOS runtime. This connection is not implemented yet.</p><button class="secondary" type="button" disabled>Connect iPhone</button></div>
+          <div class="preview-wrap"><div class="preview-heading"><strong>Preview</strong><span>Waiting for iOS runtime</span></div><div id="ios-preview" class="preview-screen phone-preview"><span>The iPhone screen preview will appear here when the iOS Bridge is connected.</span></div></div>
+          <details class="adapter-setup"><summary>iOS Bridge setup</summary><p class="ios-setup-note">The connection will run through a companion service on the Mac and expose device preview, accessibility information and explicit device actions to this adapter.</p></details>
+          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="ios" type="button">Clear</button></div><ol id="ios-log" class="adapter-log"><li class="empty-state">No iOS adapter events yet.</li></ol></div>
+        </article>
+      <section id="repos-panel" role="tabpanel" aria-labelledby="tab-repos-panel" hidden class="shell-page">
+        <details class="panel mission-sources" open>
+          <summary>Mission sources</summary>
+          <p>Bundled demo · Review the exact revision before use.</p><button id="local-demo" class="secondary">Restore demo source</button>
+          <p id="github-source-usage" class="sources-description" role="status">GitHub API · Unlock a saved GitHub token in Credential Vault for authenticated requests. Source reads are anonymous otherwise.</p>
+          <div id="source-list" class="source-list" role="list" aria-label="Connected repositories"></div>
+          <div id="source-review">
+            <button type="button" class="secondary" id="sr-open">Review skills</button>
+            <p id="sr-message" role="status"></p>
+            <div id="sr-area" hidden>
+              <strong>Skill review · Map, Chat and Workflow</strong>
+              <p>Decisions apply to this revision in this browser. Checkboxes select rows only. Keep in quarantine marks a skill as reviewed without allowing it.</p>
+              <p id="sr-warning" role="alert"></p><p id="sr-summary" aria-live="polite"></p>
+              <div class="sr-filters">
+              <label>Search<input type="search" id="sr-search" placeholder="Repository or skill"></label>
+              <label>Filter<select id="sr-filter"><option value="all">All skills</option><option value="new">Not reviewed</option><option value="reviewed">Reviewed</option><option value="held">Quarantined</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>
+              </div>
+              <div id="sr-list"></div>
+              <strong id="sr-count" aria-live="polite"></strong>
+              <div class="sr-actions"><button class="primary" data-decision="approved">Approve selected</button>
+              <button class="secondary" data-decision="held">Keep in quarantine</button>
+              <button class="secondary" data-decision="rejected">Reject selected</button>
+              <button class="secondary" id="sr-close">Close review</button></div>
+            </div>
+          </div>
+          <details class="source-editor"><summary>Add a public repository</summary>
+            <form autocomplete="off" id="source-form" class="source-form">
+              <label>GitHub repository<input id="source-url" type="url" placeholder="https://github.com/owner/repository" required></label>
+              <label>Repository content<select id="source-kind"><option value="skills">Skills and workflows</option><option value="knowledge">QA knowledge</option><option value="both">Both</option></select></label>
+              <label>Branch or ref<input id="source-ref" type="text" placeholder="Default branch"></label>
+              <label id="knowledge-field" hidden>Knowledge document<input id="knowledge-path" value="README.md" placeholder="docs/qa.md"></label>
+              <button class="primary" type="submit">Add source</button>
+            </form>
+            <p>Mission checks skills repositories in the order shown. Choose a Markdown or text file for each knowledge source to include in test plans.</p>
+          </details>
+          <p id="source-feedback" class="form-feedback" role="status"></p>
+        </details>
+        <a id="sources-mission" href="#run" hidden>Open Mission <span aria-hidden="true">→</span></a>
+      </section>
+      <section id="models-panel" role="tabpanel" aria-labelledby="tab-models-panel" hidden class="model-runtime-section">
+        <header class="routing-header"><h2>Model routing</h2><p>Choose the model for drafting, Android execution and reporting.</p></header>
+        <div class="routing-fields">
+          <label class="routing-field">Provider
+            <select id="model-engine"><option value="openai">OpenAI</option></select>
+          </label>
+          <div id="routing-settings" hidden>
+            <label class="routing-field">Model selection
+              <select id="model-route" aria-describedby="routing-help"><option value="auto">Auto · Balanced</option><option value="economy">Economy · Mini only</option><option value="quality">Quality · Full only</option><option value="resilient">Auto + fallback</option><option value="manual">Manual</option></select>
+            </label>
+            <label class="routing-field" id="model-choice" hidden>OpenAI model
+              <select id="model-id"><option>gpt-4.1-mini</option><option>gpt-4.1</option></select>
+            </label>
+          </div>
+        </div>
+        <button type="button" class="secondary" id="manage-model-key">Manage OpenAI connection</button>
+        <p id="routing-help" role="status"></p>
+        <details class="panel"><summary>Preview routing · no API calls</summary>
+          <label>Example input<textarea id="route-example" rows="3" maxlength="12000" placeholder="Paste an example story"></textarea></label>
+          <label><input id="route-complex" type="checkbox" style="width:auto"> High skill complexity</label>
+          <p role="status" id="route-preview"></p>
+        </details>
+        <form class="panel" id="budget-form">
+          <h3>AI budget · USD</h3>
+          <p>Blank means unlimited. Zero pauses new requests. Alerts start at 80%. Limits and counters are local to this installation. Save limits here before using AI.</p>
+          <div class="budget-fields"><label>Per mission<input type="text" inputmode="decimal" name="mission" placeholder="No limit" maxlength="11"><small id="spent-mission"></small><progress hidden max="100" aria-label="Per mission" id="budget-mission"></progress></label><label>Today<input type="text" inputmode="decimal" name="daily" placeholder="No limit" maxlength="11"><small id="spent-daily"></small><progress hidden max="100" aria-label="Today" id="budget-daily"></progress></label><label>This month<input type="text" inputmode="decimal" name="monthly" placeholder="No limit" maxlength="11"><small id="spent-monthly"></small><progress hidden max="100" aria-label="This month" id="budget-monthly"></progress></label></div>
+          <p id="budget-status" role="status">Loading budget…</p>
+          <button type="submit" class="primary" name="saveLimits" disabled>Save limits</button>
+          <button type="button" class="secondary" id="refresh-budget">Refresh usage</button>
+          <details><summary>How costs are counted</summary><p>Estimates for this installation since local tracking began. A request reserves input bytes plus overhead and the full output allowance before sending. Token usage replaces the reservation. Missing usage or interrupted requests can leave holds counted against the limit. Each chat plan and its execution share one mission. Daily and monthly periods use Warsaw time.</p></details>
+        </form>
+      </section>
+      <section id="credentials-panel" role="tabpanel" aria-labelledby="tab-credentials-panel" hidden>
+        <section class="panel"><div class="panel-head"><h2>Credential vault</h2></div>
+          <div class="repo-settings-body credential-body"><fieldset id="vault-controls" class="vault-controls"><label id="vault-password-row">Vault passphrase<input type="password" id="vault-password"></label>
+<p>Lock clears active tokens. Public repositories and paired devices remain available. Encrypted on this device. A lost passphrase cannot be recovered. Saving an empty credential removes its saved value.</p>
+<label>Lock after leaving the app<select id="vault-delay"><option value="0">Immediately</option><option value="1">1 minute</option><option value="5">5 minutes</option></select></label><div class="repo-actions"><button type="button" class="primary" id="vault-open">Unlock vault</button><button type="button" class="secondary" id="vault-device" hidden>Unlock with device</button><button type="button" class="secondary" id="vault-enrol" hidden>Enable fingerprint / screen lock</button><button type="button" class="secondary" id="vault-remove" hidden>Disable device unlock</button><button type="button" class="primary" id="vault-save" hidden>Save credentials</button><button type="button" class="secondary" id="vault-lock" hidden>Lock</button></div><p role="status" id="vault-status"></p></fieldset>
+<button type="button" class="secondary" id="manage-mission-sources">Manage public mission sources</button></div>
+        </section>
+        <details class="panel" id="openai-connection"><summary>OpenAI · model requests</summary><div class="repo-settings-body credential-body">
+        <label class="routing-field">Existing OpenAI project key<input type="password" id="mission-model-key" autocomplete="off" spellcheck="false" aria-describedby="key-scope"></label>
+        <p id="key-scope">This device sends AI requests directly to OpenAI using your key. Only use a trusted device.</p>
+        </div></details>
+      </section>
+    </section>
+
+    <section id="maintenance" class="shell-page" hidden>
+      <details class="panel history-extra" id="lesson-review">
+        <summary>Lessons Learned · Review &amp; approvals</summary>
+        <div class="lesson-body">
+          <p>New and changed lessons stay out of mission context until you approve the exact file and skill revision here. Decisions apply to this browser. Rebuild a plan after changing an approval.</p>
+          <p id="lesson-status" role="status"></p>
+          <div id="lesson-list"></div>
+        </div>
+      </details>
+    </section>
+    <section id="history" class="shell-page" hidden>
+      <section class="panel"><div class="panel-head"><h2>Run history</h2><button class="secondary" id="clear-runs" type="button" disabled>Clear run history</button></div><div class="history-tools"><input id="find-run" type="search" placeholder="Search runs, apps, builds…" aria-label="Search history"><select id="filter-run" aria-label="Filter results"><option value="">All results</option><option>Completed</option><option>Partial Coverage</option><option>Failed</option><option>Blocked</option><option>Inconclusive</option><option>Stopped</option></select></div><p id="run-stats"></p><div id="run-list" class="session-list"></div></section>
+      <details class="panel history-extra" id="audit-panel">
+        <summary>Security Audit Log <span id="audit-warning" hidden>· Storage unavailable</span></summary>
+        <div class="audit-body">
+          <a href="/downloads/security-regression.html" target="_blank" rel="noopener">View release security regression report</a>
+          <p>Stored in this browser only. Up to 1,000 events for 30 days. ALLOW records permission, not execution. Clearing run history keeps this log.</p>
+          <div class="audit-filters">
+            <label>Area<select id="audit-area"><option value="">All areas</option><option value="android">Android</option><option value="browser">Browser</option><option value="mission">Mission</option><option value="network">Network</option><option value="safety">Emergency controls</option><option value="skills">Skills</option><option value="lessons">Lessons Learned</option><option value="vault">Vault</option><option value="unknown">Unknown</option></select></label>
+            <label>Decision<select id="audit-decision"><option value="">All decisions</option><option>DENY</option><option>ALLOW</option><option>STOP</option><option>UNLOCK</option><option>LOCK</option><option>APPROVE</option><option>REJECT</option><option>HOLD</option><option>SUCCESS</option><option>FAILURE</option></select></label>
+            <label>Search<input type="search" id="audit-search" placeholder="Action, reason, ID or revision" autocomplete="off"></label>
+          </div>
+          <div class="audit-actions">
+            <button type="button" class="secondary" id="audit-refresh">Refresh</button>
+            <button type="button" class="secondary" id="audit-export" disabled>Export filtered JSON</button>
+            <button type="button" class="secondary" id="audit-clear" disabled>Clear security log</button>
+          </div>
+          <p role="status" id="audit-status">Loading local events…</p>
+          <ol id="audit-list" aria-label="Security events, newest first"></ol>
+          <button type="button" class="secondary" id="audit-more" hidden>Show 30 more</button>
+        </div>
+      </details>
+<details class="panel history-extra"><summary>Testing & model usage</summary>      <section class="panel" aria-labelledby="usage-title"><h2 id="usage-title">Testing &amp; model usage</h2><div id="testing-usage">Metrics will appear after a recorded run.</div></section></details>
+      <section id="session-detail" class="panel session-detail" hidden><div class="panel-head"><div><h2 id="detail-title">Session</h2><p id="detail-meta"></p></div><button id="delete-session" class="secondary" type="button">Delete session</button></div><div id="detail-body" class="session-detail-body"></div></section>
+    </section>
+
+  </main>
+</div>
+<nav class="mobile-nav" aria-label="Mobile navigation">
+  <a href="#run" aria-current="page" aria-label="QA Assistant"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h16v16H4z M9 8l6 4-6 4z"/></svg><span class="nav-label">Mission</span></a>
+  <a href="#connections" aria-label="Connections"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 10v3 M6 16v-3h12v3"/></svg><span class="nav-label">Connect</span></a>
+  <a href="#history" aria-label="History"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"/></svg><span class="nav-label">History</span></a>
+  <a href="#maintenance" aria-label="Maintenance"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"/></svg><span class="nav-label">Maintenance</span></a>
+</nav>
+<dialog id="delete-confirm" aria-labelledby="delete-title" aria-describedby="delete-description"><form method="dialog">
+  <h2 id="delete-title">Delete run?</h2><p id="delete-description"></p>
+  <div class="delete-actions"><button class="secondary" value="cancel" autofocus>Cancel</button><button class="delete-action" value="delete">Delete</button></div>
+</form></dialog>
+<div id="pwa-install-help" class="pwa-install-help" role="region" aria-label="Installation help" hidden></div>
+<aside hidden role="alert" id="budget-alert"></aside>
+</body>
+</html>

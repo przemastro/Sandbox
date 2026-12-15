@@ -1,0 +1,55 @@
+import {readFileSync as read, writeFileSync as write, cpSync, mkdirSync, readdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+const base='../dist/', out='ui/';
+mkdirSync(out,{recursive:true});
+for(const f of readdirSync(base)){
+ if(/\.(css|js)$/.test(f)&&!['service-worker.js','pwa.js','background.js'].includes(f))cpSync(base+f,out+f);
+}
+cpSync(base+'icons',out+'icons',{recursive:true});
+for(const f of ['offline.js','desktop.css'])cpSync(f,out+f);
+const files={};
+for(const name of ['SKILL.md','runtime.json','run.js']){
+ const path='skills/normalize-text/'+name;
+ files[path]=read('sample/'+path,'utf8');
+}
+const revision=createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0,40);
+write(out+'snapshot.js','export const revision='+JSON.stringify(revision)+',files=Object.freeze('+JSON.stringify(files)+');\n');
+function patch(name,changes){
+ let s=read(base+name,'utf8');
+ for(const [from,to] of changes){
+  const next=s.replace(from,to);
+  if(next===s)throw Error('Missing Build 214 integration point '+name+' '+from);
+  s=next;
+ }
+ write(out+name,s);
+ return s;
+}
+patch('index.html',[
+ [/<link rel="manifest".*?>/,''],
+ ['<script type="module" src="pwa.js"></script>',''],
+ ['</head>','<link rel="stylesheet" href="desktop.css"></head>'],
+ ['<div id="qa-safety"',`<aside class="offline-notice"><strong>Desktop · Offline preview</strong> Local demo only · AI, devices and external repositories unavailable.
+ <details><summary>Try a local workflow</summary>Connections → Sources → Review skills. Validate and approve normalize-text. In Workflow add Load JSON with <code>"  Test   QA  "</code>, Human decision, then normalize-text. Expected result: Test QA. Use synthetic data only.</details></aside><div id="qa-safety"`],
+ [/<p class="sources-description">Add the public.*?<\/p>/,'<p>Bundled demo · Review the exact revision before use.</p><button id="local-demo" class="secondary">Restore demo source</button>'],
+]);
+patch('orchestrator.js',[['state.sources=readConfig();',"import {setup} from './offline.js';\nsetup();state.sources=readConfig();"]]);
+const src=patch('runtime.js',[
+ [/export async function read\(repo,ref,path=''\)\{[\s\S]*?\n\}/,"import {localRead,localTree} from './offline.js';\nexport async function read(...args){return localRead(...args)}"],
+ [/export async function skillTree\(source\)\{[\s\S]*?\n\}/,"export async function skillTree(source){return localTree(source)}"]
+]);
+const frame=src.split('<script>')[1].split('<\\/script>')[0];
+if(!frame.includes('new Worker')||frame.includes('`'))throw Error('Unexpected isolated frame');
+write('frame.hash',createHash('sha256').update(frame).digest('base64'));
+patch('custom.js',[
+ ['   const issues=inspect(blocks,checkpoint?.nextIndex||0).errors;', '   for(const block of blocks){const skill=catalog.get(block.key);if(skill)authorize(skill)}\n   const issues=inspect(blocks,checkpoint?.nextIndex||0).errors;'],
+ ['export function customMission',"import {authorize} from './offline.js';\nexport function customMission"],
+ ['     const code=await read(m.repo,m.sha,base+', '     authorize(m);\n     const code=await read(m.repo,m.sha,base+'],
+ ['     verifyContext();\n     if(m.capabilities','     verifyContext();authorize(m);\n     if(m.capabilities']
+]);
+console.log('Build 214 desktop · local revision',revision);
+patch('source-review.js',[
+ [/const link=make\('a','Inspect source[\s\S]*?link.rel='noopener noreferrer';/, "const link=make('pre',Object.entries(files).map(([path,text])=>path+'\\n'+text).join('\\n'));"],
+ ["export function sourceReview","import {files} from './snapshot.js';\nexport function sourceReview"]
+]);

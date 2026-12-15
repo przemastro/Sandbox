@@ -1,0 +1,31 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--edge:#23384e;--mint:#52efd1;--ink:#9fb4ca}
+body{margin:0;background:#050e1b;color:#eff6ff;font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+header,nav,.row,#status{display:flex;align-items:center;gap:8px}
+header{height:62px;padding:0 18px;border-bottom:1px solid var(--edge);background:#091526;gap:2vw}
+strong{font-size:17px}i{color:var(--mint);font-style:normal;font-size:23px}
+header small{margin-left:auto;color:var(--mint)}
+main{display:grid;grid-template-columns:clamp(194px,20vw,272px) minmax(0,1fr) clamp(226px,24vw,340px);grid-template-rows:minmax(0,1fr) 150px;gap:9px;padding:10px;height:calc(100vh - 92px)}
+aside,section,article,footer,.card,details{border:1px solid var(--edge);border-radius:11px;background:linear-gradient(130deg,#0e1e32,#091625);padding:16px;overflow:auto;min-width:0}
+aside{grid-row:1/3}footer{grid-column:2/4;padding:10px 16px}
+h2,h3,p{margin:0 0 12px}h2{font-size:19px}h3{font-size:14px}
+p,small,label{color:var(--ink)}small,label{font-size:12px}
+button,input,textarea{font:inherit;color:inherit;padding:9px 12px;border:1px solid var(--edge);background:#0b182a;border-radius:8px;max-width:100%}
+button,summary{cursor:pointer}button:hover,button.on,details[open]{border-color:var(--mint);color:var(--mint);background:#103037}
+button:disabled{opacity:.5;cursor:default}
+button.go{background:var(--mint);color:#042226;font-weight:650}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;height:61px}
+nav button.on{background:none}
+aside button,.wide,input,textarea{width:100%;margin-bottom:8px;text-align:left}
+.row{flex-wrap:wrap;margin-bottom:12px}.row h2{margin:0 auto 0 0}
+.card,details{margin:12px 0;background:#102239;overflow-wrap:anywhere}
+.canvas{background:radial-gradient(#294159 1px,transparent 1px) 0 0/16px 16px,#071424;padding:20px 10px;text-align:center;border-radius:10px}
+.block{display:block;width:min(92%,350px);margin:auto;text-align:left;background:#12243c;padding:14px}
+.block span{float:right;color:#c1b7ff;font-size:12px}
+.line{color:#8197b4;height:29px;font-size:18px}
+pre,code{font:12px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{margin:5px 0;color:#bad0e7}
+b{color:var(--mint)}em{font-style:normal;color:#ffca76}
+#status{padding:0 18px;color:var(--mint);font-size:12px}
+textarea{resize:vertical;min-height:84px}
+@media(max-width:1120px){header{gap:7px}button{padding:8px}aside,section,article{padding:11px}body{font-size:13px}}

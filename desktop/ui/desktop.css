@@ -1,0 +1,13 @@
+#pwa-install,#android-local,.source-editor,#github-source-usage,#pwa-install-help{display:none!important}
+.offline-notice{margin:12px 0;padding:14px 18px;border:1px solid #335761;background:#10292f;border-radius:12px;font-size:14px;color:#c5dbe5}
+.offline-notice strong{color:#64e8ca;margin-right:12px}
+.offline-notice details{margin-top:8px;line-height:1.55}
+.offline-notice summary{cursor:pointer;color:#b5bbff}
+.offline-notice code{white-space:pre}
+@media(min-width:1050px){
+.layout main{max-width:1640px;margin:0 auto;padding:12px 28px}
+.main-header{padding:10px 20px}
+.shell-page .wf-tabs{max-width:570px}
+.shell-page .wf-tabs button{flex-direction:row;min-height:44px}
+.custom-editor ol{background:radial-gradient(#294159 1px,transparent 1px) 0 0/19px 19px;padding:20px 36px}
+}

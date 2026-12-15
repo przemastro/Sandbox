@@ -1,0 +1,33 @@
+// One atomic read-modify-write per key. Transactions serialize competing tabs.
+let connection;
+export async function update(key,change){
+ connection??=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('qa-device-v1',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('records');
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ }).catch(error=>{connection=undefined;throw error});
+ const db=await connection;
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('records','readwrite'),store=tx.objectStore('records'),req=store.get(key);
+  let result;
+  req.onsuccess=()=>{
+   try{
+    const value=req.result??{};
+    result=change(value);
+    store.put(value,key);
+   }catch(e){reject(e);tx.abort()}
+  };
+  tx.oncomplete=()=>resolve(result);
+  tx.onabort=()=>reject(tx.error||Error('Local storage unavailable'));
+ });
+}
+export function checkpoint(row,body){
+ if(!body){
+  if(!row.revision)throw Object.assign(Error('No local checkpoint'),{status:404});
+  return {...row};
+ }
+ if((row.revision||0)!==body.revision||row.payload==='')throw Object.assign(Error('Checkpoint changed. Reload before continuing.'),{status:409});
+ row.payload=body.payload;row.revision=body.revision+1;
+ return {revision:row.revision};
+}
