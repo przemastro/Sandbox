@@ -11,7 +11,7 @@ The Android Bridge is a phone-side adapter for QA Orchestrator. It exposes a sma
 
 ## Adapter actions
 
-The adapter can open an HTTPS URL in Chrome, capture the current screen, inspect visible accessibility nodes, tap a point, scroll, type into a focused accessible field, and go Back. The phone listens only on `127.0.0.1:47831`; pairing and control traffic stay on the phone.
+The adapter accepts scoped native app inspection, navigation, and scenario execution. Select the app on the current paired connection. Direct URL opening and free-form typing commands are disabled. Navigation taps require a unique eligible control at the requested center. Typing remains available in a validated scenario. Suites are limited to 100 actions, with read-only assertion steps. The phone listens only on `127.0.0.1:47831`; pairing and control traffic stay on the phone.
 
 For native-app exploration on one phone:
 

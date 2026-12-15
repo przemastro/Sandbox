@@ -174,7 +174,11 @@ internal class ScenarioRunner(private val service: PhoneAccessibilityService) {
                                     child.optString("id").startsWith(id + "."))
                             }
                         }
-                        val b = chosen?.getJSONArray("bounds") ?: error("Missing or ambiguous target: $arg")
+                        require(chosen != null) { "Missing or ambiguous target." }
+                        require(listOf("text","description","viewId").none { BridgePolicy.restricted(chosen.optString(it)) }) {
+                            "Sensitive control blocked."
+                        }
+                        val b = chosen.getJSONArray("bounds")
                         check(service.tap((b.getInt(0)+b.getInt(2))/2f - snap.getInt("originX"),
                             (b.getInt(1)+b.getInt(3))/2f - y)) { "Tap rejected." }
                         reply(view, true)

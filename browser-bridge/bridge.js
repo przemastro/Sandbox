@@ -409,8 +409,38 @@ async function closeSession(run) {
   }
 }
 
-async function exchange(message, sender) {
-  if (!sender.tab || !sender.url || new URL(sender.url).origin!==orchestrator) throw new Error('Invalid QA Orchestrator tab.');
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const count=value=>Number.isSafeInteger(value)&&value>=0;
+const commands={
+  ping:[],open:['id','manual','url'],sync:['id','offset','persisted'],
+  preview:['id'],'preview-ready':['id','ready'],stop:['id'],focus:['id'],
+  capture:['id'],click:['id','captureId','index'],finish:['id','persisted']
+};
+function validateCommand(message,sender){
+  if (!Number.isInteger(sender?.tab?.id)||sender.frameId!==0||!sender.url||
+      new URL(sender.url).origin!==orchestrator) throw Error('Invalid QA Orchestrator tab.');
+  const type=message?.type;
+  if(typeof type!=='string'||!Object.hasOwn(commands,type))throw Error('Unsupported browser command.');
+  const keys=commands[type];
+  if(Object.keys(message).length!==keys.length+1||keys.some(k=>!Object.hasOwn(message,k)))
+    throw Error('Unexpected browser command fields.');
+  if(type!=='ping'&&(typeof message.id!=='string'||!uuid.test(message.id)))throw Error('Invalid browser session.');
+  if((type==='open'&&(message.manual!==true||typeof message.url!=='string'))||
+     (type==='preview-ready'&&typeof message.ready!=='boolean')||
+     (type==='sync'&&(!count(message.offset)||!count(message.persisted)))||
+     (type==='finish'&&!count(message.persisted))||
+     (type==='click'&&(!count(message.index)||typeof message.captureId!=='string'||!uuid.test(message.captureId))))
+    throw Error('Invalid browser command parameters.');
+}
+let opening=false;
+async function exchange(message,sender){
+  validateCommand(message,sender);
+  if(opening&&message.type!=='ping')throw Error('Browser session is opening.');
+  if(message.type!=='open')return handleCommand(message,sender);
+  opening=true;
+  try{return await handleCommand(message,sender)}finally{opening=false}
+}
+async function handleCommand(message,sender){
   if (message?.type==='ping') return {version:chrome.runtime.getManifest().version};
   if (!/^[\da-f-]{36}$/i.test(message?.id ?? '')) throw new Error('Invalid browser session.');
   let current=await session();
@@ -420,7 +450,13 @@ async function exchange(message, sender) {
     if (url.protocol!=='https:' || url.username || url.password || url.origin===orchestrator) {
       throw new Error('Choose a separate HTTPS test application.');
     }
-    if (current?.id===message.id && current.owner===sender.tab.id && !current.closed) return {opened:true};
+    if (current && !current.closed) {
+      if(current.owner!==sender.tab.id)throw Error('Another QA tab owns this session.');
+      if(current.id===message.id){
+        if(current.url!==url.href)throw Error('Session target changed.');
+        return {opened:true};
+      }
+    }
     if (current?.id) await disconnectDebugger(current.id);
     const testWindow=await chrome.windows.create({url:url.href,focused:false,type:'normal'});
     const tab=testWindow?.tabs?.[0] ?? (testWindow?.id!=null
@@ -538,7 +574,7 @@ chrome.runtime.onConnectExternal?.addListener(port=>{
   });
   void session().then(run=>{
     if (disconnected) return;
-    if (!run || run.closed || id!==run.id || port.sender?.tab?.id!==run.owner ||
+    if (!run || run.closed || id!==run.id || port.sender?.frameId!==0 || port.sender?.tab?.id!==run.owner ||
         frameOrigin(port.sender?.url)!==orchestrator) {
       port.disconnect();
       return;

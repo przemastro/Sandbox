@@ -120,6 +120,17 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
+    internal fun tapNavigation(x: Float, y: Float): Boolean {
+        val expected = targetPackage ?: return false
+        if (!scenarioForeground(expected) || !x.isFinite() || !y.isFinite()) return false
+        val (root, bounds) = targetWindow() ?: return false
+        val match = safeCandidates(root, expected).singleOrNull { candidate ->
+            val rect = Rect().also(candidate.node::getBoundsInScreen)
+            rect.exactCenterX() - bounds.left == x && rect.exactCenterY() - bounds.top == y
+        } ?: return false
+        return scenarioForeground(expected) && match.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
     fun tap(x: Float, y: Float): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
         val bounds = targetWindow()?.second ?: return false
@@ -344,7 +355,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             ) {
                 val label = accessibleLabel(node).replace(Regex("\\s+"), " ").trim().take(100)
                 val semanticId = node.viewIdResourceName.orEmpty().substringAfterLast('/').replace(Regex("([a-z])([A-Z])"), "$1 $2")
-                if (label.isNotBlank() && !blocked.containsMatchIn(label) && !blocked.containsMatchIn(semanticId)) {
+                if (label.isNotBlank() && !BridgePolicy.restricted(label) && !BridgePolicy.restricted(semanticId) && !blocked.containsMatchIn(label) && !blocked.containsMatchIn(semanticId)) {
                     val bounds = Rect().also(node::getBoundsInScreen)
                     val visible = Rect(bounds)
                     if (visible.intersect(visibleBounds) && !visible.isEmpty) {
@@ -514,8 +525,8 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun collectNodes(node: AccessibilityNodeInfo, path: String, list: JSONArray, depth: Int) {
         if (list.length() >= 160 || depth > 16) return
-        val text = (node.text ?: "").toString().trim().take(240)
-        val description = (node.contentDescription ?: "").toString().trim().take(240)
+        val text = if (node.isPassword) "" else (node.text ?: "").toString().trim().take(240)
+        val description = if (node.isPassword) "" else (node.contentDescription ?: "").toString().trim().take(240)
         val bounds = Rect().also(node::getBoundsInScreen)
         val item = JSONObject()
             .put("id", path)
