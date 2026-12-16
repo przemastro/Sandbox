@@ -76,6 +76,18 @@ export function credentialVault(project,setToken){
  el('openai-connection').hidden=true
  controls.querySelector('p').textContent='Encrypted on this device. Keep your passphrase safe. It cannot be recovered.'
  pass.onkeydown=e=>{if(e.key==='Enter'&&!controls.disabled){e.preventDefault();el('vault-open').click()}}
+ const mac=window.desktopHost?.keychain, macSlot=slot+'-mac-v1'
+ const macButton=document.createElement('button')
+ macButton.type='button'
+ macButton.className='secondary'
+ macButton.onclick=()=>{
+  if(entries){
+   localStorage.removeItem(macSlot)
+   status.textContent='Keychain unlock disabled.'
+   render()
+  }else void act(localStorage.getItem(macSlot)?'mac':'bind')
+ }
+ if(mac)controls.querySelector('.repo-actions').prepend(macButton)
  let entries=null,key=null,salt=null,snapshot=null;
  const delay=el('vault-delay'),pref='qa-vault-background-minutes',ticket='qa-vault-background-ticket';
  const savedDelay=localStorage.getItem(pref);
@@ -137,6 +149,9 @@ export function credentialVault(project,setToken){
  }
  function render(){
   const exists=localStorage.getItem(slot)!==null;
+  const linked=!!localStorage.getItem(macSlot)
+  macButton.hidden=!!entries&&!linked
+  macButton.textContent=entries?'Disable Keychain unlock':linked?'Unlock with Keychain':exists?'Unlock and enable Keychain':'Create vault with Keychain'
   pass.placeholder=exists?'Enter passphrase':'At least 12 characters'
   fields.forEach(([input],i)=>{
    input.disabled=exists&&!entries
@@ -167,7 +182,7 @@ export function credentialVault(project,setToken){
   try{
    if(action!=='save'){
     const original=localStorage.getItem(slot);
-    if(action!=='device'&&(!pass.value||(!original&&pass.value.length<12)))throw Error(original?'Enter your vault passphrase.':'Choose a passphrase of at least 12 characters.');
+    if(action!=='device'&&action!=='mac'&&(!pass.value||(!original&&pass.value.length<12)))throw Error(original?'Enter your vault passphrase.':'Choose a passphrase of at least 12 characters.');
     const record=original&&JSON.parse(original);
     const nextSalt=record?decode(record.salt):crypto.getRandomValues(new Uint8Array(16));
     const previousBinding=localStorage.getItem(deviceSlot);
@@ -179,14 +194,32 @@ export function credentialVault(project,setToken){
      audit('vault','enrol','SUCCESS','user');
      status.textContent='Device unlock enabled. Choose Unlock with device.';return;
     }
-    const nextKey=action==='device'?await unlockDevice(JSON.parse(previousBinding),record):await derive(pass.value,nextSalt);
+    const attempt=generation
+    let nextKey,binding
+    if(action==='mac'){
+     try{
+      const raw=await mac('unlock',localStorage.getItem(macSlot))
+      nextKey=await crypto.subtle.importKey('raw',decode(raw),'AES-GCM',false,['encrypt','decrypt'])
+     }catch{throw Error('Keychain locked or unavailable. Retry or use your passphrase.')}
+    }else if(action==='device')nextKey=await unlockDevice(JSON.parse(previousBinding),record)
+    else nextKey=await derive(pass.value,nextSalt,action==='bind')
     if(action==='device'&&localStorage.getItem(deviceSlot)!==previousBinding)throw Error('Device unlock changed. Retry.');
     const name=repo();
     
     const next=record?await unseal(nextKey,record):{model:model.value.trim(),github:github.value.trim(),repos:{},lastRepo:name};
+    if(action==='bind'){
+     const raw=await crypto.subtle.exportKey('raw',nextKey)
+     try{
+      binding=await mac('bind',encode(raw))
+      nextKey=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
+     }catch{throw Error('Keychain unavailable. Use the passphrase option.')}
+     finally{new Uint8Array(raw).fill(0)}
+    }
     const stored=original??await seal(nextKey,nextSalt,next);
     if(localStorage.getItem(slot)!==original)throw Error('Vault changed in another tab. Retry.');
+    if(attempt!==generation)return
     if(!record)localStorage.setItem(slot,stored);
+    if(binding)localStorage.setItem(macSlot,binding)
     key=nextKey;salt=nextSalt;snapshot=stored;entries=next;setUnlockedGithubToken(entries.github);pass.value='';
     if(record){
      if(!repo()){
@@ -209,15 +242,15 @@ export function credentialVault(project,setToken){
     localStorage.setItem(slot,stored);entries=next;snapshot=stored;restoreRepo();
     status.textContent='Credentials saved on this device.';
    }
-   audit('vault',action==='open'?'unlock':action,'SUCCESS','user');
-  }catch(e){audit('vault',action==='open'?'unlock':action,'FAILURE','failed');status.textContent=e.name==='OperationError'?'Unable to unlock. Check your passphrase.':e.message;}
+   audit('vault',['open','bind','mac'].includes(action)?'unlock':action,'SUCCESS','user');
+  }catch(e){audit('vault',['open','bind','mac'].includes(action)?'unlock':action,'FAILURE','failed');status.textContent=e.name==='OperationError'?'Unable to unlock. Check your passphrase.':e.message;}
   finally{controls.disabled=false;if(document.hidden)background();render();github.dispatchEvent(new Event('vaultchange'));}
  }
  el('vault-enrol').onclick=()=>act('enrol');
  el('vault-device').onclick=()=>act('device');
  el('vault-remove').onclick=()=>{localStorage.removeItem(deviceSlot);audit('vault','remove','SUCCESS','user');status.textContent='Device unlock disabled.';render()};
  el('vault-open').onclick=()=>act('open');el('vault-save').onclick=()=>act('save');el('vault-lock').onclick=()=>{window.dispatchEvent(new Event('qa-revoke-map'));lock()};
- window.addEventListener('storage',e=>{if(e.key===slot||e.key===deviceSlot||e.key===null){window.dispatchEvent(new Event('qa-revoke-map'));lock()}});
+ window.addEventListener('storage',e=>{if(e.key===macSlot||e.key===slot||e.key===deviceSlot||e.key===null){window.dispatchEvent(new Event('qa-revoke-map'));lock()}});
  
  render();
 }

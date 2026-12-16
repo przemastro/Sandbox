@@ -209,3 +209,19 @@ body main :is(#models-panel,#run,#audit)[hidden],body main :is(#models-panel,#ru
 #credentials-panel .vault-cards input,#credentials-panel #key-scope{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box}
 #credentials-panel #key-scope{margin:0;font-size:13px}
 #vault-status:not(:empty){border-left:3px solid #639ced;padding:10px 14px;background:#639ced12}
+
+body main :is(#credentials-panel,#history)>.panel{
+ background:var(--panel)!important;border:1px solid var(--line)!important;
+ border-radius:10px!important;padding:18px!important;margin:0 0 14px!important
+}
+#credentials-panel{max-width:none;margin:0}
+:is(#credentials-panel,#history) .panel-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+:is(#credentials-panel,#history) .panel-head h2{font:600 16px system-ui;margin:0}
+#credentials-panel .vault-controls{display:grid;grid-template-columns:minmax(0,1fr);padding:0;border:0;min-width:0}
+#credentials-panel .vault-cards label,#history #run-list .history-entry{background:var(--well);border:1px solid var(--line);border-radius:8px;padding:12px}
+#credentials-panel .repo-actions{display:flex;flex-wrap:wrap;gap:8px}
+body main :is(#credentials-panel,#history) :is(input,select){background:var(--well);color:inherit;border:1px solid var(--line);border-radius:6px;min-height:36px;padding:6px 10px}
+#history #run-stats,#credentials-panel #vault-status{font:12px/1.6 var(--mono);color:var(--accent)}
+#history #run-list .history-entry{margin-top:6px}
+#history #run-list .history-entry:hover{border-color:var(--accent)}
+#credentials-panel [hidden]{display:none!important}

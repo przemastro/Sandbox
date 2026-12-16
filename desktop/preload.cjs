@@ -1,5 +1,6 @@
 const {ipcRenderer,contextBridge}=require('electron')
 if(process.isMainFrame)contextBridge.exposeInMainWorld('desktopHost',{
+ keychain:process.platform==='darwin'?(op,value)=>ipcRenderer.invoke('vault:keychain',op,value):null,
  android:(op,serial,pkg,move)=>ipcRenderer.invoke('android:check',op,serial,pkg,move),
  publish:process.argv.includes("--publish-qa"),
  connected:process.argv.includes('--qa-network-on')

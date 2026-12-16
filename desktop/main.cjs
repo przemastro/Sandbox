@@ -50,3 +50,25 @@ ipcMain.handle('android:check',async(event,op,serial,pkg,move)=>{
   return await adapter(op,serial,undefined,pkg,move,activeMove?.signal)
  }finally{checking=false;activeMove=null}
 })
+
+if(process.platform==='darwin'&&!process.argv.includes('--demo')){
+ const {safeStorage,dialog}=require('electron')
+ ipcMain.handle('vault:keychain',(event,op,value)=>{
+  const frame=event.senderFrame
+  if(!frame||event.sender!==win?.webContents||frame!==event.sender.mainFrame||
+     resource(frame.url)!=='index.html'||typeof value!=='string'||value.length>1024)
+   throw Error('Vault access denied')
+  if(!safeStorage.isEncryptionAvailable())throw Error('Keychain unavailable')
+  const valid=s=>/^[A-Za-z0-9+/]{43}=$/.test(s)
+  const prefix='qa-assistant:vault:v1:'
+  if(op==='bind'&&valid(value))return safeStorage.encryptString(prefix+value).toString('base64')
+  if(op==='unlock'&&dialog.showMessageBoxSync(win,{
+   type:'question',message:'Unlock QA Assistant credentials using macOS Keychain?',
+   buttons:['Cancel','Unlock'],defaultId:0,cancelId:0
+  })===1){
+   const data=safeStorage.decryptString(Buffer.from(value,'base64'))
+   if(data.startsWith(prefix)&&valid(data.slice(prefix.length)))return data.slice(prefix.length)
+  }
+  throw Error('Keychain unlock unavailable')
+ })
+}
