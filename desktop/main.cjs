@@ -27,7 +27,7 @@ app.whenReady().then(()=>{
     try{
       const headers={'Content-Type':types[file.split('.').pop()],'X-Content-Type-Options':'nosniff'};
       if(file==='index.html')headers['Content-Security-Policy']=csp;
-      return new Response(readFileSync(join(root,file==='index.html'&&!process.argv.includes('--classic')?'studio.html':file)),{headers});
+      return new Response(readFileSync(join(root,file==='index.html'&&process.argv.includes('--demo')?'studio.html':file)),{headers});
     }catch{return new Response(null,{status:404})}
   });
   openWindow();

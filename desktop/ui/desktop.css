@@ -11,3 +11,24 @@
 .shell-page .wf-tabs button{flex-direction:row;min-height:44px}
 .custom-editor ol{background:radial-gradient(#294159 1px,transparent 1px) 0 0/19px 19px;padding:20px 36px}
 }
+body{background:#10121b!important;--panel:#1b1e2b;--line:#303545;scroll-padding-top:56px}
+html{scroll-padding-top:58px}
+body .layout{display:grid;grid-template-columns:78px minmax(0,1fr);min-height:calc(100vh - 50px)}
+body .layout main{width:100%;max-width:none;padding:14px 18px;margin:0}
+body .layout .sidebar{position:sticky;top:50px;height:calc(100vh - 50px);padding:10px 5px;background:#181b27;display:block}
+body .sidebar .brand,.main-header,.mobile-nav,.local-bar,#android-local,#pwa-install-help{display:none!important}
+body .sidebar nav a{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;border:1px solid transparent;border-radius:6px;padding:4px 0;min-height:64px;color:#c0c7d9}
+body .sidebar nav a span.nav-label{font:11px system-ui;width:auto;color:inherit}
+body .sidebar nav a[aria-current]{background:#282f50;color:#b4bdff;border-color:#505b90}
+#desk{display:flex;position:sticky;top:0;z-index:25;align-items:center;padding:0 12px;gap:7px;height:50px;background:#1a1d29;border-bottom:1px solid #303545;white-space:nowrap;overflow-x:auto}
+#desk strong{font:600 15px system-ui}
+#desk small{color:#78dfa6;margin-right:auto}
+#desk button{display:inline-flex;align-items:center;gap:6px;min-height:28px;height:28px;background:#1b1e2b;color:#dde2f5;border:1px solid #393e50;border-radius:5px;font:12px system-ui;padding:3px 8px}
+#desk button:hover{background:#282f50}
+#desk progress{width:50px;height:7px}
+#desk #qa-safety{position:static;margin:0;padding:0;border:none;background:none}
+#desk #qa-stop-state{max-width:95px;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+#desk #qa-stop-all:enabled{color:#ffa3a3;border-color:#dd6565}
+#desk button:disabled{opacity:.55}
+.offline-notice{margin:0 0 10px;padding:6px 12px;font-size:12px;border-radius:5px}
+.offline-notice details{margin:0;display:inline-block}
