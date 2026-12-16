@@ -23,7 +23,10 @@
     <nav class="desktop-nav" aria-label="Main navigation">
       <a href="#run" aria-current="page"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h16v16H4z M9 8l6 4-6 4z"/></svg><span class="nav-label">Missions</span></a>
       <a href="#connections"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 10v3 M6 16v-3h12v3"/></svg><span class="nav-label">Adapters</span></a>
-      <a href="#history"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"/></svg><span class="nav-label">History</span></a>
+      <a href="#sources"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3z M3 11h18"/></svg><span class="nav-label">Sources</span></a>
+<a href="#models"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 2 8l10 6 10-6z M2 13l10 6 10-6"/></svg><span class="nav-label">Models</span></a>
+<a href="#vault"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/></svg><span class="nav-label">Vault</span></a>
+<a href="#history"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"/></svg><span class="nav-label">History</span></a>
       <a href="#maintenance"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"/></svg><span class="nav-label">Maintain</span></a>
     <a href="#audit"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg><span class="nav-label">Audit</span></a></nav>
   </aside>
@@ -44,7 +47,7 @@
     </header>
 
     <aside class="offline-notice"><strong>Offline</strong> Local workflows only. For adapters and external services use npm run connected.
- <details><summary>Try a local workflow</summary>Connections → Sources → Review skills. Validate and approve normalize-text. In Workflow add Load JSON with <code>"  Test   QA  "</code>, Human decision, then normalize-text. Expected result: Test QA. Use synthetic data only.</details></aside><div id="qa-safety" role="group" aria-label="Emergency controls">
+ <details><summary>Try a local workflow</summary>Sources → Verify → Activate normalize-text. In Workflow add Load JSON with <code>"  Test   QA  "</code>, Human decision, then normalize-text. Expected result: Test QA. Use synthetic data only.</details></aside><div id="qa-safety" role="group" aria-label="Emergency controls">
       <span id="qa-stop-state" role="status">Mission controls</span>
       <button id="qa-stop-all" type="button" disabled>Stop all</button>
     </div>
@@ -55,55 +58,35 @@
     <section id="connections" class="shell-page" hidden>
       <div class="local-bar"><strong>On this device</strong><button class="secondary" id="more-tools" aria-expanded="false">More tools</button></div>
       <div class="connection-tabs" role="tablist" aria-label="Connection type"><button type="button" id="tab-android-card" role="tab" aria-controls="android-card" aria-selected="true" tabindex="0">Android</button>
-<button type="button" id="tab-browser-card" role="tab" aria-controls="browser-card" aria-selected="false" tabindex="-1">Browser</button>
+<button type="button" id="tab-browser-card" role="tab" aria-controls="browser-card" aria-selected="false" tabindex="-1">Web</button>
 <button type="button" id="tab-ios-card" role="tab" aria-controls="ios-card" aria-selected="false" tabindex="-1">iOS</button>
-<button type="button" id="tab-repos-panel" role="tab" aria-controls="repos-panel" aria-selected="false" tabindex="-1">Sources</button>
-<button type="button" id="tab-models-panel" role="tab" aria-controls="models-panel" aria-selected="false" tabindex="-1">Models</button>
-<button type="button" id="tab-credentials-panel" role="tab" aria-controls="credentials-panel" aria-selected="false" tabindex="-1">Credentials</button></div>
+</div>
 <article class="panel adapter-card" id="android-card" role="tabpanel" aria-labelledby="tab-android-card" ><h2>Android</h2><p>ADB · UI Automator</p><small>Planned · execution unavailable</small></article>
 <article class="panel adapter-card" id="browser-card" role="tabpanel" aria-labelledby="tab-browser-card" hidden><h2>Web</h2><p>Playwright · under consideration</p><small>Planned · execution unavailable</small></article>
 <article class="panel adapter-card" id="ios-card" role="tabpanel" aria-labelledby="tab-ios-card" hidden><h2>iOS</h2><p>XCTest · WebDriverAgentRunner</p><small>Planned · execution unavailable</small></article>
 <select hidden disabled id="android-native-app"></select><span hidden id="android-exploration-feedback"></span>
-      <section id="repos-panel" role="tabpanel" aria-labelledby="tab-repos-panel" hidden class="shell-page">
-        <details class="panel mission-sources" open>
-          <summary>Mission sources</summary>
-          <p>Review each pinned revision before use. The bundled demo works offline.</p><button id="local-demo" class="secondary">Restore demo source</button>
-          <p id="github-source-usage" class="sources-description" role="status">GitHub API · Unlock a saved GitHub token in Credential Vault for authenticated requests. Source reads are anonymous otherwise.</p>
-          <div id="source-list" class="source-list" role="list" aria-label="Connected repositories"></div>
-          <div id="source-review">
-            <button type="button" class="secondary" id="sr-open">Review skills</button>
-            <p id="sr-message" role="status"></p>
-            <div id="sr-area" hidden>
-              <strong>Skill review · Map, Chat and Workflow</strong>
-              <p>Decisions apply to this revision in this browser. Checkboxes select rows only. Keep in quarantine marks a skill as reviewed without allowing it.</p>
-              <p id="sr-warning" role="alert"></p><p id="sr-summary" aria-live="polite"></p>
-              <div class="sr-filters">
-              <label>Search<input type="search" id="sr-search" placeholder="Repository or skill"></label>
-              <label>Filter<select id="sr-filter"><option value="all">All skills</option><option value="new">Not reviewed</option><option value="reviewed">Reviewed</option><option value="held">Quarantined</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>
-              </div>
-              <div id="sr-list"></div>
-              <strong id="sr-count" aria-live="polite"></strong>
-              <div class="sr-actions"><button class="primary" data-decision="approved">Approve selected</button>
-              <button class="secondary" data-decision="held">Keep in quarantine</button>
-              <button class="secondary" data-decision="rejected">Reject selected</button>
-              <button class="secondary" id="sr-close">Close review</button></div>
-            </div>
-          </div>
-          <details class="source-editor"><summary>Add a public repository</summary>
-            <form autocomplete="off" id="source-form" class="source-form">
-              <label>GitHub repository<input id="source-url" type="url" placeholder="https://github.com/owner/repository" required></label>
-              <label>Repository content<select id="source-kind"><option value="skills">Skills and workflows</option><option value="knowledge">QA knowledge</option><option value="both">Both</option></select></label>
-              <label>Branch or ref<input id="source-ref" type="text" placeholder="Default branch"></label>
-              <label id="knowledge-field" hidden>Knowledge document<input id="knowledge-path" value="README.md" placeholder="docs/qa.md"></label>
-              <button class="primary" type="submit">Add source</button>
-            </form>
-            <p>Mission checks skills repositories in the order shown. Choose a Markdown or text file for each knowledge source to include in test plans.</p>
-          </details>
-          <p id="source-feedback" class="form-feedback" role="status"></p>
-        </details>
-        <a id="sources-mission" href="#run" hidden>Open Mission <span aria-hidden="true">→</span></a>
-      </section>
-      <section id="models-panel" role="tabpanel" aria-labelledby="tab-models-panel" hidden class="model-runtime-section">
+</section>
+<section id="repos-panel" class="shell-page" hidden>
+ <div class="repo-bar"><input id="sr-search" type="search" aria-label="Find source or skill" placeholder="Search repository, skill or revision…">
+ <select id="sr-filter" aria-label="Skill status"><option value="">All skills</option><option>Active</option><option>Inactive</option><option>Quarantined</option><option>Verified</option><option>Needs review</option></select>
+ <button id="add-repo">+ Add repository</button></div>
+ <dialog id="repo-dialog" aria-label="Add repository">
+ <form id="source-form" autocomplete="off">
+ <h2>Add repository</h2>
+ <label>GitHub repository<input id="source-url" required placeholder="owner/repository or GitHub URL"></label>
+ <details><summary>Options</summary>
+ <label>Branch or revision<input id="source-ref" placeholder="Default branch"></label>
+ <label>Content<select id="source-kind"><option value="skills">Skills and workflows</option><option value="knowledge">QA knowledge</option><option value="both">Both</option></select></label>
+ <label id="knowledge-field" hidden>Knowledge document<input id="knowledge-path" value="README.md"></label></details>
+ <p id="source-feedback" role="status"></p>
+ <button type="submit">Add</button> <button type="button" id="cancel-repo">Cancel</button>
+ <button type="button" id="local-demo">Restore local demo</button>
+ </form></dialog>
+ <div id="sr-area"><div id="sr-list"></div></div>
+ <p id="sr-message" role="status"></p>
+ <small id="github-source-usage"></small>
+</section>
+      <section id="models-panel" hidden class="model-runtime-section">
         <header class="routing-header"><h2>Model routing</h2><p>Choose the model for drafting, Android execution and reporting.</p></header>
         <div class="routing-fields">
           <label class="routing-field">Provider
@@ -135,7 +118,7 @@
           <details><summary>How costs are counted</summary><p>Estimates for this installation since local tracking began. A request reserves input bytes plus overhead and the full output allowance before sending. Token usage replaces the reservation. Missing usage or interrupted requests can leave holds counted against the limit. Each chat plan and its execution share one mission. Daily and monthly periods use Warsaw time.</p></details>
         </form>
       </section>
-      <section id="credentials-panel" role="tabpanel" aria-labelledby="tab-credentials-panel" hidden>
+      <section id="credentials-panel" hidden>
         <section class="panel"><div class="panel-head"><h2>Credential vault</h2></div>
           <div class="repo-settings-body credential-body"><fieldset id="vault-controls" class="vault-controls"><label id="vault-password-row">Vault passphrase<input type="password" id="vault-password"></label>
 <p>Lock clears active tokens. Public repositories and paired devices remain available. Encrypted on this device. A lost passphrase cannot be recovered. Saving an empty credential removes its saved value.</p>
@@ -147,7 +130,6 @@
         <p id="key-scope">This device sends AI requests directly to OpenAI using your key. Only use a trusted device.</p>
         </div></details>
       </section>
-    </section>
 
     <section id="maintenance" class="shell-page" hidden>
       <details class="panel history-extra" id="lesson-review">

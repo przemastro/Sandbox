@@ -29,13 +29,13 @@ export function decide(skill,status){
  return decideMany([skill],status);
 }
 export function decideMany(skills,status){
- if(!['approved','rejected','held'].includes(status))throw Error('Invalid decision');
+ if(!['approved','rejected','held','inactive'].includes(status))throw Error('Invalid decision');
  if(status==='approved'&&skills.some(s=>!passed(s)))throw Error('Approval blocked. Every selected revision needs a PASS.');
  const state=load();
  for(const skill of skills)state.set(skill.id,{revision:identity(skill),status,at:Date.now()});
  localStorage.setItem(key,JSON.stringify([...state]));
  for(const skill of skills){
-  const [action,decision]={approved:['approve','APPROVE'],held:['quarantine','HOLD'],rejected:['reject','REJECT']}[status];
+  const [action,decision]={inactive:['deactivate','HOLD'],approved:['approve','APPROVE'],held:['quarantine','HOLD'],rejected:['reject','REJECT']}[status];
   audit('skills',action,decision,'user',{revision:skill.revision});
  }
 }
@@ -79,7 +79,7 @@ export function reviewStates(skills){
  const state=load();
  return skills.map(s=>{
   const row=state.get(s.id);
-  const reviewed=(row?.status!=='approved'||passed(s))&&row?.revision===identity(s)&&['approved','rejected','held'].includes(row.status);
+  const reviewed=(row?.status!=='approved'||passed(s))&&row?.revision===identity(s)&&['approved','rejected','held','inactive'].includes(row.status);
   return {skill:s,reviewed,status:reviewed?row.status:'held',updated:!reviewed&&!!row};
  });
 }

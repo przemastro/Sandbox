@@ -191,7 +191,7 @@ export function workflow(bridge){
   }
  };
  let w;
- sourceReview(bridge.sources,()=>w);
+ sourceReview(bridge.sources,()=>w,bridge.removeSource);
  const custom=customMission(root,bridge,()=>w,routing,phone,()=>{throw Error('Legacy workflow is unavailable.')});
  const extra = extraMissions(root,bridge,()=>w,async()=>{
   const key=project();
@@ -400,6 +400,8 @@ export function workflow(bridge){
   };
  }
  function openConnection(panel,scroll=true){
+  const route={'repos-panel':'sources','models-panel':'models','credentials-panel':'vault'}[panel]
+  if(route){location.hash=route;return}
   const tab=$('tab-'+panel);
   selectTab(tab);
   if(scroll)location.hash='connections';
@@ -1213,7 +1215,7 @@ export function workflow(bridge){
   }catch{progress.notice('Could not restore the Android result. Check History or Resume before retrying.')}
  }
  check();
- if(!hasSources(bridge.sources())&&!location.hash.includes('history'))openConnection('repos-panel',false);
+ if(!hasSources(bridge.sources())&&location.hash==='#run')openConnection('repos-panel',false);
 }
 
 export function bridgeFinishStatus(data){

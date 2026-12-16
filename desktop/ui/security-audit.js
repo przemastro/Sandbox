@@ -8,7 +8,7 @@ const operations={
  network:'github-read github-write raw-read model-request request',
  mission:'scenario-plan plan-approval custom-gate scope-check phone-lock scenario-approval',
  lessons:'review publish load',
- skills:'execution approve reject quarantine',
+ skills:'execution approve reject quarantine deactivate',
  vault:'lock unlock save device enrol remove',
  safety:'stop-all unlock',
  unknown:'unknown'

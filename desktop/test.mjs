@@ -44,6 +44,7 @@ test('demo needs PASS and manual approval, revocation blocks it',async()=>{
  await validateAll([s],read,(_code,input)=>run(input));
  assert.ok(passed(s));assert.throws(()=>authorize(m));
  decide(s,'approved');authorize(m);
+ decide(s,'inactive');assert.throws(()=>authorize(m));decide(s,'approved');authorize(m);
  assert.equal(await run('  Test   QA  '),'Test QA');
  assert.throws(()=>authorize({...m,version:'2.0.0'}));
  decide(s,'held');assert.throws(()=>authorize(m));

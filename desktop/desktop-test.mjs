@@ -123,3 +123,9 @@ test('console routes and audit columns stay aligned',()=>{
  assert.match(readAsset('ui/orchestrator.js','utf8'),/const ids=.*'audit'/)
  assert.match(readAsset('ui/run-history.js','utf8'),/title.append\(stamp,name,result\)/)
 })
+test('Sources, Models and Vault are independent destinations',()=>{
+ const tabs=html.split('class="connection-tabs"')[1].split('</div>')[0]
+ assert.deepEqual([...tabs.matchAll(/aria-controls="([^"]+)"/g)].map(m=>m[1]),['android-card','browser-card','ios-card'])
+ for(const route of ['sources','models','vault'])assert.equal(html.split('href="#'+route+'"').length,2)
+ for(const id of ['sr-search','sr-filter','sr-list','add-repo','repo-dialog'])assert.equal(html.split('id="'+id+'"').length,2)
+})
