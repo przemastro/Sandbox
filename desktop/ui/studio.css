@@ -29,3 +29,33 @@ b{color:var(--mint)}em{font-style:normal;color:#ffca76}
 #status{padding:0 18px;color:var(--mint);font-size:12px}
 textarea{resize:vertical;min-height:84px}
 @media(max-width:1120px){header{gap:7px}button{padding:8px}aside,section,article{padding:11px}body{font-size:13px}}
+
+/* Desktop workbench */
+:root{--edge:#303545;--mint:#78dfa6;--ink:#afb8cc;--rail:78px}
+body{background:#10121b;display:grid;grid-template:50px minmax(0,1fr) 28px / var(--rail) 1fr;height:100vh}
+header{grid-column:1/-1;height:auto;background:#1a1d29;gap:20px;padding:0 16px}
+strong{font-size:15px;display:flex;align-items:center;gap:9px}
+header small{margin:0}#tools{margin-left:auto;display:flex;gap:7px}
+nav{grid-row:2/4;flex-direction:column;background:#181b27;border-right:1px solid var(--edge);padding:10px 5px;gap:5px}
+nav button{display:grid;place-items:center;align-content:center;gap:4px;width:100%;height:62px;font-size:11px;color:#c0c7d9;background:transparent;border:1px solid transparent}
+nav svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+nav button:nth-child(3){margin-top:14px}
+nav button:last-child{margin-top:auto}
+main{height:auto;min-width:0;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto;padding:0;gap:0}
+main>*{border:0;border-radius:0;background:#171a25;padding:15px}
+aside{grid-column:1;width:218px;border-right:1px solid var(--edge)}
+section{grid-area:1/2;background:#10121b;display:flex;flex-direction:column}
+section>*{flex:none}
+article{grid-area:1/3;width:clamp(265px,23vw,360px);border-left:1px solid var(--edge)}
+footer{grid-area:2/2/3/4;height:140px;border-top:1px solid var(--edge)}
+#status{border-top:1px solid var(--edge);color:var(--ink);font:11px ui-monospace,monospace}
+button,input,textarea,.card{background:#1b1e2b;border-radius:5px}
+button{padding:4px 12px;font-size:13px;border-color:#393e50}
+button:hover:not(:disabled),button.on{color:#b4bdff;border-color:#505b90;background:#282f50}
+button.warn{color:#ffc079}button.safe{color:var(--mint)}
+button.go{background:#aab8ff;color:#14182b}
+h2{font-size:17px}
+.canvas{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;border:1px solid #252a39;border-radius:5px;background:radial-gradient(#303546 .85px,transparent 1px) center/18px 18px,#121520}
+.block{margin:0 auto;width:min(94%,420px);background:#1e2231;padding:13px 16px;font-size:14px}
+.row:has([data-op=t0]){border-bottom:1px solid var(--edge);padding-bottom:12px}
+footer button{margin-right:6px}

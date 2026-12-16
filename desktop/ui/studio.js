@@ -26,6 +26,14 @@ const lines=items=>items.join('<div class="line">↓</div>')
 const field=()=>'<label>Synthetic mission title<textarea maxlength="500">'+esc(input)+'</textarea></label>'
 const adapters=['Android Bridge','Browser Bridge','iOS Bridge']
 const screens=['Home','Trail details','Saved trails']
+let panel='',showLog=false
+const paths=[
+'M3 4h7v7H3z M14 13h7v7h-7z M10 7h7v6',
+'M9 3h6v6H9z M3 15h6v6H3z M15 15h6v6h-6z M12 9v3M6 15v-3h12v3',
+'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
+'M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4M9 17v4',
+'M4 5h2m4 0h10M4 12h2m4 0h10M4 19h2m4 0h10']
+const rail=(op,name,i,on)=>btn(op,'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>'+name,on?'on':'')
 function render(){
  const state=reviewStates([skill])[0].status
  const ready=passed(skill)&&state==='approved'
@@ -33,7 +41,14 @@ function render(){
  const run=btn('run','▷　Run','go',busy||!ready)
  const review=btn('review','Review quarantine')
  let left='',center='',right=''
- $('nav').innerHTML=group(pages,'p',page)
+ $('nav').innerHTML=pages.map((v,i)=>rail('p'+i,['Missions','Adapters','History','Maintain'][i],i,page===v)).join('')+rail('logs','Logs',4,showLog)
+ $('aside').hidden=panel!=='left'
+ $('article').hidden=panel!=='right'
+ $('footer').hidden=!showLog
+ $('#tools').innerHTML=btn('left',['Browse','Adapters','Runs · '+runs.length,'Registry'][pages.indexOf(page)],panel==='left'?'on':'')+
+ btn('review',ready?'Skill approved':'Review skill',ready?'safe':'warn')+
+ btn('right',['Inspector','Security','Skill details','Audit'][pages.indexOf(page)],panel==='right'?'on':'')+
+ btn('logs','Logs',showLog?'on':'')
  if(page==='Orchestrator'){
  center='<div class="row">'+group(tabs,'t',tab)+'</div>'
  if(tab==='Workflow'){
@@ -68,12 +83,16 @@ function render(){
  $('article').innerHTML=right
  const entries=logTab==='Execution log'?logs:logTab==='Audit log'?audit:runs.map(r=>r.time+' · '+r.output)
  $('footer').innerHTML=group(['Execution log','Evidence','Audit log'],'l',logTab)+'<pre>'+esc(entries.slice(0,3).join('\n')||'No entries yet.')+'</pre>'
- $('#status').textContent='●　Local sandbox　 /　 '+(busy?'Working…':ready?'Skill ready':'Execution blocked')+'　 /　 Desktop 0.2'
+ $('#status').textContent='●　Local sandbox　 /　 '+(busy?'Working…':ready?'Skill ready':'Execution blocked')+'　 /　 Desktop 0.3'
 }
 document.oninput=e=>{if(e.target.tagName==='TEXTAREA')input=e.target.value}
 document.onclick=async e=>{
  const op=e.target.closest('button')?.dataset.op
  if(!op||busy)return
+ if(op==='left'||op==='right'){panel=panel===op?'':op;render();return}
+ if(op==='logs'){showLog=!showLog;render();return}
+ if(/^(p|t|r)/.test(op)||op==='reuse')panel=''
+ if(/^[nsa]\d$/.test(op))panel='right'
  const i=Number(op.slice(1))
  const note=(msg,security=false)=>{const entry=new Date().toLocaleTimeString()+'　'+msg;logs.unshift(entry);if(security)audit.unshift(entry);logTab='Execution log'}
  try{
