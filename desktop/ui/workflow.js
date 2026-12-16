@@ -142,9 +142,9 @@ export function workflow(bridge){
   prepare(){if(bridge.connected()&&bridge.target.value)prepareLaunch(bridge.target.value)},
   begin(){
    const target=bridge.target.value;
-   if(!bridge.connected()||!target)throw Error('Connect Android Bridge and select an application.');
+   if(!bridge.connected()||!target)throw Error('Connect Android adapter and select an application.');
    if(!launchTicket?.value||launchTicket.target!==target||!launchTicket.scenarioReturn){
-    const reason=launchTicket?.error||'Prepare the updated Android Bridge and retry.';
+    const reason=launchTicket?.error||'Prepare the updated Android adapter and retry.';
     launchTicket=null;prepareLaunch(target);throw Error(reason);
    }
    return openSelectedApp();
@@ -353,11 +353,11 @@ export function workflow(bridge){
   return rows.map(r=>JSON.stringify({scenario:r.scenario,result:r.result,evidence:r.note}));
  }
  function executorLabel(index,maps){
-  if(maps)return index===0?'Device connection':'Android Bridge';
+  if(maps)return index===0?'Device connection':'Android adapter';
 
   if(index===2)return 'Human approval';
   const event=events.findLast(e=>e.index===index);
-  if(event?.model)return 'Model used · '+event.model+(index===3?' · Android Bridge':'');
+  if(event?.model)return 'Model used · '+event.model+(index===3?' · Android adapter':'');
   if(event?.requested)return 'Model ID unavailable';
   if(index===0)return 'Story analysis · awaiting file';
   const stories=modelRecords(index);
@@ -782,7 +782,7 @@ export function workflow(bridge){
     bridge.target.value='';bridge.feedback.textContent='Selection expired. Open the app on your phone, then Refresh Apps and select it again.';
     startError=bridge.feedback.textContent;
    }
-   entry.unsupported=/Unsupported Android Bridge command/i.test(e.message);entry.error=entry.unsupported?'This Bridge does not support exploration tickets. Install Android Bridge from Sandbox commit 5b67434 or later.':e.message}).finally(()=>{if(launchTicket===entry)draw()});
+   entry.unsupported=/Unsupported Android adapter command/i.test(e.message);entry.error=entry.unsupported?'This Bridge does not support exploration tickets. Install Android adapter from Sandbox commit 5b67434 or later.':e.message}).finally(()=>{if(launchTicket===entry)draw()});
  }
  function openSelectedApp(){
   requireRunning();
@@ -891,7 +891,7 @@ export function workflow(bridge){
     const complete=i<done,bad=!complete&&(maps?((i===1&&mapGate())||!connected||!target||startError||run?.status==='failed'):blocked(i)||i===step&&error);
     const verdict=!maps&&i===3&&complete&&outcome!=='Completed'?outcome:'';
     const status=verdict||(complete?'Done':i===done&&(maps?active||starting:busy)?'Running':bad?'Blocked':i!==done?'Waiting':!maps&&i===2?'Approval':'Ready');
-    const inputs=maps?dot(connected,'Android Bridge')+dot(connected&&!!target&&!!launchTicket?.value,'App confirmed'):
+    const inputs=maps?dot(connected,'Android adapter')+dot(connected&&!!target&&!!launchTicket?.value,'App confirmed'):
      (i===2?dot(step>=2,'Human review'):dot(checks[i]===undefined?null:!checks[i]&&!storyGate(i),w?.steps[i]?.use||'Skill'))+
      (i>0&&i!==2?dot(step>=i?true:null,w?.steps[i]?.input||'Input'):'')+
      (i===3?dot(connected,'Bridge')+dot(targetOK(),'App selected'):'');
@@ -899,7 +899,7 @@ export function workflow(bridge){
     const info=stepDetails(maps?[]:events,i);
     const meta=info.last?.revision?info.last:verified[i];
     const provenanceVisible=!maps&&i!==2&&!info.last?.manual&&meta?.revision&&meta.workflowRevision===w?.sha;
-    const executor=info.models?(i===2?'Human approval · AI review · ':'Model · ')+info.models+(i===3?' · Android Bridge':''):info.last?.manual?'Manual drafting':executorLabel(i,maps);
+    const executor=info.models?(i===2?'Human approval · AI review · ':'Model · ')+info.models+(i===3?' · Android adapter':''):info.last?.manual?'Manual drafting':executorLabel(i,maps);
     const models=mapSkill?[...new Set((mapRun?.calls||[]).map(c=>c.model).filter(Boolean))]:[];
     return `<button class="wf-card ${mode==='stories'?'story-card':''} ${verdict?verdict==='Failed'?'blocked':'review':complete?'done':bad?'blocked':status==='Approval'?'review':''}" data-index="${i}" aria-current="${index===i}" ${maps||i>step||busy?'disabled':''}>
     <span class="wf-num">${verdict?'!':complete?'✓':'0'+(i+1)}</span><span class="wf-title">${escape(title)}</span><span class="wf-state">${status}</span>
@@ -958,16 +958,16 @@ export function workflow(bridge){
     draw();
    };
    if(connected&&target&&!starting&&!active)prepareLaunch(target);
-   area.innerHTML=`<p>${connected?'Connected':'Connect Android Bridge in Connections, then select a recent app.'}</p><strong>${escape(connected&&target?[launchTicket?.label||bridge.target.selectedOptions?.[0]?.textContent,launchTicket?.version,launchTicket?.build&&'Build '+launchTicket.build].filter(Boolean).join(' · '):'Choose an app in Connections → Android')}</strong>
-   <p>${escape(connected&&target?target+' · '+(bridge.target.dataset.origin||'Android Bridge'):'')} · ${$('vault-lock').hidden?'Vault locked':'Vault unlocked'} · ${$('mission-model-key').value.trim()?'AI key present':'AI key unavailable'}</p>
+   area.innerHTML=`<p>${connected?'Connected':'Android adapter planned · ADB and UI Automator.'}</p><strong>${escape(connected&&target?[launchTicket?.label||bridge.target.selectedOptions?.[0]?.textContent,launchTicket?.version,launchTicket?.build&&'Build '+launchTicket.build].filter(Boolean).join(' · '):'Choose an app in Connections → Android')}</strong>
+   <p>${escape(connected&&target?target+' · '+(bridge.target.dataset.origin||'Android adapter'):'')} · ${$('vault-lock').hidden?'Vault locked':'Vault unlocked'} · ${$('mission-model-key').value.trim()?'AI key present':'AI key unavailable'}</p>
    <p>Exploration opens the app and taps navigation controls on your phone. The model receives screen labels and selects one navigation action per observation, with a 115 s time limit. Stops after 3 repeated views or when the inspector stops. Counts describe observed controls only.</p><label>Observation limit<select id="map-limit" ${active||starting?'disabled':''}>${[6,12,18].map(n=>'<option '+(observationLimit===n?'selected':'')+'>'+n+'</option>').join('')}</select></label>
    ${!starting&&!active?'<label class="map-grant"><input type="checkbox" id="allow-map-key" '+(allowMapKey?'checked':'')+'><span><strong>Use AI after auto-lock</strong><small>This run only · up to 115 seconds. Manual lock revokes access.</small></span></label>':''}
-   <a href="#connections" id="setup">Change app · Connections</a><p role="status">${escape(bridge.feedback.textContent)}</p>
+   <a href="#connections" id="setup">View planned adapters</a><p role="status">${escape(bridge.feedback.textContent)}</p>
    ${active?btn('halt','Stop exploration'):btn('explore',launchTicket?.unsupported?'Bridge update required':launchTicket?.error?'Retry app preparation':connected&&target&&!launchTicket?.value?'Preparing selected app…':'Explore selected app',!!mapGate()||!connected||!target||starting||savingMap||launchTicket?.unsupported||(!launchTicket?.value&&!launchTicket?.error))}
    ${run?`<h3>Latest run · ${escape(run.appLabel||run.packageName)}</h3><p>${escape(run.coverage?.partial&&run.status==='completed'?'Completed · Partial coverage':run.status)} · ${count} observations</p><p>${run.coverage?escape(coverageText(run.coverage)):''}</p><ol class="map-path">${run.screens?.map((s,i)=>`<li><span class="wf-num">${String(i+1).padStart(2,'0')}</span><strong>${escape(s.window||'Screen')}</strong><small>${s.nodes?.length||0} nodes</small></li>`).join('')||''}</ol>${btn('export-map','JSON',active,false)}`:''}`;
    if($('allow-map-key'))$('allow-map-key').onchange=e=>allowMapKey=e.target.checked;
    $('setup').onclick=e=>{e.preventDefault();openConnection('android-card')};
-   area.insertAdjacentHTML('afterbegin','<p class="map-inspector"><strong>App Inspector</strong> · '+(inspector?escape(inspector.repo)+' @ '+escape(inspector.revision.slice(0,8))+' · v'+escape(inspector.version):'Configured skill sources')+' · Android Bridge</p>'+ (mapRun?.calls?.length?'<details class="map-decisions"><summary>Model decisions · '+mapRun.calls.length+'</summary>'+mapRun.calls.map((call,i)=>'<p>Decision '+(i+1)+' · '+escape(call.model||'Model unavailable')+' · '+escape(tokenUsage({...call,requested:true}))+'</p>').join('')+'</details>':''));
+   area.insertAdjacentHTML('afterbegin','<p class="map-inspector"><strong>App Inspector</strong> · '+(inspector?escape(inspector.repo)+' @ '+escape(inspector.revision.slice(0,8))+' · v'+escape(inspector.version):'Configured skill sources')+' · Android adapter</p>'+ (mapRun?.calls?.length?'<details class="map-decisions"><summary>Model decisions · '+mapRun.calls.length+'</summary>'+mapRun.calls.map((call,i)=>'<p>Decision '+(i+1)+' · '+escape(call.model||'Model unavailable')+' · '+escape(tokenUsage({...call,requested:true}))+'</p>').join('')+'</details>':''));
    if(launchTicket?.error)area.insertAdjacentHTML('beforeend','<p role="alert">App preparation: '+escape(launchTicket.error)+'</p>');
    $('map-limit').onchange=e=>{observationLimit=mapLimit(Number(e.target.value));draw()};
    if($('explore')){
@@ -1049,7 +1049,7 @@ export function workflow(bridge){
     }else area.insertAdjacentHTML('beforeend','<p role="status">No Markdown or TXT files found in this repository.</p>');
    }
   }else{
-   const info=['','Model routing: '+escape([engine.selectedOptions[0].textContent,engine.value&&route.value,engine.value&&route.value==='manual'&&$('model-id').value].filter(Boolean).join(' · '))+'. Change it in Connections → Models.','Generated by '+escape(generation)+'. Review and approve the drafts.','Android Bridge runs approved steps in the selected app and records the observed result.','Review the results before creating the offline HTML report. It may contain original screenshots.'];
+   const info=['','Model routing: '+escape([engine.selectedOptions[0].textContent,engine.value&&route.value,engine.value&&route.value==='manual'&&$('model-id').value].filter(Boolean).join(' · '))+'. Change it in Connections → Models.','Generated by '+escape(generation)+'. Review and approve the drafts.','Android adapter runs approved steps in the selected app and records the observed result.','Review the results before creating the offline HTML report. It may contain original screenshots.'];
    area.innerHTML='<p>'+info[index]+'</p>'+(index===2?review():cards)+btn('advance',actions[index],!!blocked(index));
    if(index===1){
     const attempt=events.findLast(e=>e.index===1);
@@ -1090,7 +1090,7 @@ export function workflow(bridge){
     const button=$('advance');
     if(launchTicket?.error){button.textContent='Retry app preparation';button.title=launchTicket.error}
     else if(!launchTicket?.value){button.disabled=true;button.textContent='Preparing selected app…'}
-    else if(!launchTicket.scenarioReturn){button.disabled=true;button.textContent='Update Android Bridge for scenario return'}
+    else if(!launchTicket.scenarioReturn){button.disabled=true;button.textContent='Update Android adapter for scenario return'}
    }
    const costBox=document.createElement('section');$('advance').before(costBox);
    function forecast(){

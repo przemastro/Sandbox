@@ -33,7 +33,7 @@ export async function exploreScreens(bridge, report, decide, signal, update,guar
   check();
   try{await prepare()}catch(retryError){
    if(!retryError.message.includes('did not respond to prepare-scenario-app'))throw retryError;
-   throw Error('Android Bridge did not confirm app readiness after two attempts. Open the selected app on the phone and check the Bridge connection and accessibility service.');
+   throw Error('Android adapter did not confirm app readiness after two attempts. Open the selected app on the phone and check the Bridge connection and accessibility service.');
   }
  }
  const tracker=coverageTracker(report);

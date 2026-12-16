@@ -37,7 +37,7 @@ export function preflight(blocks,catalog,{android=false,scenarioType,start=0}={}
   if(!['[]','["android"]','["android-exploration"]'].includes(cap))issue('Unsupported permissions');
   if(cap!=='[]'&&i>=start){
    devices.push(i+1);
-   if(!android)issue('Connect Android Bridge and select a target');
+   if(!android)issue('Connect Android adapter and select a target');
   }
   if(cap!=='["android-exploration"]'){
    const compatible=type==='@gherkin'?(cap==='["android"]'||m.input===scenarioType||/gherkin|scenario/i.test(m.input)):type==='@json'||type===m.input;

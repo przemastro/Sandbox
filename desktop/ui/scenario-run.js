@@ -27,7 +27,7 @@ export function recoveryPanel(root,bridge,onResult){
     button.onclick=async()=>{
      try{
       if(stop){run.stop=true;localStorage.setItem(key,JSON.stringify(run))}
-      if(!bridge.connected())throw Error('Reconnect the original Android Bridge.');
+      if(!bridge.connected())throw Error('Reconnect the original Android adapter.');
       const report=await bridge.command('scenario-result',{runId:run.id});
       if(report.runId!==run.id)throw Error('Unexpected run ID.');
       if(report.status==='running'){
@@ -69,18 +69,18 @@ export async function runOnPhone(bridge,code,scenarios,images,signal,plans,packa
  signal.addEventListener('abort',cancel,{once:true});
  try {
   if(!packageName||packageName!==bridge.target.value)throw Error('Selected app changed. Start the run again.');
-  if(bridge.report()?.status==='running')throw Error('Exploration is running. Open Connect → Android Bridge and press Stop.');
+  if(bridge.report()?.status==='running')throw Error('Exploration is running. Open Connect → Android adapter and press Stop.');
   guard();
   const selected=await bridge.command('select-app',{packageName});
   signal.throwIfAborted();
-  if(selected?.packageName!==packageName||bridge.target.value!==packageName)throw Error('Android Bridge could not confirm the selected app. Select it again in Connect.');
+  if(selected?.packageName!==packageName||bridge.target.value!==packageName)throw Error('Android adapter could not confirm the selected app. Select it again in Connect.');
   guard(selected);
   audit('mission','scenario-plan','ALLOW','policy',{missionId,runId});
   const checkpoint={assertions:assertionPlan(scenarios,bound),id:runId,missionId,target:packageName,build:selected.build||null,project:localStorage.getItem('qa-project-repo'),started:Date.now(),scenarios,skillDigest};
   activeRuns.add(runId);localStorage.setItem(key,JSON.stringify(checkpoint));
   try { await bridge.command('run-scenarios',{runId,scenarios,skillDigest,plans:bound,packageName,managedReturn}); }
   catch(e){
-   if(e.message.includes('Unsupported Android Bridge command'))throw Error('Install the updated Android Bridge to run scenarios on the phone.');
+   if(e.message.includes('Unsupported Android adapter command'))throw Error('Install the updated Android adapter to run scenarios on the phone.');
    if(!/disconnected|did not respond/i.test(e.message)){localStorage.removeItem(key);throw e;}
   }
   let disconnectedAt=0;
@@ -89,7 +89,7 @@ export async function runOnPhone(bridge,code,scenarios,images,signal,plans,packa
    if(document.hidden&&!managedReturn){await wait();continue;}
    if(!bridge.connected()){
     disconnectedAt ||= Date.now();
-    if(Date.now()-disconnectedAt>30000)throw Error('Reconnect Android Bridge to retrieve the scenario result.');
+    if(Date.now()-disconnectedAt>30000)throw Error('Reconnect Android adapter to retrieve the scenario result.');
     await wait();continue;
    }
    disconnectedAt=0;

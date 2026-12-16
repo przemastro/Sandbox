@@ -11,7 +11,7 @@ module.exports={resource,origin};
 function allowedRequest({url,method,resourceType},connected){
  if(resource(url)||url.startsWith('blob:')||url.startsWith('data:')||['about:blank','about:srcdoc'].includes(url))return true
  if(!connected)return false
- if(resourceType==='webSocket')return url==='ws://127.0.0.1:47831/bridge'
+ if(resourceType==='webSocket')return false
  if(resourceType!=='xhr'&&resourceType!=='other')return false
  try{
   const u=new URL(url)

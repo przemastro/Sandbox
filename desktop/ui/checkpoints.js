@@ -49,12 +49,12 @@ export async function restoreTarget(data,bridge,kind){
   if(!confirm('This mission had no Android target. Use '+current+' for the remaining steps?'))throw Error('Restore cancelled.');
  }
  if(target!==current||build||bridge.connected()){
-  if(!bridge.connected())throw Error('Connect Android Bridge to restore '+target+'. Current selection: '+(current||'none')+'.');
+  if(!bridge.connected())throw Error('Connect Android adapter to restore '+target+'. Current selection: '+(current||'none')+'.');
   if(current&&target!==current&&!confirm('Switch Android target from '+current+' to the saved app '+target+'?'))throw Error('Restore cancelled. Saved app: '+target);
   let result;
   try{result=await bridge.command('select-app',{packageName:target})}
   catch(e){throw Error('Open '+target+' on the phone, then retry Resume. '+e.message)}
-  if(result.packageName!==target)throw Error('Android Bridge did not confirm '+target+'.');
+  if(result.packageName!==target)throw Error('Android adapter did not confirm '+target+'.');
   if(bridge.target.value!==current&&bridge.target.value!==target)throw Error('Selection changed during recovery. Retry Resume.');
   const key='qa-installed-build:'+target;
   if(result.build)sessionStorage.setItem(key,result.build);else sessionStorage.removeItem(key);

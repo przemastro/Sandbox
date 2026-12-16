@@ -13,8 +13,6 @@ function openWindow(){
     webPreferences:{preload:join(__dirname,"preload.cjs"),additionalArguments:connected?["--qa-network-on",...(process.argv.includes('--publish-qa')?['--publish-qa']:[])]:[],sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true,webviewTag:false,spellcheck:false,devTools:false}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(e,url)=>{if(resource(url)!=='index.html')e.preventDefault()});
-  win.on("closed",()=>closePreview?.());
-  win.webContents.on("did-start-navigation",(_e,_url,inPlace,main)=>{if(main&&!inPlace)closePreview?.()});
   win.loadURL(origin+'/index.html#run');
 }
 app.whenReady().then(()=>{
@@ -23,7 +21,7 @@ app.whenReady().then(()=>{
   s.setPermissionCheckHandler(()=>false);
   s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!allowedRequest(d,connected&&process.argv.includes("--publish-qa")?"publish":connected)}));
   const hash=readFileSync(join(__dirname,'frame.hash'),'utf8').trim();
-  const csp="default-src 'none'; script-src 'self' 'sha256-"+hash+"'; worker-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src "+(connected?"https://api.github.com https://raw.githubusercontent.com https://api.openai.com ws://127.0.0.1:47831":"'none'")+"; base-uri 'none'; form-action 'none'";
+  const csp="default-src 'none'; script-src 'self' 'sha256-"+hash+"'; worker-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src "+(connected?"https://api.github.com https://raw.githubusercontent.com https://api.openai.com":"'none'")+"; base-uri 'none'; form-action 'none'";
   protocol.handle('qaapp',req=>{
     const file=resource(req.url);
     if(!file||req.method!=='GET')return new Response(null,{status:403});
@@ -33,7 +31,6 @@ app.whenReady().then(()=>{
       return new Response(readFileSync(join(root,file==='index.html'&&process.argv.includes('--demo')?'studio.html':file)),{headers});
     }catch{return new Response(null,{status:404})}
   });
-  if(connected)closePreview=require("./browser.cjs").install(require("electron"),()=>win);
   openWindow();
   app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow()});
 });

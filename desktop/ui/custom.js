@@ -127,7 +127,7 @@ export function customMission(root,bridge,workflow,settings,phone,openStories){
     const indicator=document.createElement('span');indicator.className='lamp '+(value==null?'idle':value?'yes':'no');indicator.textContent=text;io.append(indicator);
    }
    lamp(available?true:loading?null:false,builtin[b.key]?'Built-in':available?'Source loaded':loading?'Checking source':'Source unavailable');
-   if(skill?.capabilities.some(c=>c.startsWith('android')))lamp(bridge.connected()&&Boolean(bridge.target.value),'Android Bridge');
+   if(skill?.capabilities.some(c=>c.startsWith('android')))lamp(bridge.connected()&&Boolean(bridge.target.value),'Android adapter');
    if(skill)io.append(skill.input+' → '+skill.output);
    origin.className='skill-ref';origin.textContent=skill?['GitHub · '+skill.repo,skill.version&&'v'+skill.version,skill.sha.slice(0,8)].filter(Boolean).join(' · '):builtin[b.key]?'QA Orchestrator':'GitHub · '+b.key.split('/').slice(0,-1).join('/');
    tools.className='block-tools';li.append(number,title);if(badge.textContent!=='Ready')li.append(badge);li.append(io,origin);
@@ -320,7 +320,7 @@ export function customMission(root,bridge,workflow,settings,phone,openStories){
       try{value=await phone.inspect(code,{...m,instructions,context:memory?.context},report,signal,()=>{},verifyContext)}finally{calls.push(...report.calls)}
       record.coverage=report.coverage;if(report.coverage?.partial)states[i]='Inconclusive';record.evidence=value;
      }else if(m.capabilities.includes('android')){
-      const target=bridge.target.value;if(!bridge.connected()||!target)throw Error('Connect Android Bridge and select the target.');
+      const target=bridge.target.value;if(!bridge.connected()||!target)throw Error('Connect Android adapter and select the target.');
       if(!Array.isArray(value)||!value.length||value.length>30||!value.every(s=>typeof s==='string'&&s.trim()))throw Error('Expected Gherkin scenarios.');
       const instructions=await read(m.repo,m.sha,base+'SKILL.md'),images=[];
       const rows=await phone.scenarios({...m,instructions,context:memory?.context},code,value,calls,images,signal,undefined,id,()=>progress.version(id)?savePoint(i,true):undefined,verifyContext);

@@ -23,7 +23,7 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
     var listenerState: (String?) -> Unit = {}
     override fun onStart() { listenerState(null) }
     override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {
-        if (!trustedBridgeClient(handshake.getFieldValue("Origin"), handshake.resourceDescriptor)) {
+        if (handshake.getFieldValue("Origin") != ORIGIN || handshake.resourceDescriptor != "/bridge") {
             conn.close(1008, "Origin rejected")
         } else accepted.add(conn)
     }
@@ -354,6 +354,3 @@ class AndroidBridgeSocketServer(private val appContext: Context) : WebSocketServ
         const val ORIGIN = "https://qa-orchestrator.blithekelp.chatgpt.site"
     }
 }
-
-internal fun trustedBridgeClient(origin: String?, resource: String?) =
-    resource == "/bridge" && (origin == AndroidBridgeSocketServer.ORIGIN || origin == "qaapp://desktop")

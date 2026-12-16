@@ -60,43 +60,10 @@
 <button type="button" id="tab-repos-panel" role="tab" aria-controls="repos-panel" aria-selected="false" tabindex="-1">Sources</button>
 <button type="button" id="tab-models-panel" role="tab" aria-controls="models-panel" aria-selected="false" tabindex="-1">Models</button>
 <button type="button" id="tab-credentials-panel" role="tab" aria-controls="credentials-panel" aria-selected="false" tabindex="-1">Credentials</button></div>
-        <article class="panel adapter-card" id="android-card" role="tabpanel" aria-labelledby="tab-android-card">
-          <div class="panel-head"><div><h2>Android Bridge</h2><p>Paired phone connection</p></div><span id="android-status" class="status-pill status-planned">Not connected</span></div>
-          <div class="adapter-controls">
-            <label for="android-pair-code">Pairing code from Android Bridge</label><div class="pair-row"><input id="android-pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button id="android-connect" class="primary" type="button">Connect</button></div>
-            <label class="remember-browser"><input id="remember-android" type="checkbox"><span>Remember this browser</span></label><button id="forget-android" class="secondary" type="button" hidden>Forget this browser</button>
-            <p id="android-connection-feedback" class="form-feedback" role="status" aria-live="polite"></p>
-            <label for="android-native-app">Recently used native app</label><div class="pair-row"><select id="android-native-app" disabled><option value="">Refresh recent apps</option></select><button id="android-target-refresh" class="secondary" type="button" disabled>Refresh apps</button></div><p id="android-target-hint" class="form-feedback" role="status">Only the eight most recently opened native apps detected by Accessibility are listed.</p>
-            <div class="button-row"><button id="android-run-exploration" class="primary" type="button" disabled>Explore selected app</button><button id="android-stop-exploration" class="secondary" type="button" disabled>Stop</button></div>
-            <p id="android-exploration-feedback" class="form-feedback" role="status" aria-live="polite">Run starts the selected app full-screen, taps safe navigation controls, and saves screenshots with accessibility data.</p>
-          </div>
-          <button id="android-disconnect" class="secondary" type="button" disabled>Disconnect</button>
-          <section id="android-exploration-results" class="android-exploration-results" hidden>
-            <div class="preview-heading"><strong>Latest exploration</strong><button id="android-export-exploration" class="secondary" type="button">Export report</button></div>
-            <p id="android-exploration-summary" class="form-feedback"></p>
-            <div id="android-exploration-steps" class="android-exploration-steps"></div>
-            <div id="android-exploration-screens" class="android-exploration-screens"></div>
-          </section>
-          <details class="adapter-setup"><summary>Android Bridge setup</summary><p>Install the desktop-compatible Android Bridge from this branch. Start the bridge and connect the phone via USB. Forward its local port with <code>adb forward tcp:47831 tcp:47831</code>. Run Desktop with <code>npm run connected</code> and enter the six-digit pairing code. Remove forwarding when finished with <code>adb forward --remove tcp:47831</code>.</p></details>
-          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="android" type="button">Clear</button></div><ol id="android-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
-        </article>
-        <article class="panel adapter-card" id="browser-card" role="tabpanel" aria-labelledby="tab-browser-card" hidden>
-          <div class="panel-head"><div><h2>Browser Bridge</h2><p>Desktop browser connection</p></div><span id="browser-status" class="status-pill status-planned">Not checked</span></div>
-          <div class="adapter-controls"><button id="browser-probe" class="secondary" type="button">Check connection</button><label for="browser-target">Target URL</label><input id="browser-target" type="url" placeholder="https://app.example.com" autocomplete="url"><button id="browser-open" class="primary" type="button">Open preview</button><div class="button-row"><button id="browser-focus" class="secondary" type="button" disabled>Focus test tab</button><button id="browser-finish" class="secondary" type="button" disabled>Close preview</button></div></div>
-          <div class="preview-wrap"><div class="preview-heading"><strong>Preview</strong><button id="browser-refresh" class="secondary" type="button" disabled>Refresh</button></div><div id="browser-preview" class="preview-screen"><span>Open a target to see its current view.</span></div><div id="browser-actions" class="adapter-action-list"></div></div>
-          <section class="story-repository"><label>Browser smoke · expected heading<input id="smoke-heading" maxlength="120" placeholder="Exact visible heading"></label>
-          <button type="button" class="secondary" id="smoke-run" disabled>Check heading</button>
-          <small id="smoke-result" role="status">Open a preview to check its first 20 visible headings. The expected heading is saved in History.</small></section>
-          <p>Use npm run connected. Open a test HTTPS site and navigate manually in the isolated window. Refresh to capture a view. Only the selected origin is allowed. Downloads and permissions are disabled.</p>
-          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="browser" type="button">Clear</button></div><ol id="browser-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
-        </article>
-        <article class="panel adapter-card ios-card" id="ios-card" role="tabpanel" aria-labelledby="tab-ios-card" hidden>
-          <div class="panel-head"><div><h2>iOS Bridge</h2><p>iPhone or iOS Simulator</p></div><span id="ios-status" class="status-pill status-planned">Runtime not connected</span></div>
-          <div class="adapter-controls"><p>The iOS adapter needs a local macOS runtime. This connection is not implemented yet.</p><button class="secondary" type="button" disabled>Connect iPhone</button></div>
-          <div class="preview-wrap"><div class="preview-heading"><strong>Preview</strong><span>Waiting for iOS runtime</span></div><div id="ios-preview" class="preview-screen phone-preview"><span>The iPhone screen preview will appear here when the iOS Bridge is connected.</span></div></div>
-          <details class="adapter-setup"><summary>iOS Bridge setup</summary><p class="ios-setup-note">The connection will run through a companion service on the Mac and expose device preview, accessibility information and explicit device actions to this adapter.</p></details>
-          <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="ios" type="button">Clear</button></div><ol id="ios-log" class="adapter-log"><li class="empty-state">No iOS adapter events yet.</li></ol></div>
-        </article>
+<article class="panel adapter-card" id="android-card" role="tabpanel" aria-labelledby="tab-android-card" ><h2>Android</h2><p>ADB · UI Automator</p><small>Planned · execution unavailable</small></article>
+<article class="panel adapter-card" id="browser-card" role="tabpanel" aria-labelledby="tab-browser-card" hidden><h2>Web</h2><p>Playwright · under consideration</p><small>Planned · execution unavailable</small></article>
+<article class="panel adapter-card" id="ios-card" role="tabpanel" aria-labelledby="tab-ios-card" hidden><h2>iOS</h2><p>XCTest · WebDriverAgentRunner</p><small>Planned · execution unavailable</small></article>
+<select hidden disabled id="android-native-app"></select><span hidden id="android-exploration-feedback"></span>
       <section id="repos-panel" role="tabpanel" aria-labelledby="tab-repos-panel" hidden class="shell-page">
         <details class="panel mission-sources" open>
           <summary>Mission sources</summary>
