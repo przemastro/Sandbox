@@ -62,16 +62,32 @@ async function adapter(op,serial,adb,pkg){
  if(screen!=='Unlocked')return {screen,apps:[],nodes:null}
  const apps=(await shell(serial,'pm','list','packages','--user','current')).split(/\r?\n/).filter(x=>/^package:[\w.]+$/.test(x)).map(x=>x.slice(8)).sort()
  const mapping=op!=='inspect'
- async function foreground(){
+ async function focused(){
   const output=await shell(serial,'dumpsys','window')
-  if(output.match(/mCurrentFocus=Window\{[^\n}]*?\s([\w.]+)\//)?.[1]!==pkg)
-   throw Error('Open the selected app on the phone and retry')
+  return output.match(/mCurrentFocus=Window\{[^\n}]*?\s([\w.]+)\//)?.[1]===pkg
+ }
+ async function foreground(){
+  if(!await focused())throw Error('Open the selected app on the phone and retry')
  }
  if(mapping){
   if(typeof pkg!=='string'||!/^[a-zA-Z]\w*(?:\.\w+)+$/.test(pkg)||!apps.includes(pkg))throw Error('Selected package unavailable')
-  if(op==='launch'){
-   const result=await shell(serial,'am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p',pkg)
-   if(/^Error/m.test(result))throw Error('Cannot launch selected package')
+  if(op==='launch'&&!await focused()){
+   const intent=['-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER']
+   const manual='Open '+pkg+' manually, then press Start again'
+   let resolved=''
+   try{
+    resolved=await shell(serial,'cmd','package','resolve-activity','--brief','--user','current',...intent,'-p',pkg)
+   }catch{}
+   const component=resolved.split(/\r?\n/).map(x=>x.trim()).find(x=>
+    x.startsWith(pkg+'/')&&/^[\w.]+\/\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(x))
+   const target=component?['-n',component]:['-p',pkg]
+   let result
+   try{
+    result=await shell(serial,'am','start','-W','--user','current',...intent,...target)
+   }catch(e){throw Error(e.message+' · '+manual)}
+   const failure=result.match(/^\s*(?:Error|SecurityException|Permission Denial|Status:\s*timeout)[^\r\n]*/im)
+   if(failure)throw Error(failure[0].trim().slice(0,240)+' · '+manual)
+   for(let i=0;i<5&&!await focused();i++)await new Promise(resolve=>setTimeout(resolve,300))
   }
   await foreground()
  }

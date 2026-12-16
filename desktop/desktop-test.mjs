@@ -213,3 +213,30 @@ test('local launch and capture require installed foreground package',async()=>{
  focus='com.other'
  await assert.rejects(android.adapter('capture','x',adb,'com.test'),/selected app/)
 })
+test('Trails resolves its launcher, then Start reuses the visible app',async()=>{
+ const pkg='pl.asqo.trails',starts=[]
+ let visible=false
+ const adb=async args=>{
+  const cmd=args.join(' ')
+  if(cmd.includes('pm list'))return 'package:'+pkg
+  if(cmd.endsWith('dumpsys window'))return visible?'mCurrentFocus=Window{123 u0 '+pkg+'/.Home}':'mCurrentFocus=null'
+  if(cmd.includes('resolve-activity'))return 'priority=0\n'+pkg+'/.Home'
+  if(cmd.includes('am start')){starts.push(args);visible=true;return 'Status: ok'}
+  if(cmd.includes('exec-out cat'))return '<hierarchy><node package="'+pkg+'"/></hierarchy>'
+  return fake(false)(args)
+ }
+ for(let i=0;i<2;i++)assert.equal((await android.adapter('launch','x',adb,pkg)).nodes,1)
+ assert.equal(starts.length,1)
+ assert.deepEqual(starts[0].slice(-2),['-n',pkg+'/.Home'])
+})
+test('unresolved launch preserves Android error and offers manual Start',async()=>{
+ const adb=async args=>{
+  if(args.includes('resolve-activity'))return 'wrong.app/.Home'
+  if(args.includes('start')){
+   assert.deepEqual(args.slice(-2),['-p','com.test'])
+   return 'Starting: Intent\nError: unable to resolve Intent'
+  }
+  return fake(false)(args)
+ }
+ await assert.rejects(android.adapter('launch','x',adb,'com.test'),/unable to resolve Intent.*manually/)
+})
