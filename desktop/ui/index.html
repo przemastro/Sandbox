@@ -25,7 +25,7 @@
       <a href="#connections"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 10v3 M6 16v-3h12v3"/></svg><span class="nav-label">Adapters</span></a>
       <a href="#history"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"/></svg><span class="nav-label">History</span></a>
       <a href="#maintenance"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"/></svg><span class="nav-label">Maintain</span></a>
-    </nav>
+    <a href="#audit"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg><span class="nav-label">Audit</span></a></nav>
   </aside>
   <main>
     <header class="main-header">
@@ -161,7 +161,12 @@
     </section>
     <section id="history" class="shell-page" hidden>
       <section class="panel"><div class="panel-head"><h2>Run history</h2><button class="secondary" id="clear-runs" type="button" disabled>Clear run history</button></div><div class="history-tools"><input id="find-run" type="search" placeholder="Search runs, apps, builds…" aria-label="Search history"><select id="filter-run" aria-label="Filter results"><option value="">All results</option><option>Completed</option><option>Partial Coverage</option><option>Failed</option><option>Blocked</option><option>Inconclusive</option><option>Stopped</option></select></div><p id="run-stats"></p><div id="run-list" class="session-list"></div></section>
-      <details class="panel history-extra" id="audit-panel">
+      
+<details class="panel history-extra"><summary>Testing & model usage</summary>      <section class="panel" aria-labelledby="usage-title"><h2 id="usage-title">Testing &amp; model usage</h2><div id="testing-usage">Metrics will appear after a recorded run.</div></section></details>
+      <section id="session-detail" class="panel session-detail" hidden><div class="panel-head"><div><h2 id="detail-title">Session</h2><p id="detail-meta"></p></div><button id="delete-session" class="secondary" type="button">Delete session</button></div><div id="detail-body" class="session-detail-body"></div></section>
+    </section>
+
+  <section class="shell-page" hidden id="audit"><details class="panel history-extra" id="audit-panel" open>
         <summary>Security Audit Log <span id="audit-warning" hidden>· Storage unavailable</span></summary>
         <div class="audit-body">
           <p>Stored in this browser only. Up to 1,000 events for 30 days. ALLOW records permission, not execution. Clearing run history keeps this log.</p>
@@ -176,15 +181,10 @@
             <button type="button" class="secondary" id="audit-clear" disabled>Clear security log</button>
           </div>
           <p role="status" id="audit-status">Loading local events…</p>
-          <ol id="audit-list" aria-label="Security events, newest first"></ol>
+          <div class="audit-scroll"><table aria-label="Security events, newest first"><thead><tr><th>Time</th><th>Decision</th><th>Area</th><th>Action</th><th>Reason</th><th>Reference</th></tr></thead><tbody id="audit-list"></tbody></table></div>
           <button type="button" class="secondary" id="audit-more" hidden>Show 30 more</button>
         </div>
-      </details>
-<details class="panel history-extra"><summary>Testing & model usage</summary>      <section class="panel" aria-labelledby="usage-title"><h2 id="usage-title">Testing &amp; model usage</h2><div id="testing-usage">Metrics will appear after a recorded run.</div></section></details>
-      <section id="session-detail" class="panel session-detail" hidden><div class="panel-head"><div><h2 id="detail-title">Session</h2><p id="detail-meta"></p></div><button id="delete-session" class="secondary" type="button">Delete session</button></div><div id="detail-body" class="session-detail-body"></div></section>
-    </section>
-
-  </main>
+      </details></section></main>
 </div>
 
 <dialog id="delete-confirm" aria-labelledby="delete-title" aria-describedby="delete-description"><form method="dialog">

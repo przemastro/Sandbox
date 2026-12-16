@@ -100,14 +100,21 @@ export function installAudit(confirmDeletion){
   el('more').hidden=view.length<=limit;
   list.replaceChildren();
   for(const entry of view.slice(0,limit)){
-   const row=document.createElement('li'),badge=document.createElement('strong'),body=document.createElement('div'),detail=document.createElement('small');
-   badge.textContent=entry.decision;
-   badge.dataset.tone=['DENY','REJECT','STOP','FAILURE'].includes(entry.decision)?'alert':'normal';
-   body.textContent=entry.area+' · '+entry.action+' · '+entry.reason;
-   detail.textContent=[new Date(entry.time).toLocaleString(),...['missionId','runId','sessionId','revision'].filter(k=>entry[k]).map(k=>k+' '+entry[k])].join(' · ');
-   body.append(detail);row.append(badge,body);list.append(row);
+   const row=list.insertRow()
+   const refs=['missionId','runId','sessionId','revision'].filter(k=>entry[k]).map(k=>k+' '+entry[k]).join(' · ')
+   const time=new Date(entry.time)
+   for(const value of [time.toLocaleString(),entry.decision,entry.area,entry.action,entry.reason,refs||'—']){
+    const cell=row.insertCell()
+    cell.textContent=value
+    cell.title=value
+   }
+   row.cells[1].dataset.tone=['DENY','REJECT','STOP','FAILURE'].includes(entry.decision)?'alert':'normal'
   }
-  if(!view.length)list.textContent=rows.length?'No matching events.':'No security events recorded.';
+  if(!view.length){
+   const cell=list.insertRow().insertCell()
+   cell.colSpan=6
+   cell.textContent=rows.length?'No matching events.':'No security events recorded.'
+  }
  }
  async function refresh(){
   const n=++seq,result=await log.read();

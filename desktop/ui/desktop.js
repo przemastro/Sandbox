@@ -1,7 +1,7 @@
 const el=id=>document.getElementById(id)
 const header=document.createElement('header')
 header.id='desk'
-header.innerHTML='<strong>◇ QA Assistant 1.0 RC2</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
+header.innerHTML='<strong>◇ QA Assistant 1.0 RC3</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
 document.body.prepend(header)
 header.append(el('qa-safety'))
 el('logs').title='Security Audit Log · retained DENY events'
@@ -61,7 +61,7 @@ function openAudit(value){
  el('audit-area').value=''
  el('audit-search').value=''
  selectDecision(value)
- go('history',null,'audit-panel')
+ go('audit',null,'audit-panel')
 }
 for(const value of ['','ALLOW','DENY','STOP']){
  const b=document.createElement('button')
@@ -73,9 +73,18 @@ for(const value of ['','ALLOW','DENY','STOP']){
 }
 decision.addEventListener('input',syncFilters)
 syncFilters()
-el('audit-list').before(shortcuts)
-const logs=document.createElement('button')
-logs.type='button'
-logs.textContent='Audit log'
-logs.onclick=()=>openAudit('')
-document.querySelector('.sidebar').append(logs)
+el('audit-list').closest('table').parentElement.before(shortcuts)
+
+const rail=document.querySelector('.desktop-nav')
+function shortcut(label,path,action){
+ const button=document.createElement('button')
+ button.type='button'
+ button.innerHTML='<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="'+path+'"/></svg>'
+ button.append(label)
+ button.onclick=action
+ rail.append(button)
+}
+shortcut('Blocked','M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0 M6 18 18 6',()=>openAudit('DENY'))
+shortcut('Skills','M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',()=>el('skills').click())
+shortcut('Models','M12 2 2 8l10 6 10-6z M2 13l10 6 10-6',()=>usage.click())
+shortcut('Vault','M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',()=>go('connections','credentials-panel','credentials-panel'))

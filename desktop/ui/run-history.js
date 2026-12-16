@@ -176,6 +176,14 @@ export function renderRuns(){
   if(r.name==='Map Application'&&r.status==='completed'&&c?.partial)r.snapshot={...r.snapshot,status:'Completed · Partial coverage'};
  }
  list.replaceChildren();
+ const columns=document.createElement('div')
+ columns.className='run-columns'
+ for(const field of ['Time','Mission','Status','Duration','Model','Tokens','Cost']){
+  const cell=document.createElement('span')
+  cell.textContent=field
+  columns.append(cell)
+ }
+ list.append(columns)
  const duration=ms=>ms==null?'Unavailable':(ms/1000).toLocaleString(undefined,{maximumFractionDigits:1})+' s';
  const money=n=>n==null?'Unavailable':'$'+n.toFixed(6);
  const measured=runs.filter(r=>r.elapsed!=null);
@@ -189,7 +197,13 @@ export function renderRuns(){
   stamp.textContent=(r.start?new Date(r.start).toLocaleString():'Start time unavailable');
   const result=document.createElement('span');result.className='wf-state';const label=historyLabel(r);result.textContent=label;
   if(label==='Partial Coverage')result.title='Completed · Partial coverage';
-  title.append(name,result,stamp);
+  title.append(stamp,name,result)
+  for(const v of [duration(r.elapsed),r.models.join(', ')||'—',r.tokens?.toLocaleString()??'—',money(r.usd)]){
+   const cell=document.createElement('span')
+   cell.textContent=v
+   cell.title=v
+   title.append(cell)
+  }
   for(const [label,value] of [['Duration',duration(r.elapsed)],['Models',r.models.join(', ')||(r.requested?'Unavailable':'None')],['Tokens',r.tokens?.toLocaleString()??'Unavailable'],['Estimated cost',money(r.usd)]]){
    const metric=document.createElement('span'),caption=document.createElement('small');
    caption.textContent=label;metric.append(caption,value);meta.append(metric);
@@ -219,7 +233,7 @@ export function renderRuns(){
   }
   row.append(title,meta,comparison(r.snapshot,runs.map(p=>p.snapshot).filter(p=>comparable(r.snapshot,p))),reviewControls(r,renderRuns));
   wrapper.dataset.status=label;
-  wrapper.dataset.search=[r.name,r.context?.target,r.context?.build,r.context?.project,r.status,label].join(' ').toLowerCase();
+  wrapper.dataset.search=[r.name,r.context?.target,r.context?.build,r.context?.project,...r.models,r.status,label].join(' ').toLowerCase();
   wrapper.dataset.tone=label==='Partial Coverage'?'partial':/^completed$/i.test(r.status)?'good':/^(failed|blocked)$/i.test(r.status)?'bad':'other';
   if(r.replay?.blocks?.length&&r.name==='Custom workflow')row.append(replayPanel(r));
   const verified=outcomes(r);
@@ -264,7 +278,7 @@ export function renderRuns(){
    item.hidden=!!((filter.value&&item.dataset.status.toLowerCase()!==filter.value.toLowerCase())||!item.dataset.search.includes(search.value.trim().toLowerCase()));
    if(!item.hidden)count++;
   }
-  empty.hidden=!!count||!runs.length;empty.textContent=runs.length?'No matching runs.':'Your first run will appear here.';
+  empty.hidden=!!count;empty.textContent=runs.length?'No matching runs.':'Your first run will appear here.';
  }
  search.oninput=filter.onchange=apply;apply();
 }

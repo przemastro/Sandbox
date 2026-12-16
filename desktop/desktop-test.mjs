@@ -116,3 +116,10 @@ test('local catalogue and connected remote reads remain separate',async()=>{
   await assert.rejects(read('a/b',revision,'../file'))
  }finally{delete globalThis.desktopHost;globalThis.fetch=original}
 })
+test('console routes and audit columns stay aligned',()=>{
+ assert.ok(html.includes('href="#audit"'))
+ assert.equal((html.match(/<th>/g)||[]).length,6)
+ assert.match(html,/<tbody id="audit-list">/)
+ assert.match(readAsset('ui/orchestrator.js','utf8'),/const ids=.*'audit'/)
+ assert.match(readAsset('ui/run-history.js','utf8'),/title.append\(stamp,name,result\)/)
+})

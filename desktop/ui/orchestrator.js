@@ -72,11 +72,11 @@ function repoDetails(value){
   return {owner,name,url:`https://github.com/${owner}/${name}`};
 }
 function navigate(){
-  const ids=['run','connections','history','maintenance'];
+  const ids=['run','connections','history','maintenance','audit'];
   const requested=location.hash.slice(1);const section=ids.includes(requested)?requested:'run';
   if(section!==requested)history.replaceState(null,'','#'+section);
   for(const idName of ids)$(idName).hidden=idName!==section;
-  const titles={maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
+  const titles={audit:["Security audit","Local decisions"],maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
   $('page-title').textContent=titles[section][0];$('page-subtitle').textContent=titles[section][1];
   for(const link of document.querySelectorAll('nav a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
 }
