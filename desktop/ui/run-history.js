@@ -188,7 +188,14 @@ export function renderRuns(){
  const money=n=>n==null?'Unavailable':'$'+n.toFixed(6);
  const measured=runs.filter(r=>r.elapsed!=null);
  const total=(field)=>runs.reduce((sum,r)=>sum+(r[field]||0),0);
- stats.textContent=runs.length?runs.length+(runs.length===1?' run':' runs')+' · Average recorded duration '+duration(measured.length?total('elapsed')/measured.length:null)+' · Known tokens '+total('tokens').toLocaleString()+' · Known estimated cost '+money(total('usd')):'No recorded runs on this device yet.';
+ stats.replaceChildren()
+ stats.className='history-metrics'
+ for(const [title,value] of [['Recorded runs',runs.length],['Average duration',duration(measured.length?total('elapsed')/measured.length:null)],['Known tokens',total('tokens').toLocaleString()],['Estimated cost',money(total('usd'))]]){
+  const tile=document.createElement('span'),number=document.createElement('strong')
+  number.textContent=value
+  tile.append(title,number)
+  stats.append(tile)
+ }
  for(const r of runs){
   const row=document.createElement('details'),title=document.createElement('summary'),meta=document.createElement('p');
   row.dataset.key=r.key;row.open=expanded.has(r.key);

@@ -225,3 +225,21 @@ body main :is(#credentials-panel,#history) :is(input,select){background:var(--we
 #history #run-list .history-entry{margin-top:6px}
 #history #run-list .history-entry:hover{border-color:var(--accent)}
 #credentials-panel [hidden]{display:none!important}
+
+body main #credentials-panel #vault-controls{display:grid!important;grid-template-columns:minmax(255px,32%) minmax(0,1fr);align-items:start;gap:22px}
+#vault-controls :is(.access-pane,.keys-pane){display:grid;min-width:0;gap:14px}
+#vault-controls .access-pane{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:18px}
+#vault-controls h3{font:600 15px system-ui;color:#eef1ff;margin:0}
+#vault-controls .access-pane>strong{font:12px var(--mono);color:#ffc479}
+#vault-controls .access-pane>strong[data-active=yes]{color:#64e8ca}
+#vault-controls .access-pane :is(input,select,button){width:100%;max-width:none;box-sizing:border-box}
+#vault-controls .access-pane label{display:grid;gap:6px}
+#vault-controls .access-pane p{margin:0;color:#aab5cd;font:13px/1.5 system-ui}
+#credentials-panel #vault-controls .vault-cards{grid-template-columns:minmax(0,1fr)}
+#credentials-panel #vault-controls .vault-cards label{padding:18px;border-left:3px solid #61d9c3}
+#credentials-panel #vault-controls .vault-cards label+label{border-left-color:#aebaff}
+#history #run-stats.history-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+#history .history-metrics span{padding:14px;background:var(--well);border:1px solid var(--line);border-radius:9px;color:#aab5cd;font:13px system-ui}
+#history .history-metrics strong{display:block;color:#eff3ff;font:600 20px var(--mono);margin-top:8px;overflow-wrap:anywhere}
+#history .history-metrics span:last-child strong{color:#64e8ca}
+@media(max-width:1100px){body main #credentials-panel #vault-controls,#history #run-stats.history-metrics{grid-template-columns:1fr 1fr}}

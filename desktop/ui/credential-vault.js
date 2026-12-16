@@ -88,6 +88,19 @@ export function credentialVault(project,setToken){
   }else void act(localStorage.getItem(macSlot)?'mac':'bind')
  }
  if(mac)controls.querySelector('.repo-actions').prepend(macButton)
+ const access=document.createElement('section'), mode=document.createElement('strong')
+ access.className='access-pane'
+ const title=document.createElement('h3')
+ title.textContent='Vault access'
+ const buttons=controls.querySelector('.repo-actions')
+ access.append(title,mode,el('vault-password-row'),controls.querySelector('p'),el('vault-delay').closest('label'),buttons)
+ controls.prepend(access)
+ const keys=document.createElement('section')
+ keys.className='keys-pane'
+ const heading=document.createElement('h3')
+ heading.textContent='Service credentials'
+ keys.append(heading,cards,status)
+ controls.append(keys)
  let entries=null,key=null,salt=null,snapshot=null;
  const delay=el('vault-delay'),pref='qa-vault-background-minutes',ticket='qa-vault-background-ticket';
  const savedDelay=localStorage.getItem(pref);
@@ -150,6 +163,8 @@ export function credentialVault(project,setToken){
  function render(){
   const exists=localStorage.getItem(slot)!==null;
   const linked=!!localStorage.getItem(macSlot)
+  mode.textContent=(entries?'Unlocked':exists?'Locked':'New vault')+' · '+(linked?'macOS Keychain':'Passphrase')
+  mode.dataset.active=entries?'yes':'no'
   macButton.hidden=!!entries&&!linked
   macButton.textContent=entries?'Disable Keychain unlock':linked?'Unlock with Keychain':exists?'Unlock and enable Keychain':'Create vault with Keychain'
   pass.placeholder=exists?'Enter passphrase':'At least 12 characters'
