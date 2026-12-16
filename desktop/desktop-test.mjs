@@ -177,26 +177,52 @@ test('authorized locked phone cannot inspect',async()=>{
  assert.deepEqual(await android.adapter('inspect','x',fake(false)),{screen:'Unlocked',nodes:1,apps:['com.test']})
 })
 import {localMap} from './ui/local-map.js'
-test('Missions retains target and groups A B A across redraws',async t=>{
+test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  const target=Object.assign(new EventTarget(),{dataset:{serial:'X'},value:'pl.asqo.trails'})
  const element=()=>({children:[],append(el){this.children.push(el)},setAttribute(){}})
- const calls=[]
+ const moves=[]
  globalThis.document={createElement:element}
- globalThis.desktopHost={android:async(...args)=>{calls.push(args);return {id:['a','b','a'][calls.length-1],nodes:4,controls:2}}}
- t.after(()=>{delete globalThis.document;delete globalThis.desktopHost})
+ globalThis.confirm=()=>true
+ Object.defineProperty(navigator,'locks',{configurable:true,value:{request:(_,opts,fn)=>fn(true)}})
+ globalThis.desktopHost={connected:false,android:async(op,s,p,move)=>{
+  assert.equal(s,'X');assert.equal(p,target.value)
+  if(op==='move'){moves.push(move.action);return {ok:true}}
+  return {id:moves.length===1?'b':'a',token:'abc',choices:[{id:'1',label:'Trail'}],nodes:4,controls:2}
+ }}
+ t.after(()=>{delete globalThis.document;delete globalThis.desktopHost;delete globalThis.confirm;delete navigator.locks})
  let panel
  const draw=()=>render({append(el){panel=el}})
- const render=localMap(target,draw,()=>{})
- const find=label=>panel.children.find(el=>el.textContent===label)
+ const render=localMap(target,draw,()=>{},async r=>['tap 1','back','stop'][r.previous.length])
+ const all=el=>[el,...el.children.flatMap(all)]
+ const find=label=>all(panel).find(el=>el.textContent===label)
  draw()
- for(const name of ['Start','Capture','Capture','Finish']){await find(name).onclick();draw()}
+ await find('Start').onclick()
+ assert.deepEqual(moves,[])
+ assert.ok(find('Paused'))
+ desktopHost.connected=true
+ await find('Resume').onclick()
  assert.ok(find('2 distinct views · 3 observations'))
- assert.deepEqual(calls,['launch','capture','capture'].map(op=>[op,'X',target.value]))
+ assert.deepEqual(moves,['tap 1','back'])
  target.dataset.serial='Y'
  target.dispatchEvent(new Event('change'))
- draw()
  assert.ok(find('Start'))
- assert.ok(!find('Finish'))
+})
+test('ADB rejects stale or unknown navigation and hides password fields',async()=>{
+ const sent=[]
+ const adb=async args=>{
+  const cmd=args.join(' ')
+  if(cmd.endsWith('dumpsys window'))return 'mCurrentFocus=Window{123 u0 com.test/.Main}'
+  if(cmd.includes('exec-out cat'))return '<hierarchy>'+['Trail','Delete','private'].map((text,i)=>`<node package="com.test" enabled="true" clickable="true" password="${i===2}" text="${text}" bounds="[0,0][100,80]"/>`).join('')+'</hierarchy>'
+  if(cmd.includes('shell input'))sent.push(cmd)
+  return fake(false)(args)
+ }
+ const {token,choices}=await android.adapter('observe','x',adb,'com.test')
+ assert.deepEqual(choices,[{id:'0',label:'Trail'}])
+ const act=(action,key=token)=>android.adapter('move','x',adb,'com.test',{action,token:key})
+ await assert.rejects(act('tap 0','old'),/changed/)
+ await assert.rejects(act('tap 1'),/Unavailable/)
+ await act('tap 0')
+ assert.deepEqual(sent,['-s x shell input tap 50 40'])
 })
 test('local launch and capture require installed foreground package',async()=>{
  let focus='com.test'

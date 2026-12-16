@@ -37,11 +37,16 @@ app.whenReady().then(()=>{
 app.on('window-all-closed',()=>app.quit());
 
 const {adapter}=require('./android.cjs')
-let checking=false
-ipcMain.handle('android:check',async(event,op,serial,pkg)=>{
+let checking=false,activeMove
+ipcMain.handle('android:check',async(event,op,serial,pkg,move)=>{
  const frame=event.senderFrame
  if(process.argv.includes('--demo')||!frame||event.sender!==win?.webContents||frame!==event.sender.mainFrame||resource(frame.url)!=='index.html')throw Error('Android access denied')
+ if(op==='cancelMove'){activeMove?.abort();return}
  if(checking)throw Error('Check in progress')
  checking=true
- try{return await adapter(op,serial,undefined,pkg)}finally{checking=false}
+ try{
+  if(["observe","move"].includes(op)&&!connected)throw Error("Use connected mode")
+  if(op==='move')activeMove=new AbortController()
+  return await adapter(op,serial,undefined,pkg,move,activeMove?.signal)
+ }finally{checking=false;activeMove=null}
 })

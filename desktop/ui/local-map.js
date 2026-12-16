@@ -1,63 +1,109 @@
-import {requireRunning,stopped} from './safety-stop.js'
+import {missionController,stopped,withPhone} from './safety-stop.js'
 
-export function localMap(target,redraw,open){
- let path=[],pending=false,error='',finished=false,epoch=0
+export function localMap(target,redraw,open,decide){
+ let path=[],steps=[],calls=[],pending=false,error='',finished=false,controller,id,detail
+ const limit=20
  function reset(){
-  epoch++
-  path=[]
-  error=''
-  finished=false
+  controller?.abort()
+  path=[];steps=[];calls=[];error='';finished=false;detail=null;id=null
  }
- target.addEventListener('change',reset)
- async function record(){
-  const serial=target.dataset.serial,pkg=target.value,revision=epoch
-  if(pending||finished||!serial||!pkg)return
-  pending=true
-  error=''
+ target.addEventListener('change',()=>{reset();redraw()})
+ function remember(result){
+  if(!result.id)throw Error('Screen '+result.screen+' · unlock the phone and retry')
+  const ids=new Set(path.map(row=>row.id))
+  ids.add(result.id)
+  path.push({id:result.id,nodes:result.nodes,controls:result.controls,view:[...ids].indexOf(result.id)+1})
+ }
+ async function start(){
+  const serial=target.dataset.serial,pkg=target.value
+  if(pending||finished||!serial||!pkg||stopped())return
+  pending=true;error='';detail=null
+  id??=crypto.randomUUID()
+  controller=missionController()
+  const {signal}=controller
+  signal.addEventListener('abort',()=>{void desktopHost.android('cancelMove').catch(()=>{})},{once:true})
+  function check(){
+   signal.throwIfAborted()
+   if(serial!==target.dataset.serial||pkg!==target.value)throw Error('Target changed')
+  }
   redraw()
   try{
-   requireRunning()
-   const result=await desktopHost.android(path.length?'capture':'launch',serial,pkg)
-   requireRunning()
-   if(revision!==epoch||serial!==target.dataset.serial||pkg!==target.value)return
-   if(!result.id)throw Error('Screen '+result.screen+' · unlock the phone and retry')
-   const ids=new Set(path.map(row=>row.id))
-   ids.add(result.id)
-   path.push({...result,view:[...ids].indexOf(result.id)+1})
-  }catch(e){if(revision===epoch)error=e.message}
-  finally{pending=false;redraw()}
+   await withPhone(async()=>{
+    check()
+    if(!path.length){
+     const first=await desktopHost.android('launch',serial,pkg)
+     check();remember(first);redraw()
+    }
+    if(!desktopHost.connected)throw Error('Model offline · restart with npm run connected')
+    if(!confirm('Map '+pkg+' on '+serial+'? OpenAI will receive visible navigation labels and action history. Allow up to '+(limit-steps.length)+' automatic taps, scrolls or back actions. Use a test account.'))throw Error('Permission declined')
+    while(steps.length<limit){
+     check()
+     const view=await desktopHost.android('observe',serial,pkg)
+     check()
+     if(!view.token)throw Error('Unlock device and resume')
+     if(path.length<=steps.length||path.at(-1).id!==view.id)remember(view)
+     redraw()
+     const action=await decide({choices:view.choices,scroll:view.scroll,previous:structuredClone(steps)},calls,AbortSignal.any([signal,AbortSignal.timeout(70000)]),id)
+     check()
+     if(action==='stop'){finished=true;return}
+     const choice=view.choices.find(c=>action==='tap '+c.id)
+     if(!choice&&!(action==='scroll'&&view.scroll)&&!(action==='back'&&steps.length))throw Error('Invalid model action')
+     const result=await desktopHost.android('move',serial,pkg,{action,token:view.token})
+     check()
+     if(!result.ok)throw Error('Device unavailable')
+     steps.push({screen:path.at(-1).view,action,label:choice?.label})
+     await new Promise(resolve=>setTimeout(resolve,650))
+    }
+    check()
+    const last=await desktopHost.android('capture',serial,pkg)
+    check();remember(last);finished=true
+   })
+  }catch(e){if(id)error=signal.aborted?'Paused by operator':e.message}
+  finally{controller=null;pending=false;redraw()}
  }
- return root=>{
+ function render(root){
   const selected=!!(target.value&&target.dataset.serial)
-  const panel=document.createElement('section')
-  panel.className='panel wf-detail'
-  function add(tag,text){
+  const stage=!selected?0:!path.length?1:!finished?2:3
+  const grid=make(root,'div','','wf-grid')
+  const track=make(grid,'div','','wf-track')
+  const panel=make(grid,'section','','panel wf-detail')
+  function make(parent,tag,text,cls=''){
    const el=document.createElement(tag)
-   el.textContent=text
-   panel.append(el)
-   return el
+   el.textContent=text;el.className=cls;parent.append(el);return el
   }
+  const titles=['Connect device','Open application','Explore application','Application map']
+  const notes=[target.dataset.serial||'Choose an Android device',target.value||'Choose a package','App Inspector · '+(calls.at(-1)?.model||'Model')+' · '+steps.length+'/'+limit+' actions',new Set(path.map(r=>r.id)).size+' distinct views · '+path.length+' observations']
+  titles.forEach((name,i)=>{
+   const status=i<stage||finished?'Done':i>stage?'Waiting':error?'Paused':pending?'Running':selected?'Ready':'Required'
+   const b=make(track,'button','','wf-card '+(status==='Done'?'done':status==='Paused'?'blocked':''))
+   b.setAttribute('aria-current',String(i===(detail??stage)))
+   make(b,'span',status==='Done'?'✓':'0'+(i+1),'wf-num')
+   make(b,'span',name,'wf-title')
+   make(b,'span',status,'wf-state')
+   make(b,'span',notes[i],'wf-io')
+   b.onclick=()=>{detail=i;redraw()}
+  })
+  const index=detail??stage
+  make(panel,'h2',titles[index])
+  make(panel,'p',notes[index])
+  make(panel,'p',error|| (finished?steps.length===limit?'Action limit reached':'Model stopped exploration':pending?'Running · '+titles[stage]:selected?'Start opens the app. The model chooses every move.':'Select a device and app in Adapters')).setAttribute('role','status')
+  const actions=make(panel,'div','','wf-actions')
   function button(label,fn,disabled=false){
-   const b=add('button',label)
-   b.disabled=pending||disabled
-   b.onclick=fn
+   const b=make(actions,'button',label)
+   b.disabled=disabled;b.onclick=fn
   }
-  add('h2',selected?target.dataset.serial+' · '+target.value:'Select a device and app in Adapters')
-  add('p',pending?'Checking device and application…':error||(
-   finished?'Finished':!selected?'Waiting for selection':path.length?'App confirmed at last capture · Navigate on the phone, then capture again.':'Android adapter · App selected · Start opens the app and checks the foreground.')).setAttribute('role','status')
-  button(selected?'Change target':'Open Android adapter',open)
-  if(selected&&!finished)button(path.length?'Capture':'Start',record,stopped())
-  if(path.length&&!finished)button('Finish',()=>{finished=true;redraw()})
-  if(path.length||error)button('Reset',()=>{reset();redraw()})
+  if(pending)button('Pause',()=>controller.abort())
+  else{
+   if(selected&&!finished)button(path.length?'Resume':'Start',start,stopped())
+   button(selected?'Change target':'Open Android adapter',open)
+   if(path.length||error)button('Reset',()=>{reset();redraw()})
+  }
   if(path.length){
-   add('h3',new Set(path.map(r=>r.id)).size+' distinct views · '+path.length+' observations')
-   const list=add('ol','')
-   for(const r of path){
-    const row=document.createElement('li')
-    row.textContent='View '+r.view+' · '+r.nodes+' nodes · '+r.controls+' controls'
-    list.append(row)
-   }
+   make(panel,'h3',notes[3])
+   const list=make(panel,'ol','')
+   for(const [i,r] of path.entries())make(list,'li','View '+r.view+' · '+r.nodes+' nodes · '+r.controls+' controls'+(steps[i]?' → '+(steps[i].label||steps[i].action):''))
   }
-  root.append(panel)
  }
+ render.running=()=>pending
+ return render
 }

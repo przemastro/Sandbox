@@ -194,3 +194,7 @@ body main :is(#models-panel,#run,#audit)[hidden],body main :is(#models-panel,#ru
 #android-card .warn{color:#efbd76}
 #android-card :is(input,select){width:auto;max-width:45%;margin:7px 7px 0 0;padding:4px;min-height:26px;font:12px monospace}
 #adb-selection{max-width:16vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#run .wf-grid .wf-card .wf-io{overflow-wrap:anywhere;min-width:0;font:12px/1.5 var(--mono)}
+#run .wf-grid .wf-detail :is(p,li){overflow-wrap:anywhere}
+#run .wf-grid .wf-detail ol{max-height:38vh;overflow:auto;padding-left:28px}
+#run .wf-grid .wf-detail li{padding:7px 4px;border-bottom:1px solid var(--line);font:13px/1.5 var(--mono)}

@@ -35,8 +35,8 @@ function devices(raw){
    type:emulator?'Emulator':'Unknown',link:emulator?'Local':/\busb:/.test(line)?'USB':serial.includes(':')||serial.includes('_adb-tls')?'Network':'—'}]
  })
 }
-async function adapter(op,serial,adb,pkg){
- if(!['list','inspect','launch','capture'].includes(op))throw Error('Unsupported device action')
+async function adapter(op,serial,adb,pkg,move,signal){
+ if(!['list','inspect','launch','capture','observe','move'].includes(op))throw Error('Unsupported device action')
  const local=adb?null:await discover()
  if(local)adb=args=>run(local.file,args)
  const version=local?.version||await adb(['version'])
@@ -106,6 +106,39 @@ async function adapter(op,serial,adb,pkg){
    if(!nodes||!tags.length)throw Error('No UI hierarchy for the selected app')
    const shape=tags.map(tag=>tag.match(/ (?:resource-id|class|clickable|scrollable|checkable|index)="[^"]*"/g))
    const id=require('node:crypto').createHash('sha256').update(JSON.stringify(shape)).digest('hex')
+   if(op==='observe'||op==='move'){
+    const {restricted}=await import('./ui/mission-policy.js')
+    const choices=[]
+    let scroll
+    for(const [index,tag] of tags.entries()){
+     const attr=name=>tag.match(new RegExp(' '+name+'="([^"]*)"'))?.[1]
+     if(attr('password')!=='false'||attr('enabled')!=='true'||attr('checkable')==='true'||/EditText|Switch/.test(attr('class')))continue
+     const bounds=attr('bounds')?.match(/^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$/)?.slice(1).map(Number)
+     if(!bounds||bounds.some(v=>v>16384))continue
+     const [l,t,r,b]=bounds
+     if(l>=r||t>=b)continue
+     if(attr('scrollable')==='true'&&b-t>100)scroll=bounds
+     const label=(attr('text')||attr('content-desc')||'').trim()
+     if(attr('clickable')==='true'&&label&&label.length<=120&&!restricted(label)&&!restricted(attr('content-desc'))&&!/[\d]{6}|@|&#/.test(label))
+      choices.push({id:String(index),label,bounds})
+    }
+    const token=require('node:crypto').createHash('sha256').update(JSON.stringify([serial,pkg,id,choices,scroll])).digest('hex')
+    const visible=choices.slice(0,160)
+    if(op==='observe')return {id,token,choices:visible.map(({id,label})=>({id,label})),scroll:!!scroll,nodes:tags.length,controls:visible.length}
+    if(move?.token!==token)throw Error('Screen changed. Resume to inspect again.')
+    const item=visible.find(c=>move.action==='tap '+c.id)
+    await foreground()
+    signal?.throwIfAborted()
+    if(item){
+     const [l,t,r,b]=item.bounds
+     await shell(serial,'input','tap',String((l+r)>>1),String((t+b)>>1))
+    }else if(move.action==='scroll'&&scroll){
+     const [l,t,r,b]=scroll,x=String((l+r)>>1)
+     await shell(serial,'input','swipe',x,String(b-30),x,String(t+30),'400')
+    }else if(move.action==='back')await shell(serial,'input','keyevent','4')
+    else throw Error('Unavailable navigation action')
+    return {ok:true}
+   }
    return {id,nodes:tags.length,controls:tags.filter(t=>/ (?:clickable|checkable|scrollable)="true"/.test(t)).length}
   }
  }catch(e){if(mapping)throw e}
