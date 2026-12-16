@@ -13,6 +13,8 @@ function openWindow(){
     webPreferences:{preload:join(__dirname,"preload.cjs"),additionalArguments:connected?["--qa-network-on"]:[],sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true,webviewTag:false,spellcheck:false,devTools:false}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(e,url)=>{if(resource(url)!=='index.html')e.preventDefault()});
+  win.on("closed",()=>closePreview?.());
+  win.webContents.on("did-start-navigation",(_e,_url,inPlace,main)=>{if(main&&!inPlace)closePreview?.()});
   win.loadURL(origin+'/index.html#run');
 }
 app.whenReady().then(()=>{
@@ -31,6 +33,7 @@ app.whenReady().then(()=>{
       return new Response(readFileSync(join(root,file==='index.html'&&process.argv.includes('--demo')?'studio.html':file)),{headers});
     }catch{return new Response(null,{status:404})}
   });
+  if(connected)closePreview=require("./browser.cjs").install(require("electron"),()=>win);
   openWindow();
   app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow()});
 });

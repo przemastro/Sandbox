@@ -2,6 +2,10 @@ import {authorizeBridge} from './bridge-policy.js';
 import {bridgeId} from './bridge-config.js';
 
 export function browserCommand(type, fields={}) {
+  if(globalThis.desktopHost){
+    if(!desktopHost.connected)return Promise.reject(Error("Use npm run connected for browser previews."));
+    return desktopHost.preview(authorizeBridge("browser",type,fields));
+  }
   if (!globalThis.chrome?.runtime?.sendMessage) {
     return Promise.reject(new Error('Projects cannot detect the Browser Bridge. Use Browser setup to load it in this Brave, Chrome, or Edge profile, then reload Projects.'));
   }

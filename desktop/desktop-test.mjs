@@ -16,3 +16,20 @@ test('network profile is explicit and scoped',()=>{
  }
  for(const url of ['https://api.github.com.evil.example/repos/a/b','https://api.openai.com/v1/files','http://api.github.com/repos/a/b','https://raw.githubusercontent.com:8443/x'])assert.equal(allowedRequest({url,method:'GET',resourceType:'xhr'},true),false)
 })
+import {target,install} from './browser.cjs'
+import {browserCheck} from './ui/mission-engine.js'
+test('preview limits and session ownership',async()=>{
+ const origin='https://demo.example'
+ assert.equal(target(origin+'/qa',origin).pathname,'/qa')
+ for(const url of ['http://demo.example','https://demo.example.evil.example','https://user@demo.example','file:///x'])assert.throws(()=>target(url,origin))
+ let receive
+ const sender={mainFrame:{}}
+ install({ipcMain:{handle:(_,fn)=>receive=fn}},()=>({webContents:sender,isDestroyed:()=>false}))
+ await assert.rejects(receive({sender,senderFrame:{}},{type:'ping'}))
+ const event={sender,senderFrame:sender.mainFrame}
+ assert.ok((await receive(event,{type:'ping'})).version)
+ await assert.rejects(receive(event,{type:'capture',id:'other'}))
+ const v={headings:['QA Home'],id:'2'}
+ assert.equal(browserCheck(v,'QA Home','1').result,'Pass')
+ assert.equal(browserCheck(v,'QA Home','2').result,'Inconclusive')
+})

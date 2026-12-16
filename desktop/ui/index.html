@@ -92,7 +92,7 @@
           <section class="story-repository"><label>Browser smoke · expected heading<input id="smoke-heading" maxlength="120" placeholder="Exact visible heading"></label>
           <button type="button" class="secondary" id="smoke-run" disabled>Check heading</button>
           <small id="smoke-result" role="status">Open a preview to check its first 20 visible headings. The expected heading is saved in History.</small></section>
-          <details class="adapter-setup"><summary>Browser Bridge setup</summary><ol><li><a href="/downloads/browser-bridge.zip" download>Download Browser Bridge 2.9.0</a> and unzip it.</li><li>Open your browser’s extensions page, enable developer mode, and choose <strong>Load unpacked</strong>.</li><li>Select the unzipped folder, return here, and check the connection.</li></ol></details>
+          <p>Use npm run connected. Open a test HTTPS site and navigate manually in the isolated window. Refresh to capture a view. Only the selected origin is allowed. Downloads and permissions are disabled.</p>
           <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="browser" type="button">Clear</button></div><ol id="browser-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
         </article>
         <article class="panel adapter-card ios-card" id="ios-card" role="tabpanel" aria-labelledby="tab-ios-card" hidden>
