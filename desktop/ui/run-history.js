@@ -10,6 +10,21 @@ import {applicationRepo,projectToken,validRepo} from './source-config.js';
 import {reviewControls} from './history-review.js';
 import {iconButton} from './ui-icons.js';
 const prefix='qa-run-history:';
+// A newly opened desktop session has no live Android exploration from a previous window.
+if(globalThis.window?.desktopHost){
+ try{
+  for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){
+   try{
+    const row=JSON.parse(localStorage.getItem(key))
+    if(row.name==='Map Application'&&row.status==='Running'&&row.context?.reason==='Interrupted'){
+     row.status='Stopped'
+     if(row.snapshot)row.snapshot.status='Stopped'
+     localStorage.setItem(key,JSON.stringify(row))
+    }
+   }catch{}
+  }
+ }catch{}
+}
 export function confirmDeletion(title, description, onDelete){
  const dialog=document.getElementById('delete-confirm');
  if(dialog.open)return;

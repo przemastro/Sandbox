@@ -1,3 +1,5 @@
+import {saveRun} from './run-history.js'
+import {validDraft} from './gherkin.js'
 import {showMap,exportMapPDF} from './application-map.js'
 const archive='qa-desktop-maps-v1'
 function savedMaps(){
@@ -14,11 +16,25 @@ function exportJSON(run){
 }
 import {missionController,stopped,withPhone} from './safety-stop.js'
 
-export function localMap(target,redraw,open,decide,resolveInspector){
+export function localMap(target,redraw,open,decide,resolveInspector,generate){
+ let started,pkgAtStart,warning='',drafting=false,draftError='',drafts=new Map()
+ function record(status){
+  if(!id)return
+  try{
+   saveRun(id,'Map Application',started,Date.now()-started,status,calls,{
+    target:pkgAtStart,observations:path.length,actionCount:steps.length,inspector:ref||null,
+    reason:finished?report.status:error?'Paused':'Interrupted'
+   })
+   if(JSON.parse(localStorage.getItem('qa-run-history:'+id))?.status!==status)throw Error()
+   warning=''
+  }catch{warning='History unavailable. Save or export the map separately.'}
+ }
+ window.addEventListener('pagehide',()=>{if(pending)record('Stopped')})
  let path=[],steps=[],calls=[],pending=false,error='',finished=false,controller,id,detail
  let pin,ref,report,notice=""
  const limit=20
  function reset(){
+  if(pending)record('Stopped')
   controller?.abort()
   path=[];steps=[];calls=[];error='';finished=false;detail=null;id=null;pin=ref=report=null;notice=""
  }
@@ -33,7 +49,9 @@ export function localMap(target,redraw,open,decide,resolveInspector){
   const serial=target.dataset.serial,pkg=target.value
   if(pending||finished||!serial||!pkg||stopped())return
   pending=true;error='';detail=null
-  id??=crypto.randomUUID()
+  if(!id){id=crypto.randomUUID();started=Date.now();pkgAtStart=pkg}
+  const run=id
+  record('Running')
   controller=missionController()
   const {signal}=controller
   signal.addEventListener('abort',()=>{void desktopHost.android('cancelMove').catch(()=>{})},{once:true})
@@ -75,7 +93,7 @@ export function localMap(target,redraw,open,decide,resolveInspector){
      firstRead=false
      check()
      if(!view.token)throw Error('Unlock device and resume')
-     if(path.length<=steps.length||path.at(-1).id!==view.id)remember(view)
+     if(path.length<=steps.length||path.at(-1).id!==view.id||steps.at(-1)?.screen===path.length)remember(view)
      path.at(-1).labels=view.choices.map(c=>c.label)
      redraw();guard(id)
      const action=await decide({choices:view.choices,scroll:view.scroll,previous:structuredClone(steps)},calls,AbortSignal.any([signal,AbortSignal.timeout(70000)]),id,meta)
@@ -88,6 +106,7 @@ export function localMap(target,redraw,open,decide,resolveInspector){
      check()
      if(!result.ok)throw Error('Device unavailable')
      steps.push({screen:path.length,view:path.at(-1).view,action,label:choice?.label})
+     record('Running')
      await new Promise(resolve=>setTimeout(resolve,650))
     }
     check()
@@ -113,7 +132,10 @@ export function localMap(target,redraw,open,decide,resolveInspector){
     finished=true;detail=3
    })
   }catch(e){if(id)error=signal.aborted?'Paused by operator':e.message;controller?.abort()}
-  finally{controller=null;pending=false;redraw()}
+  finally{
+   if(id===run)record(finished?(steps.length===limit?'Partial Coverage':'Completed'):error==='Paused by operator'?'Stopped':'Blocked')
+   controller=null;pending=false;redraw()
+  }
  }
  function render(root){
   const selected=!!(target.value&&target.dataset.serial)
@@ -166,15 +188,17 @@ export function localMap(target,redraw,open,decide,resolveInspector){
    review(report,actions)
    make(panel,'small','Local maps include navigation labels and actions. No screenshots.')
   }
+  if(warning||draftError)make(panel,'p',warning||draftError).setAttribute('role','alert')
   if(notice)make(panel,'p',notice).setAttribute('role','status')
   if(pending)button('Pause',()=>controller.abort())
   else{
-   if(selected&&!finished)button(path.length?'Resume':'Start',start,stopped())
+   if(selected&&!finished&&!drafting)button(path.length?'Resume':'Start',start,stopped())
    button(selected?'Change target':'Open Android adapter',open)
    if(path.length||error)button('Reset',()=>{reset();redraw()})
   }
   if(!pending&&saved.length){
    const library=make(panel,'details','')
+   library.open=drafting||drafts.size>0||!!draftError
    make(library,'summary','Saved maps · '+saved.length)
    for(const row of saved){
     const box=make(library,'article','','panel')
@@ -182,8 +206,48 @@ export function localMap(target,redraw,open,decide,resolveInspector){
     make(box,'p',new Date(row.completedAt).toLocaleString()+' · '+row.screens.length+' observations · '+row.status)
     const tools=make(box,'div','','wf-actions')
     review(row,tools)
+    const current=drafts.get(row.runId)
+    if(current){
+     make(box,'h3','Review sanity scenarios')
+     const edits=current.map((text,i)=>{
+      const input=make(box,'textarea','')
+      input.rows=6;input.style.width='100%';input.value=text
+      input.setAttribute('aria-label','Scenario '+(i+1))
+      input.oninput=()=>{current[i]=input.value}
+      return input
+     })
+     make(box,'button','Approve & export .feature','secondary').onclick=()=>{
+      const values=edits.map(e=>e.value.trim())
+      if(!values.every(validDraft)){alert('Check Scenario, Given, When and Then.');return}
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(new Blob(['@sanity\nFeature: Application navigation\n\n'+values.join('\n\n')],{type:'text/plain'}))
+      link.download='sanity-'+row.runId+'.feature';link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+     }
+    }else{
+     const gen=make(tools,'button',drafting?'Preparing…':'Generate sanity','secondary')
+     gen.disabled=drafting||stopped()||!desktopHost.connected
+     gen.onclick=async()=>{
+      if(drafting||pending||stopped())return
+      const examples=mapExamples(row)
+      if(!examples.length){draftError='No navigation labels to test.';redraw();return}
+      const job=crypto.randomUUID(),time=Date.now(),usage=[],abort=missionController()
+      drafting=true;draftError='';redraw()
+      try{
+       const result=await generate(examples,usage,AbortSignal.any([abort.signal,AbortSignal.timeout(90000)]),job)
+       drafts.set(row.runId,result)
+      }catch(e){draftError=e.message}
+      finally{
+       drafting=false
+       saveRun(job,'Prepare sanity',time,Date.now()-time,drafts.has(row.runId)?'Completed':'Blocked',usage,{target:row.packageName,mapId:row.runId})
+       redraw()
+      }
+     }
+    }
+    if(drafting)continue
     make(tools,'button','Delete','secondary').onclick=()=>{
      if(!confirm('Delete this local map for '+row.packageName+'?'))return
+     drafts.delete(row.runId)
      try{localStorage.setItem(archive,JSON.stringify(savedMaps().filter(r=>r.runId!==row.runId)));notice='Local map deleted'}
      catch{notice='Cannot delete map'}
      redraw()
@@ -196,6 +260,21 @@ export function localMap(target,redraw,open,decide,resolveInspector){
    for(const [i,r] of path.entries())make(list,'li','View '+r.view+' · '+r.nodes+' nodes · '+r.controls+' controls'+(report?.screens[i]?.labels?.length?' · '+report.screens[i].labels.join(', '):'')+(steps[i]?' → '+(steps[i].label||steps[i].action):''))
   }
  }
- render.running=()=>pending
+ render.running=()=>pending||drafting
  return render
+}
+
+export function mapExamples(row){
+ const examples=new Set()
+ const labels=s=>(s.labels||[]).filter(x=>typeof x==='string'&&x.trim()).slice(0,4).map(x=>x.slice(0,80))
+ for(const step of row.steps){
+  const before=row.screens[step.screen-1],after=row.screens[step.screen]
+  if(!before||!after||!labels(after).length)continue
+  examples.add(JSON.stringify({goal:'Sanity check observed navigation',given:labels(before),when:String(step.label||step.action).slice(0,80),then:labels(after)}))
+  if(examples.size===5)break
+ }
+ if(!examples.size)for(const screen of row.screens){
+  if(labels(screen).length){examples.add(JSON.stringify({goal:'Sanity check visible controls on opening this view',expected:labels(screen)}));break}
+ }
+ return [...examples]
 }

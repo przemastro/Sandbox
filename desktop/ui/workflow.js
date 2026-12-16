@@ -77,6 +77,27 @@ export function workflow(bridge){
     if(key!==JSON.stringify(bridge.sources()))throw Error('Sources changed · verify App Inspector');
     requireApproval(meta,id);
    },execute:(pkg,device,signal)=>invoke(code,{packageName:pkg},device,signal)};
+  },async(records,calls,signal,id)=>{
+   const sources=structuredClone(bridge.sources()), plan=await definition(sources)
+   let meta
+   const code=await moduleFor(plan,1,m=>meta=m)
+   await restoreChecks([meta],readSkillSource,invoke,plan)
+   function guard(){
+    signal.throwIfAborted()
+    if(JSON.stringify(sources)!==JSON.stringify(bridge.sources()))throw Error('Sources changed. Retry.')
+    requireApproval(meta,id)
+   }
+   guard()
+   if(!confirm(meta.name+' @'+meta.revision.slice(0,10)+' · Send '+records.length+' navigation examples (labels and actions) to OpenAI for sanity drafts?'))throw Error('Permission declined')
+   guard()
+   const {items}=await phone.decision('prepare-gherkin',meta,records,calls,signal,id)
+   guard()
+   const valid=list=>Array.isArray(list)&&list.length===records.length&&list.every(validDraft)
+   if(!valid(items))throw Error('Invalid Gherkin response')
+   const drafts=await invoke(code,items.map((text,i)=>({text,name:text.match(/^Scenario:\s*(.+)/m)?.[1],file:'map-'+i+'.feature'})),undefined,signal,meta.context)
+   guard()
+   if(!valid(drafts))throw Error('Invalid Gherkin output')
+   return drafts
   });
  $('openai-connection').insertAdjacentHTML('beforebegin',`<details id="skill-settings" class="panel source-editor"><summary>GitHub · application repository</summary>
  <div class="repo-settings-body">
