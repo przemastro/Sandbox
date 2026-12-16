@@ -130,21 +130,21 @@ body main .shell-page .primary:hover:enabled{background:#c6d0ff}
 #connections .connection-tabs{grid-template-columns:repeat(3,1fr)}
 
 /* Compact desktop workspaces */
-body main :is(#models-panel,#run,#audit) :is(button,.secondary,.primary):not(.wf-card){
+body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance) :is(button,.secondary,.primary):not(.wf-card){
  background:transparent;color:#d4d9e3;border:1px solid #444c5e;
  padding:3px 9px;min-height:26px;width:auto;font:12px/1.45 system-ui;box-shadow:none
 }
-body main :is(#models-panel,#run,#audit) button:enabled:hover{background:#252c3b;border-color:#747e95}
-body main :is(#models-panel,#run,#audit) button:disabled:not(.wf-card){opacity:.5}
+body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance) button:enabled:hover{background:#252c3b;border-color:#747e95}
+body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance) button:disabled:not(.wf-card){opacity:.5}
 body main :is(#run,#audit) button[aria-pressed=true]{background:#293149;color:#ced7ff;border-color:#68749c}
-body main #models-panel{background:transparent;border:0;padding:0;gap:10px;align-content:start}
+body main :is(#models-panel,#credentials-panel,#history,#maintenance){background:transparent;border:0;padding:0;gap:10px;align-content:start}
 #models-panel .console-heading,#models-panel .routing-fields,#models-panel #routing-settings{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #models-panel #routing-settings[hidden]{display:none}
-#models-panel .console-heading{justify-content:space-between}
+#models-panel .console-heading,body main :is(#credentials-panel,#history) .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0;padding:0}
 #models-panel .routing-field{font:12px system-ui;color:#b8c2d4}
 #models-panel .routing-field select{font:13px var(--mono);min-height:30px}
 #models-panel #routing-help{border:0;padding:0;font:12px/1.5 system-ui}
-body main #models-panel .panel,body main #run :is(.wf-top,.wf-detail,.custom-editor){
+body main :is(#models-panel,#credentials-panel,#history,#maintenance) .panel,body main #run :is(.wf-top,.wf-detail,.custom-editor){
  background:transparent;border:0;border-top:1px solid #303747;padding:9px 0;border-radius:0!important;margin:0
 }
 #models-panel .limit-scroll{overflow:auto;margin:8px 0}
@@ -179,7 +179,7 @@ body main #run .wf-card[aria-current=true]{background:#1d2536;box-shadow:inset 2
 #run #chat-log:empty{display:none}
 #run .custom-editor ol{margin:8px 0}
 @media(max-width:900px){#run .wf-grid{grid-template-columns:1fr}}
-body main :is(#models-panel,#run,#audit)[hidden],body main :is(#models-panel,#run,#audit) [hidden]{display:none!important}
+body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance)[hidden],body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance) [hidden]{display:none!important}
 #connections .connection-tabs,.adbbar{display:flex;align-items:center;gap:8px;margin:6px 0}
 #connections .connection-tabs button,#android-card button{background:#1b202b;color:#d4dae5;border:1px solid #394150;border-radius:4px;padding:3px 9px;width:auto;min-height:24px;height:auto;font:12px system-ui}
 #connections .connection-tabs button[aria-selected=true],#android-card button:hover{background:#343e51;color:white}
@@ -199,47 +199,38 @@ body main :is(#models-panel,#run,#audit)[hidden],body main :is(#models-panel,#ru
 #run .wf-grid .wf-detail ol{max-height:38vh;overflow:auto;padding-left:28px}
 #run .wf-grid .wf-detail li{padding:7px 4px;border-bottom:1px solid var(--line);font:13px/1.5 var(--mono)}
 
-#credentials-panel{max-width:980px;margin-inline:auto}
-#credentials-panel .vault-controls{gap:16px}
-#credentials-panel .vault-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
-#credentials-panel .vault-cards label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px;padding:18px;border:1px solid #718ca860;border-radius:14px;background:#7287bb0d;font-weight:650}
-.vault-cards small{grid-area:1/2;font-size:12px;border-radius:18px;padding:4px 10px;background:#8693ab25}
-.vault-cards small[data-state=Saved]{background:#27c79e27;color:#39b999}
-.vault-cards small[data-state=Unsaved]{background:#eeb44125;color:#db9b29}
-#credentials-panel .vault-cards input,#credentials-panel #key-scope{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box}
-#credentials-panel #key-scope{margin:0;font-size:13px}
-#vault-status:not(:empty){border-left:3px solid #639ced;padding:10px 14px;background:#639ced12}
 
-body main :is(#credentials-panel,#history)>.panel{
- background:var(--panel)!important;border:1px solid var(--line)!important;
- border-radius:10px!important;padding:18px!important;margin:0 0 14px!important
+/* Desktop settings and run review use the same compact console as Models. */
+body main :is(#credentials-panel,#history,#maintenance) .panel{
+ background:transparent!important;border-radius:0!important;box-shadow:none
 }
-#credentials-panel{max-width:none;margin:0}
-:is(#credentials-panel,#history) .panel-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
-:is(#credentials-panel,#history) .panel-head h2{font:600 16px system-ui;margin:0}
-#credentials-panel .vault-controls{display:grid;grid-template-columns:minmax(0,1fr);padding:0;border:0;min-width:0}
-#credentials-panel .vault-cards label,#history #run-list .history-entry{background:var(--well);border:1px solid var(--line);border-radius:8px;padding:12px}
-#credentials-panel .repo-actions{display:flex;flex-wrap:wrap;gap:8px}
-body main :is(#credentials-panel,#history) :is(input,select){background:var(--well);color:inherit;border:1px solid var(--line);border-radius:6px;min-height:36px;padding:6px 10px}
-#history #run-stats,#credentials-panel #vault-status{font:12px/1.6 var(--mono);color:var(--accent)}
-#history #run-list .history-entry{margin-top:6px}
-#history #run-list .history-entry:hover{border-color:var(--accent)}
-#credentials-panel [hidden]{display:none!important}
-
-body main #credentials-panel #vault-controls{display:grid!important;grid-template-columns:minmax(255px,32%) minmax(0,1fr);align-items:start;gap:22px}
-#vault-controls :is(.access-pane,.keys-pane){display:grid;min-width:0;gap:14px}
-#vault-controls .access-pane{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:18px}
-#vault-controls h3{font:600 15px system-ui;color:#eef1ff;margin:0}
-#vault-controls .access-pane>strong{font:12px var(--mono);color:#ffc479}
-#vault-controls .access-pane>strong[data-active=yes]{color:#64e8ca}
-#vault-controls .access-pane :is(input,select,button){width:100%;max-width:none;box-sizing:border-box}
-#vault-controls .access-pane label{display:grid;gap:6px}
-#vault-controls .access-pane p{margin:0;color:#aab5cd;font:13px/1.5 system-ui}
-#credentials-panel #vault-controls .vault-cards{grid-template-columns:minmax(0,1fr)}
-#credentials-panel #vault-controls .vault-cards label{padding:18px;border-left:3px solid #61d9c3}
-#credentials-panel #vault-controls .vault-cards label+label{border-left-color:#aebaff}
-#history #run-stats.history-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
-#history .history-metrics span{padding:14px;background:var(--well);border:1px solid var(--line);border-radius:9px;color:#aab5cd;font:13px system-ui}
-#history .history-metrics strong{display:block;color:#eff3ff;font:600 20px var(--mono);margin-top:8px;overflow-wrap:anywhere}
-#history .history-metrics span:last-child strong{color:#64e8ca}
-@media(max-width:1100px){body main #credentials-panel #vault-controls,#history #run-stats.history-metrics{grid-template-columns:1fr 1fr}}
+body main :is(#credentials-panel,#history,#maintenance) :is(input,select){
+ font:13px var(--mono);min-height:30px;padding:4px 8px;border-radius:4px!important;
+ background:#121621;color:#e1e6f4;border:1px solid #353b4d;box-sizing:border-box
+}
+#credentials-panel .credential-body,#maintenance .lesson-body{padding:0;margin:0}
+#credentials-panel #vault-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#credentials-panel #vault-controls :is(.access-pane,.keys-pane){
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;
+ min-width:0;padding:9px 0;border-top:1px solid var(--line);align-items:center
+}
+#credentials-panel #vault-controls h3{margin:0;font:600 14px system-ui}
+#credentials-panel .access-pane>strong{justify-self:end;font:12px var(--mono);color:#ffc479}
+#credentials-panel .access-pane>strong[data-active=yes],#credentials-panel small[data-state=Saved]{color:#64e8ca}
+#credentials-panel #vault-controls label{font:12px system-ui;color:#b8c2d4;display:grid;gap:5px;min-width:0}
+#credentials-panel #vault-controls :is(input,select){width:100%;min-width:0}
+#credentials-panel :is(.vault-cards,.repo-actions,.access-pane p,#vault-status,.keys-pane h3){grid-column:1/-1}
+#credentials-panel .access-pane p{order:1}
+#credentials-panel #vault-controls .repo-actions{order:2;display:flex;flex-wrap:wrap;gap:6px;margin:0}
+#credentials-panel .vault-cards{display:grid;gap:6px}
+#credentials-panel #vault-controls .vault-cards label{grid-template-columns:145px minmax(0,1fr) 78px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+#credentials-panel .vault-cards small{font:12px var(--mono);text-align:right}
+#credentials-panel small[data-state=Unsaved]{color:#ffc479}
+#credentials-panel #vault-controls p,#maintenance .lesson-body p{margin:4px 0;font:12px/1.5 system-ui;color:#b8c2d4}
+#history #run-stats.history-metrics{display:flex;gap:8px 20px;flex-wrap:wrap;padding:9px 0;margin:6px 0;border-block:1px solid var(--line);font:12px system-ui;color:#b8c2d4}
+#history .history-metrics strong{margin-left:7px;color:#e1e6f4;font:13px var(--mono)}
+body main :is(#history,#maintenance) details.history-extra>summary{
+ background:transparent;border-radius:0!important;padding:7px 0;cursor:pointer;font:600 14px/1.5 system-ui
+}
+#maintenance .lesson-row{padding:8px 0;border-top:1px solid var(--line);font:13px system-ui}
+#maintenance .lesson-row small{font:12px var(--mono);color:#adb8d1}
