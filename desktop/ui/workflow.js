@@ -420,7 +420,7 @@ export function workflow(bridge){
   else {history.replaceState(null,'','#connections');window.dispatchEvent(new Event('hashchange'))}
   if(scroll)requestAnimationFrame(()=>tab.scrollIntoView({block:'start'}));
  }
- $('manage-model-key').onclick=()=>{openConnection('credentials-panel');$('openai-connection').open=true;$('mission-model-key').focus();};
+ $('manage-model-key').onclick=()=>{openConnection('credentials-panel');$($('mission-model-key').disabled?'vault-password':'mission-model-key').focus();};
  $('manage-mission-sources').onclick=()=>openConnection('repos-panel');
  function connections(){
   openConnection(step===3&&!targetOK()?'android-card':'repos-panel');

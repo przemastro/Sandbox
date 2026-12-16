@@ -181,12 +181,15 @@ test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  const target=Object.assign(new EventTarget(),{dataset:{serial:'X'},value:'pl.asqo.trails'})
  const element=()=>({children:[],append(el){this.children.push(el)},setAttribute(){}})
  const moves=[]
+ let launches=0,background=true
  globalThis.document={createElement:element}
  let approved=false,prompt
  globalThis.confirm=msg=>{prompt=msg;return true}
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:(_,opts,fn)=>fn(true)}})
  globalThis.desktopHost={connected:false,android:async(op,s,p,move)=>{
   assert.equal(s,'X');assert.equal(p,target.value)
+  if(op==='launch')launches++
+  if(op==='observe'&&background){background=false;throw Error('Open the selected app on the phone and retry')}
   if(op==='move'){moves.push(move.action);return {ok:true}}
   return {id:moves.length===1?'b':'a',token:'abc',choices:[{id:'1',label:'Trail'}],nodes:4,controls:2}
  }}
@@ -213,6 +216,7 @@ test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  await find('Resume').onclick()
  assert.match(prompt,/app-inspector v1.1.0 @aaaaaaaaaa/)
  assert.ok(find('2 distinct views · 3 observations'))
+ assert.equal(launches,2)
  assert.deepEqual(moves,['tap 1','back'])
  target.dataset.serial='Y'
  target.dispatchEvent(new Event('change'))

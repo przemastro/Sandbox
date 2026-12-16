@@ -198,3 +198,14 @@ body main :is(#models-panel,#run,#audit)[hidden],body main :is(#models-panel,#ru
 #run .wf-grid .wf-detail :is(p,li){overflow-wrap:anywhere}
 #run .wf-grid .wf-detail ol{max-height:38vh;overflow:auto;padding-left:28px}
 #run .wf-grid .wf-detail li{padding:7px 4px;border-bottom:1px solid var(--line);font:13px/1.5 var(--mono)}
+
+#credentials-panel{max-width:980px;margin-inline:auto}
+#credentials-panel .vault-controls{gap:16px}
+#credentials-panel .vault-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+#credentials-panel .vault-cards label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px;padding:18px;border:1px solid #718ca860;border-radius:14px;background:#7287bb0d;font-weight:650}
+.vault-cards small{grid-area:1/2;font-size:12px;border-radius:18px;padding:4px 10px;background:#8693ab25}
+.vault-cards small[data-state=Saved]{background:#27c79e27;color:#39b999}
+.vault-cards small[data-state=Unsaved]{background:#eeb44125;color:#db9b29}
+#credentials-panel .vault-cards input,#credentials-panel #key-scope{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box}
+#credentials-panel #key-scope{margin:0;font-size:13px}
+#vault-status:not(:empty){border-left:3px solid #639ced;padding:10px 14px;background:#639ced12}

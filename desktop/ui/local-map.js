@@ -44,10 +44,21 @@ export function localMap(target,redraw,open,decide,resolveInspector){
     ref=meta.repo+'/'+meta.name+' v'+meta.version+' @'+meta.revision.slice(0,10)
     redraw()
     if(!confirm(ref+'\nMap '+pkg+' on '+serial+'? OpenAI will receive visible navigation labels and action history. Allow up to '+(limit-steps.length)+' automatic taps, scrolls or back actions. Use a test account.'))throw Error('Permission declined')
+    let firstRead=true
     async function explore(){
     while(steps.length<limit){
      check()
-     const view=await desktopHost.android('observe',serial,pkg)
+     let view
+     try{view=await desktopHost.android('observe',serial,pkg)}
+     catch(e){
+      if(!firstRead||!e.message.includes('Open the selected app on the phone and retry'))throw e
+      check();guard(id)
+      const restored=await desktopHost.android('launch',serial,pkg)
+      check();guard(id)
+      if(!restored.id)throw Error('Unlock device and resume')
+      view=await desktopHost.android('observe',serial,pkg)
+     }
+     firstRead=false
      check()
      if(!view.token)throw Error('Unlock device and resume')
      if(path.length<=steps.length||path.at(-1).id!==view.id)remember(view)

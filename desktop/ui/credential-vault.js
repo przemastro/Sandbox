@@ -56,6 +56,26 @@ export function credentialVault(project,setToken){
  const el=id=>document.getElementById(id);
  const pass=el('vault-password'), status=el('vault-status'), controls=el('vault-controls');
  const github=el('app-key'), model=el('mission-model-key');
+ const cards=document.createElement('div')
+ cards.className='vault-cards'
+ const fields=[[model,'OpenAI API key','Model requests'],[github,'GitHub token','Optional for public repositories']]
+ const badges=fields.map(([input,title,hint])=>{
+  const label=input.parentElement
+  label.firstChild.textContent=title
+  const badge=document.createElement('small')
+  label.append(badge)
+  input.placeholder=hint
+  input.spellcheck=false
+  cards.append(label)
+  input.addEventListener('input',()=>{render();status.textContent='Unsaved changes'})
+  input.onkeydown=e=>{if(e.key==='Enter'&&!controls.disabled){e.preventDefault();(entries?el('vault-save'):el('vault-open')).click()}}
+  return badge
+ })
+ controls.querySelector('.repo-actions').before(cards)
+ cards.append(el('key-scope'))
+ el('openai-connection').hidden=true
+ controls.querySelector('p').textContent='Encrypted on this device. Keep your passphrase safe. It cannot be recovered.'
+ pass.onkeydown=e=>{if(e.key==='Enter'&&!controls.disabled){e.preventDefault();el('vault-open').click()}}
  let entries=null,key=null,salt=null,snapshot=null;
  const delay=el('vault-delay'),pref='qa-vault-background-minutes',ticket='qa-vault-background-ticket';
  const savedDelay=localStorage.getItem(pref);
@@ -117,6 +137,14 @@ export function credentialVault(project,setToken){
  }
  function render(){
   const exists=localStorage.getItem(slot)!==null;
+  pass.placeholder=exists?'Enter passphrase':'At least 12 characters'
+  fields.forEach(([input],i)=>{
+   input.disabled=exists&&!entries
+   const saved=i?(entries?.github??entries?.repos?.[repo()]):entries?.model
+   const state=input.disabled?'Locked':input.value.trim()!==(saved||'')?'Unsaved':saved?'Saved':'Empty'
+   badges[i].textContent=state
+   badges[i].dataset.state=state
+  })
   el('vault-password-row').hidden=!!entries;
   el('vault-open').hidden=!!entries;
   el('vault-open').textContent=exists?'Unlock vault':'Create vault and save';
@@ -173,6 +201,7 @@ export function credentialVault(project,setToken){
    }else{
     const name=repo();
     
+    if((entries.model&&!model.value.trim()||entries.github&&!github.value.trim())&&!confirm('Remove the saved credentials you cleared?'))return
     const next={model:model.value.trim(),github:github.value.trim(),repos:{...entries.repos},lastRepo:name||entries.lastRepo};
     
     const stored=await seal(key,salt,next);
