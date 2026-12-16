@@ -128,3 +128,55 @@ body main .shell-page .primary:hover:enabled{background:#c6d0ff}
 #repo-dialog::backdrop{background:#0009}
 #repo-dialog label{display:block;margin:10px 0}
 #connections .connection-tabs{grid-template-columns:repeat(3,1fr)}
+
+/* Compact desktop workspaces */
+body main :is(#models-panel,#run,#audit) :is(button,.secondary,.primary):not(.wf-card){
+ background:transparent;color:#d4d9e3;border:1px solid #444c5e;
+ padding:3px 9px;min-height:26px;width:auto;font:12px/1.45 system-ui;box-shadow:none
+}
+body main :is(#models-panel,#run,#audit) button:enabled:hover{background:#252c3b;border-color:#747e95}
+body main :is(#models-panel,#run,#audit) button:disabled:not(.wf-card){opacity:.5}
+body main :is(#run,#audit) button[aria-pressed=true]{background:#293149;color:#ced7ff;border-color:#68749c}
+body main #models-panel{background:transparent;border:0;padding:0;gap:10px;align-content:start}
+#models-panel .console-heading,#models-panel .routing-fields,#models-panel #routing-settings{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#models-panel #routing-settings[hidden]{display:none}
+#models-panel .console-heading{justify-content:space-between}
+#models-panel .routing-field{font:12px system-ui;color:#b8c2d4}
+#models-panel .routing-field select{font:13px var(--mono);min-height:30px}
+#models-panel #routing-help{border:0;padding:0;font:12px/1.5 system-ui}
+body main #models-panel .panel,body main #run :is(.wf-top,.wf-detail,.custom-editor){
+ background:transparent;border:0;border-top:1px solid #303747;padding:9px 0;border-radius:0!important;margin:0
+}
+#models-panel .limit-scroll{overflow:auto;margin:8px 0}
+#budget-form table{width:100%;border-collapse:collapse;white-space:nowrap}
+#budget-form :is(td,th){text-align:left;padding:5px 10px;border-bottom:1px solid #262c39;font:13px system-ui}
+#budget-form thead th{background:#222736;color:#bdc6d6;font-size:12px}
+#budget-form td small,#budget-form td input{font:13px var(--mono)}
+#budget-form td input{width:110px}
+#budget-form progress{width:100%;height:7px}
+#budget-form p,#audit-panel p{font:12px/1.5 system-ui;margin:6px 0}
+#budget-form details{margin-top:10px}
+#run .wf-top{gap:7px}
+#run .mission-mode-title{background:none;border:0;padding:0;flex-basis:100%}
+#run .mission-mode-title h2:has(+p){margin:0;font-size:14px}
+#run .wf-top:has([data-mode][aria-pressed=true]) .mission-mode-title h2{display:none}
+#run .mission-mode-title p{margin:0;color:#aab5c9;font:12px/1.5 system-ui}
+#run .wf-grid{gap:14px;grid-template-columns:minmax(285px,35%) minmax(0,1fr)}
+#run .wf-track{gap:0}
+body main #run .wf-card{grid-template-columns:26px minmax(0,1fr) auto;gap:4px 8px;padding:8px;background:transparent;border:0;border-bottom:1px solid #303745;border-radius:0!important;box-shadow:none}
+#run .wf-card:after{display:none}
+body main #run .wf-card[aria-current=true]{background:#1d2536;box-shadow:inset 2px 0 #91a5e8}
+#run .wf-card .wf-title{font:500 13px system-ui}
+#run .wf-card :is(.wf-num,.wf-state,.executor-ref,.skill-ref){font:12px var(--mono);overflow-wrap:anywhere}
+#run .wf-card .wf-state{background:none;color:#b7c7ed}
+#run .blocked .wf-state{color:#ffa481}
+#run .done .wf-state{color:#80dba3}
+#run #chat-form{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+#run #chat-form label:has(textarea){flex:1 0 100%;order:-1}
+#run #chat-input{width:100%;font:13px/1.5 var(--mono)}
+#run #chat-form small{flex:1 0 100%;color:#abb6c9}
+#run #chat-form a{font:12px system-ui;color:#bdcafa;margin-right:auto}
+#run #chat-log:empty{display:none}
+#run .custom-editor ol{margin:8px 0}
+@media(max-width:900px){#run .wf-grid{grid-template-columns:1fr}}
+body main :is(#models-panel,#run,#audit)[hidden],body main :is(#models-panel,#run,#audit) [hidden]{display:none!important}

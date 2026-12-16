@@ -1,4 +1,4 @@
-# QA Assistant Desktop 1.0 RC 4
+# QA Assistant Desktop 1.0 RC 5
 
 W katalogu desktop uruchom npm test i npm start. Użyj zatwierdzonego środowiska Electron. Jeżeli masz już node_modules z poprzedniej wersji, kod nie wymaga nowych zależności. Start.command weryfikuje sumy i uruchamia lokalny Electron.app w trybie offline. Wersja RC wymaga sprawdzenia na macOS i urządzeniu testowym. Używaj danych syntetycznych.
 

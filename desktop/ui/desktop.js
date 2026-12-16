@@ -1,7 +1,7 @@
 const el=id=>document.getElementById(id)
 const header=document.createElement('header')
 header.id='desk'
-header.innerHTML='<strong>◇ QA Assistant 1.0 RC4</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
+header.innerHTML='<strong>◇ QA Assistant 1.0 RC5</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
 document.body.prepend(header)
 header.append(el('qa-safety'))
 el('logs').title='Security Audit Log · retained DENY events'
@@ -67,21 +67,10 @@ for(const value of ['','ALLOW','DENY','STOP']){
  const b=document.createElement('button')
  b.type='button'
  b.value=value
- b.textContent=value||'All decisions'
+ b.textContent=value==='DENY'?'Blocked · DENY':value||'All decisions'
  b.onclick=()=>selectDecision(value)
  shortcuts.append(b)
 }
 decision.addEventListener('input',syncFilters)
 syncFilters()
 el('audit-list').closest('table').parentElement.before(shortcuts)
-
-const rail=document.querySelector('.desktop-nav')
-function shortcut(label,path,action){
- const button=document.createElement('button')
- button.type='button'
- button.innerHTML='<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="'+path+'"/></svg>'
- button.append(label)
- button.onclick=action
- rail.append(button)
-}
-shortcut('Blocked','M3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0 M6 18 18 6',()=>openAudit('DENY'))

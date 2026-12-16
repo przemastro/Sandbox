@@ -803,7 +803,7 @@ export function workflow(bridge){
   const chosen=bridge.target.value;
   const fail=message=>{startError=message;draw()};
   if(!chosen||launchTicket.target!==chosen)return fail('Select the app again in Connections.');
-  if(!$('mission-model-key').value.trim())return fail('AI key unavailable. Unlock the vault or enter a key in Connections → Credentials.');
+  if(!$('mission-model-key').value.trim())return fail('AI key unavailable. Unlock the vault or enter a key in Vault.');
   if(preparing)return;
   preparing=true;
   const epoch=mapEpoch;
@@ -884,7 +884,7 @@ export function workflow(bridge){
   const outputs=maps?['Device ready',count+' screens']:[rows.length+' stories',rows.length+' drafts','Approved',rows.filter(r=>r.result==='Pass').length+'/'+rows.length+' passed','HTML ready'];
   const source=w&&!offline?w.repo+' · '+w.sha.slice(0,8):(busy?'Checking sources':'Sources unavailable');
   $('source-state').textContent=source+(error&&!w?' · '+error:'');
-  root.innerHTML=`<div class="wf-top"><div class="wf-tabs"><button data-mode="map" aria-pressed="${maps}">Map application</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Mission Chat</button><button data-mode="custom" aria-pressed="${mode==='custom'}">Workflow builder</button></div><header class="mission-mode-title panel-head"><div><h2></h2><p></p></div></header>
+  root.innerHTML=`<div class="wf-top"><div class="wf-tabs" role="group" aria-label="Mission type"><button data-mode="map" aria-pressed="${maps}">Map application</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Mission Chat</button><button data-mode="custom" aria-pressed="${mode==='custom'}">Workflow builder</button></div><header class="mission-mode-title panel-head"><div><h2></h2><p></p></div></header>
   <span class="wf-progress">${done} / ${list.length} complete <progress value="${done}" max="${list.length}"></progress></span>
   ${maps?btn('map-reset','Reset',starting||active||savingMap,false):btn('restart','Reset',!!busy,false)}</div>
   ${maps?'':`<div class="wf-actions source-line">${dot(busy&&!w?null:!!w&&!offline,source)}${btn('again','Recheck',!!busy,false)}${btn('settings','Connections',!!busy,false)}</div>`}
@@ -912,7 +912,7 @@ export function workflow(bridge){
     ${mapSkill&&inspector?'<span class="skill-ref">GitHub · '+escape(inspector.repo)+' · v'+escape(inspector.version)+' · '+escape(inspector.revision.slice(0,8))+'</span>':''}
     ${info.tokens?'<span class="skill-ref token-line">'+escape(info.tokens)+'</span>':''}
     ${provenanceVisible?'<span class="skill-ref">'+escape(meta.name+' · v'+meta.version+' · '+meta.repo+' @ '+meta.revision.slice(0,8))+'</span>':''}</button>`;
-  }).join('')}</div><section class="panel wf-detail" tabindex="-1"><div class="wf-kicker">${maps?'ANDROID BRIDGE':index===2?'HUMAN REVIEW':escape(w?.steps[index]?.use||'GITHUB')} · STEP 0${index+1}</div><h2>${escape(list[index])}</h2>${maps?(inspector?skillOrigin(inspector,{state:mapRun.status,time:mapRun.time}):''):provenance(index)}<div id="workarea"></div>
+  }).join('')}</div><section class="panel wf-detail" tabindex="-1"><div class="wf-kicker">${maps?'ANDROID ADAPTER':index===2?'HUMAN REVIEW':escape(w?.steps[index]?.use||'GITHUB')} · STEP 0${index+1}</div><h2>${escape(list[index])}</h2>${maps?(inspector?skillOrigin(inspector,{state:mapRun.status,time:mapRun.time}):''):provenance(index)}<div id="workarea"></div>
   <p role="alert" class="wf-error">${escape(maps?mapGate()||startError:(index>=step&&verified[index]&&storyGate(index))||error||checks[index]||'')}</p>
   <footer>Save reports separately. Checkpoints exclude screenshots and require this browser.</footer></section></div>`;
   const area=$('workarea');
@@ -938,7 +938,7 @@ export function workflow(bridge){
   if(!hasSources(bridge.sources())&&!step&&['map','plan'].includes(mode)){
    custom.show(false);extra.show('');
    root.querySelectorAll(':scope > :not(.wf-top), .wf-top > :not(.wf-tabs,.mission-mode-title)').forEach(el=>el.remove());
-   root.insertAdjacentHTML('beforeend','<section class="panel wf-detail"><h2>Configure Mission sources</h2><p>Add a skills repository in Connect → Sources.</p>'+btn('setup-sources','Set up sources')+'</section>');
+   root.insertAdjacentHTML('beforeend','<section class="panel wf-detail"><h2>Configure Mission sources</h2><p>Add a skills repository in Sources.</p>'+btn('setup-sources','Set up sources')+'</section>');
    $('setup-sources').onclick=()=>openConnection('repos-panel');return;
   }
   if(maps)root.querySelector('.wf-top').after(progress.panel);

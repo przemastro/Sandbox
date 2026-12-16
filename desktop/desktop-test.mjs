@@ -118,7 +118,7 @@ test('local catalogue and connected remote reads remain separate',async()=>{
 })
 test('console routes and audit columns stay aligned',()=>{
  assert.ok(html.includes('href="#audit"'))
- assert.equal((html.match(/<th>/g)||[]).length,6)
+ assert.equal((html.split('id="audit-panel"')[1].match(/<th>/g)||[]).length,6)
  assert.match(html,/<tbody id="audit-list">/)
  assert.match(readAsset('ui/orchestrator.js','utf8'),/const ids=.*'audit'/)
  assert.match(readAsset('ui/run-history.js','utf8'),/title.append\(stamp,name,result\)/)
@@ -128,4 +128,14 @@ test('Sources, Models and Vault are independent destinations',()=>{
  assert.deepEqual([...tabs.matchAll(/aria-controls="([^"]+)"/g)].map(m=>m[1]),['android-card','browser-card','ios-card'])
  for(const route of ['sources','models','vault'])assert.equal(html.split('href="#'+route+'"').length,2)
  for(const id of ['sr-search','sr-filter','sr-list','add-repo','repo-dialog'])assert.equal(html.split('id="'+id+'"').length,2)
+})
+test('one audit destination, one skill review and labelled budget periods',()=>{
+ const desk=readAsset('ui/desktop.js','utf8'),chat=readAsset('ui/missions.js','utf8')
+ assert.match(desk,/value==='DENY'\?'Blocked · DENY'/)
+ assert.doesNotMatch(desk,/shortcut\('Blocked'/)
+ assert.doesNotMatch(chat,/quarantine\.panel|review-quarantine/)
+ assert.match(chat,/href="#sources"/)
+ for(const period of ['mission','daily','monthly']){
+  for(const field of ['name="'+period+'"','id="spent-'+period+'"','id="budget-'+period+'"'])assert.equal(html.split(field).length,2)
+ }
 })

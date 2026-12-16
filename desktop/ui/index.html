@@ -86,8 +86,8 @@
  <p id="sr-message" role="status"></p>
  <small id="github-source-usage"></small>
 </section>
-      <section id="models-panel" hidden class="model-runtime-section">
-        <header class="routing-header"><h2>Model routing</h2><p>Choose the model for drafting, Android execution and reporting.</p></header>
+      <section id="models-panel" hidden class="shell-page model-runtime-section">
+        <header class="console-heading"><h2>Model routing</h2><button type="button" class="secondary" id="manage-model-key">Open Vault</button></header>
         <div class="routing-fields">
           <label class="routing-field">Provider
             <select id="model-engine"><option value="openai">OpenAI</option></select>
@@ -101,7 +101,7 @@
             </label>
           </div>
         </div>
-        <button type="button" class="secondary" id="manage-model-key">Manage OpenAI connection</button>
+        
         <p id="routing-help" role="status"></p>
         <details class="panel"><summary>Preview routing · no API calls</summary>
           <label>Example input<textarea id="route-example" rows="3" maxlength="12000" placeholder="Paste an example story"></textarea></label>
@@ -111,7 +111,11 @@
         <form class="panel" id="budget-form">
           <h3>AI budget · USD</h3>
           <p>Blank means unlimited. Zero pauses new requests. Alerts start at 80%. Limits and counters are local to this installation. Save limits here before using AI.</p>
-          <div class="budget-fields"><label>Per mission<input type="text" inputmode="decimal" name="mission" placeholder="No limit" maxlength="11"><small id="spent-mission"></small><progress hidden max="100" aria-label="Per mission" id="budget-mission"></progress></label><label>Today<input type="text" inputmode="decimal" name="daily" placeholder="No limit" maxlength="11"><small id="spent-daily"></small><progress hidden max="100" aria-label="Today" id="budget-daily"></progress></label><label>This month<input type="text" inputmode="decimal" name="monthly" placeholder="No limit" maxlength="11"><small id="spent-monthly"></small><progress hidden max="100" aria-label="This month" id="budget-monthly"></progress></label></div>
+          <div class="limit-scroll"><table aria-label="Local AI limits"><thead><tr><th scope="col">Period</th><th scope="col">Limit (USD)</th><th scope="col">Local usage</th><th scope="col">Used</th></tr></thead><tbody>
+<tr><th scope="row">Per mission</th><td><input aria-label="Per mission limit in USD" type="text" inputmode="decimal" name="mission" placeholder="No limit" maxlength="11"></td><td><small id="spent-mission"></small></td><td><progress hidden max="100" aria-label="Per mission" id="budget-mission"></progress></td></tr>
+<tr><th scope="row">Today</th><td><input aria-label="Today limit in USD" type="text" inputmode="decimal" name="daily" placeholder="No limit" maxlength="11"></td><td><small id="spent-daily"></small></td><td><progress hidden max="100" aria-label="Today" id="budget-daily"></progress></td></tr>
+<tr><th scope="row">This month</th><td><input aria-label="This month limit in USD" type="text" inputmode="decimal" name="monthly" placeholder="No limit" maxlength="11"></td><td><small id="spent-monthly"></small></td><td><progress hidden max="100" aria-label="This month" id="budget-monthly"></progress></td></tr>
+</tbody></table></div>
           <p id="budget-status" role="status">Loading budget…</p>
           <button type="submit" class="primary" name="saveLimits" disabled>Save limits</button>
           <button type="button" class="secondary" id="refresh-budget">Refresh usage</button>
@@ -151,7 +155,7 @@
   <section class="shell-page" hidden id="audit"><details class="panel history-extra" id="audit-panel" open>
         <summary>Security Audit Log <span id="audit-warning" hidden>· Storage unavailable</span></summary>
         <div class="audit-body">
-          <p>Stored in this browser only. Up to 1,000 events for 30 days. ALLOW records permission, not execution. Clearing run history keeps this log.</p>
+          <p>Local security decisions · 1,000 events max · 30 days. ALLOW grants permission. Blocked shows only DENY. STOP records a stop request.</p>
           <div class="audit-filters">
             <label>Area<select id="audit-area"><option value="">All areas</option><option value="android">Android</option><option value="browser">Browser</option><option value="mission">Mission</option><option value="network">Network</option><option value="safety">Emergency controls</option><option value="skills">Skills</option><option value="lessons">Lessons Learned</option><option value="vault">Vault</option><option value="unknown">Unknown</option></select></label>
             <label>Decision<select id="audit-decision"><option value="">All decisions</option><option>DENY</option><option>ALLOW</option><option>STOP</option><option>UNLOCK</option><option>LOCK</option><option>APPROVE</option><option>REJECT</option><option>HOLD</option><option>SUCCESS</option><option>FAILURE</option></select></label>

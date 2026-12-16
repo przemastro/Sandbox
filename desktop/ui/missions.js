@@ -33,7 +33,7 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
  <div id="results" role="status"></div></section>
  <section data-page="plan"><div id="chat-log" role="log" aria-live="polite"></div>
  <div id="chat-actions"></div><div id="trust-review" aria-live="polite"></div><form id="chat-form"><label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" id="qa-context">Use QA knowledge</label><small>Share QA excerpts, skill lessons and matching run summaries with selected skills and OpenAI. Up to 6,000 characters per step.</small><label>Message<textarea id="chat-input" required maxlength="8000" rows="3" placeholder="What would you like to test?"></textarea></label>
- <button id="review-quarantine" class="secondary" type="submit" formnovalidate>Skill quarantine</button><button class="primary" type="submit" id="chat-send">Send</button>  <button class="secondary" type="submit" id="plan-estimate">Estimate planning cost</button><button class="secondary" type="button" id="chat-clear">Clear</button><button type="button" class="secondary" id="trust-reset">Reset skill approvals</button></form><div id="planning-cost"></div><p id="chat-status" role="status"></p></section>`;
+ <a href="#sources">Review skills in Sources</a><button class="primary" type="submit" id="chat-send">Send</button>  <button class="secondary" type="submit" id="plan-estimate">Estimate cost</button><button class="secondary" type="button" id="chat-clear">Clear</button><button type="button" class="secondary" id="trust-reset">Reset planning approvals</button></form><div id="planning-cost"></div><p id="chat-status" role="status"></p></section>`;
  const el=id=>host.querySelector('#'+id);
  let controller,refreshOffer,estimateSeq=0;
  const discardEstimate=()=>{el('planning-cost').replaceChildren();el('planning-cost').className=''};
@@ -292,7 +292,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
  async function present({prompt,id,start,target,skills,stories,featureRows,audit,useQA,record,snapshot,priorRuns,scope,heldCount=0},result,trees){
    const {answer,selected,status,missing}=result;
    if(!['ready','blocked','clarification'].includes(status)||typeof answer!=='string'||!Array.isArray(missing)||!Array.isArray(selected)||selected.some(id=>!skills.some(s=>s.id===id)))throw Error('The response references an unavailable skill. Please retry.');
-   const reply=status==='blocked'?'Task blocked. The available skills cannot complete this request.'+(missing.length?'\n\nMissing capabilities\n'+[...new Set(missing)].map(item=>'• '+item).join('\n'):'')+'\n\n'+(heldCount?heldCount+' '+(heldCount===1?'skill is':'skills are')+' in quarantine. Open Skill quarantine and check whether any of them cover the missing steps.':'Check Skill quarantine and Mission Sources for an existing skill before creating a new one.'):answer+(selected.length?'\n\nSkills: '+selected.join(', '):'');
+   const reply=status==='blocked'?'Task blocked. The available skills cannot complete this request.'+(missing.length?'\n\nMissing capabilities\n'+[...new Set(missing)].map(item=>'• '+item).join('\n'):'')+'\n\n'+(heldCount?heldCount+' '+(heldCount===1?'skill is':'skills are')+' in quarantine. Open Sources and check whether any of them cover the missing steps.':'Check Skill quarantine and Mission Sources for an existing skill before creating a new one.'):answer+(selected.length?'\n\nSkills: '+selected.join(', '):'');
    addMessage('You',prompt);addMessage('QA Assistant',reply);turns.push({prompt,reply});
    el('chat-input').value='';el('chat-status').textContent='';
    saveRun(id,'Mission Chat',start,Date.now()-start,status==='blocked'?'Blocked':status==='clarification'?'Needs clarification':'Proposal ready',[result],{target,steps:skills.filter(s=>selected.includes(s.id)).map(s=>({name:s.id,version:s.version,revision:s.revision})),evidence:{prompt,reply,qaSources:audit}});
@@ -301,8 +301,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
  el('chat-form').onsubmit=async event=>{
   event.preventDefault();
   const input=el('chat-input'),prompt=input.value.trim();
-  const reviewing=event.submitter?.id==='review-quarantine';
-  if((!prompt&&!reviewing)||controller)return;
+  if(!prompt||controller)return;
   const preview=event.submitter?.id==='plan-estimate';
 
   if(!preview){el('chat-actions').replaceChildren();refreshOffer=null}
@@ -326,21 +325,18 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
    const all=indexes.flatMap(g=>g.skills);
    if(!all.length&&groups.some(g=>g.status==='rejected'))throw Error('Catalogue unavailable. No model called. '+groups.filter(g=>g.status==='rejected').map(g=>g.reason?.message||'Read failed').join(' · '));
    const saved=quarantine.savedApprovals(all);
-   const candidates=reviewing||(!preview&&!saved.length)?quarantine.reviewStates(all).filter(r=>r.status!=='rejected').map(r=>r.skill):saved;
    el('chat-status').textContent='Skill Validator · Checking revisions…';
-   await validateAll(candidates,readSkill,invoke,definition(),reviewing);
+   await validateAll(saved,readSkill,invoke,definition());
    if(snapshot!==JSON.stringify(bridge.sources()))throw Error('Sources changed. Review again.');
    const {approved,held,rejected}=quarantine.partition(all);
-   if(reviewing||(!preview&&all.length&&!approved.length)){
-    const report=text=>el('chat-status').textContent=text;
-    quarantine.panel(el('trust-review'),all,()=>snapshot===JSON.stringify(bridge.sources())&&!controller,report);
-    report('Review skills individually, then press Send. No model called.'+(groups.some(g=>g.status==='rejected')?' Some sources unavailable.':''));
+   if(!preview&&all.length&&!approved.length){
+    el('chat-status').textContent='Verify and activate a skill in Sources, then send again. No model called.';
     return;
    }
    const skills=shortlist(approved,prompt);
    const registryInfo=all.length+' found · '+held.length+' quarantined · '+rejected.length+' rejected · '+approved.length+' available · '+skills.length+' selected for planning · '+indexes.reduce((n,g)=>n+g.reused,0)+' reused'+(indexes.some(g=>!g.persisted)?' · temporary index':'');
    if(!preview&&all.length)addMessage('Catalogue',registryInfo+(skills.length<all.length?' · Specify repo/skill in your prompt to narrow results.':''));
-   if(all.length&&!skills.length)throw Error('No eligible skills. Open Skill quarantine and check approvals and dependencies.');
+   if(all.length&&!skills.length)throw Error('No eligible skills. Open Sources and check approvals and dependencies.');
    const skipped=groups.flatMap((g,i)=>g.status==='rejected'?[sources[i].name]:[]);
    if(!preview&&skipped.length)addMessage('Catalogue','Unavailable sources · '+skipped.join(', '));
    if(!skills.length){
