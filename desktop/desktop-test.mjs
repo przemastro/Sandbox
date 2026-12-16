@@ -181,6 +181,10 @@ test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  const target=Object.assign(new EventTarget(),{dataset:{serial:'X'},value:'pl.asqo.trails'})
  const element=()=>({children:[],append(el){this.children.push(el)},setAttribute(){}})
  const moves=[]
+ const storage=new Map()
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}})
+ t.after(()=>{if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);else delete globalThis.localStorage})
  let launches=0,background=true
  globalThis.document={createElement:element}
  let approved=false,prompt
@@ -216,6 +220,16 @@ test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  await find('Resume').onclick()
  assert.match(prompt,/app-inspector v1.1.0 @aaaaaaaaaa/)
  assert.ok(find('2 distinct views · 3 observations'))
+ assert.ok(find('View map')&&find('Export JSON')&&find('Export PDF'))
+ find('Save map').onclick()
+ assert.ok(find('Save map').disabled)
+ const [run]=JSON.parse(storage.get('qa-desktop-maps-v1'))
+ assert.deepEqual(run.screens.map(s=>s.view),[1,2,1])
+ assert.equal(run.steps[1].action,'back')
+ find('Reset').onclick()
+ assert.ok(find('Saved maps · 1'))
+ find('Delete').onclick()
+ assert.equal(find('Saved maps · 1'),undefined)
  assert.equal(launches,2)
  assert.deepEqual(moves,['tap 1','back'])
  target.dataset.serial='Y'

@@ -1,12 +1,26 @@
+import {showMap,exportMapPDF} from './application-map.js'
+const archive='qa-desktop-maps-v1'
+function savedMaps(){
+ const list=JSON.parse(localStorage.getItem(archive)||'[]')
+ if(!Array.isArray(list))throw Error('Invalid map archive')
+ return list
+}
+function exportJSON(run){
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(run,null,2)],{type:'application/json'}))
+ link.download='QA-map-'+run.packageName+'-'+run.runId+'.json'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
 import {missionController,stopped,withPhone} from './safety-stop.js'
 
 export function localMap(target,redraw,open,decide,resolveInspector){
  let path=[],steps=[],calls=[],pending=false,error='',finished=false,controller,id,detail
- let pin,ref,report
+ let pin,ref,report,notice=""
  const limit=20
  function reset(){
   controller?.abort()
-  path=[];steps=[];calls=[];error='';finished=false;detail=null;id=null;pin=ref=report=null
+  path=[];steps=[];calls=[];error='';finished=false;detail=null;id=null;pin=ref=report=null;notice=""
  }
  target.addEventListener('change',()=>{reset();redraw()})
  function remember(result){
@@ -73,7 +87,7 @@ export function localMap(target,redraw,open,decide,resolveInspector){
      const result=await desktopHost.android('move',serial,pkg,{action,token:view.token})
      check()
      if(!result.ok)throw Error('Device unavailable')
-     steps.push({screen:path.at(-1).view,action,label:choice?.label})
+     steps.push({screen:path.length,view:path.at(-1).view,action,label:choice?.label})
      await new Promise(resolve=>setTimeout(resolve,650))
     }
     check()
@@ -92,7 +106,11 @@ export function localMap(target,redraw,open,decide,resolveInspector){
     },signal)
     check();guard(id)
     if(!complete||output?.packageName!==pkg||output.runId!==id||!Array.isArray(output.screens)||output.screens.length!==path.length)throw Error('Invalid inspector map')
-    report=output;finished=true
+    report={runId:id,packageName:pkg,completedAt:new Date().toISOString(),skill:ref,revision:meta.revision,
+     status:steps.length===limit?'Action limit reached':'Model stopped',steps:structuredClone(steps),
+     screens:path.map((r,i)=>({screenNumber:i+1,view:r.view,window:'View '+r.view,controls:r.controls,
+      labels:(output.screens[i]?.labels||r.labels||[]).filter(x=>typeof x==='string')}))}
+    finished=true;detail=3
    })
   }catch(e){if(id)error=signal.aborted?'Paused by operator':e.message;controller?.abort()}
   finally{controller=null;pending=false;redraw()}
@@ -128,11 +146,49 @@ export function localMap(target,redraw,open,decide,resolveInspector){
    const b=make(actions,'button',label)
    b.disabled=disabled;b.onclick=fn
   }
+  function review(row,container){
+   const add=(name,fn)=>{const b=make(container,'button',name,'secondary');b.onclick=fn}
+   add('View map',()=>showMap(row))
+   add('Export PDF',e=>exportMapPDF(row,e.currentTarget))
+   add('Export JSON',()=>exportJSON(row))
+  }
+  let saved=[]
+  try{saved=savedMaps()}catch{notice='Local archive unavailable'}
+  if(finished&&index===3){
+   button('Save map',()=>{
+    try{
+     const rows=savedMaps()
+     if(!rows.some(r=>r.runId===id))localStorage.setItem(archive,JSON.stringify([report,...rows]))
+     notice='Map saved locally'
+    }catch{notice='Cannot save locally. Export JSON to keep this map.'}
+    redraw()
+   },saved.some(r=>r.runId===id))
+   review(report,actions)
+   make(panel,'small','Local maps include navigation labels and actions. No screenshots.')
+  }
+  if(notice)make(panel,'p',notice).setAttribute('role','status')
   if(pending)button('Pause',()=>controller.abort())
   else{
    if(selected&&!finished)button(path.length?'Resume':'Start',start,stopped())
    button(selected?'Change target':'Open Android adapter',open)
    if(path.length||error)button('Reset',()=>{reset();redraw()})
+  }
+  if(!pending&&saved.length){
+   const library=make(panel,'details','')
+   make(library,'summary','Saved maps · '+saved.length)
+   for(const row of saved){
+    const box=make(library,'article','','panel')
+    make(box,'strong',row.packageName)
+    make(box,'p',new Date(row.completedAt).toLocaleString()+' · '+row.screens.length+' observations · '+row.status)
+    const tools=make(box,'div','','wf-actions')
+    review(row,tools)
+    make(tools,'button','Delete','secondary').onclick=()=>{
+     if(!confirm('Delete this local map for '+row.packageName+'?'))return
+     try{localStorage.setItem(archive,JSON.stringify(savedMaps().filter(r=>r.runId!==row.runId)));notice='Local map deleted'}
+     catch{notice='Cannot delete map'}
+     redraw()
+    }
+   }
   }
   if(path.length){
    make(panel,'h3',notes[3])
