@@ -139,3 +139,40 @@ test('one audit destination, one skill review and labelled budget periods',()=>{
   for(const field of ['name="'+period+'"','id="spent-'+period+'"','id="budget-'+period+'"'])assert.equal(html.split(field).length,2)
  }
 })
+import android from './android.cjs'
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+test('Mac SDK without PATH and broken executable fallback',async()=>{
+ const paths=android.candidates({},'/Users/test')
+ assert.equal(paths[0],'/Users/test/Library/Android/sdk/platform-tools/adb')
+ assert.ok(paths.includes('/opt/homebrew/bin/adb'))
+ const dir=mkdtempSync(join(tmpdir(),'adb test '))
+ try{
+  const file=join(dir,'adb')
+  writeFileSync(file,'#!/bin/sh\necho Android Debug Bridge version 1.0.41\n',{mode:0o700})
+  assert.equal((await android.discover(['/bin/false',file])).file,file)
+  await assert.rejects(android.discover([]),/missing/)
+ }finally{rmSync(dir,{recursive:true})}
+})
+const fake=locked=>async args=>{
+ const op=args.join(' ')
+ if(op==='version')return 'Android Debug Bridge version 1.0.41'
+ if(op==='devices -l')return 'x device usb:1 model:Test_Phone\nemulator-5554 offline\ny unauthorized'
+ if(op.endsWith('policy'))return 'mKeyguardShowing='+locked
+ if(op.endsWith('power'))return 'mWakefulness=Awake'
+ if(op.includes('pm list'))return 'package:com.test'
+ if(op.includes('exec-out cat'))return '<hierarchy><node/></hierarchy>'
+ return ''
+}
+test('device discovery and authorization',async()=>{
+ const {rows}=await android.adapter('list',null,fake(false))
+ assert.deepEqual(rows.map(d=>d.state),['device','offline','unauthorized'])
+ assert.equal(rows[1].type,'Emulator')
+ await assert.rejects(android.adapter('inspect','y',fake(false)),/unavailable/)
+ await assert.rejects(android.adapter('shell','x',fake(false)),/Unsupported/)
+})
+test('authorized locked phone cannot inspect',async()=>{
+ assert.deepEqual(await android.adapter('inspect','x',fake(true)),{screen:'Locked',nodes:null,apps:[]})
+ assert.deepEqual(await android.adapter('inspect','x',fake(false)),{screen:'Unlocked',nodes:1,apps:['com.test']})
+})

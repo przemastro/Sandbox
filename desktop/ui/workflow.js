@@ -388,7 +388,6 @@ export function workflow(bridge){
   }
  }
  for(const [index,tab] of tabs.entries()){
-  iconButton(tab,tab.textContent.trim().toLowerCase(),tab.textContent.trim());tab.append(tab.title);
   tab.onclick=()=>selectTab(tab);
   tab.onkeydown=event=>{
    const visible=tabs.filter(t=>!document.body.classList.contains('compact')||!['tab-browser-card','tab-ios-card'].includes(t.id)),i=visible.indexOf(tab);const positions={ArrowRight:(i+1)%visible.length,ArrowLeft:(i+visible.length-1)%visible.length,Home:0,End:visible.length-1};

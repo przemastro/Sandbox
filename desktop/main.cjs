@@ -1,4 +1,4 @@
-const {app,protocol,session,BrowserWindow}=require('electron');
+const {ipcMain,app,protocol,session,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const {readFileSync}=require('node:fs');
 const connected=process.argv.includes("--connected")&&!process.argv.includes("--demo");
@@ -35,3 +35,13 @@ app.whenReady().then(()=>{
   app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openWindow()});
 });
 app.on('window-all-closed',()=>app.quit());
+
+const {adapter}=require('./android.cjs')
+let checking=false
+ipcMain.handle('android:check',async(event,op,serial)=>{
+ const frame=event.senderFrame
+ if(process.argv.includes('--demo')||!frame||event.sender!==win?.webContents||frame!==event.sender.mainFrame||resource(frame.url)!=='index.html')throw Error('Android access denied')
+ if(checking)throw Error('Check in progress')
+ checking=true
+ try{return await adapter(op,serial)}finally{checking=false}
+})

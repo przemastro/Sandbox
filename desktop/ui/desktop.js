@@ -1,7 +1,7 @@
 const el=id=>document.getElementById(id)
 const header=document.createElement('header')
 header.id='desk'
-header.innerHTML='<strong>◇ QA Assistant 1.0 RC5</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
+header.innerHTML='<strong>◇ QA Assistant 1.0 RC6</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
 document.body.prepend(header)
 header.append(el('qa-safety'))
 el('logs').title='Security Audit Log · retained DENY events'
@@ -74,3 +74,6 @@ for(const value of ['','ALLOW','DENY','STOP']){
 decision.addEventListener('input',syncFilters)
 syncFilters()
 el('audit-list').closest('table').parentElement.before(shortcuts)
+
+import {installAndroid} from './android.js'
+installAndroid()

@@ -180,3 +180,17 @@ body main #run .wf-card[aria-current=true]{background:#1d2536;box-shadow:inset 2
 #run .custom-editor ol{margin:8px 0}
 @media(max-width:900px){#run .wf-grid{grid-template-columns:1fr}}
 body main :is(#models-panel,#run,#audit)[hidden],body main :is(#models-panel,#run,#audit) [hidden]{display:none!important}
+#connections .connection-tabs,.adbbar{display:flex;align-items:center;gap:8px;margin:6px 0}
+#connections .connection-tabs button,#android-card button{background:#1b202b;color:#d4dae5;border:1px solid #394150;border-radius:4px;padding:3px 9px;width:auto;min-height:24px;height:auto;font:12px system-ui}
+#connections .connection-tabs button[aria-selected=true],#android-card button:hover{background:#343e51;color:white}
+#connections #android-card{background:#10141d;padding:8px;border:0;overflow:auto;border-radius:2px}
+#android-card table{width:100%;border-collapse:collapse;font:13px Menlo,monospace}
+#android-card th,#android-card td{padding:5px 8px;text-align:left;border-bottom:1px solid #242b38}
+#android-card th,#android-card tr:hover{background:#202634}
+#android-card th,.adbbar{font:12px system-ui;color:#c5cfdf}
+#adb-path{overflow-wrap:anywhere;color:#99a6ba}
+#adb-refresh{margin-left:auto}
+#android-card .ok{color:#83dfa6}
+#android-card .warn{color:#efbd76}
+#android-card :is(input,select){width:auto;max-width:45%;margin:7px 7px 0 0;padding:4px;min-height:26px;font:12px monospace}
+#adb-selection{max-width:16vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

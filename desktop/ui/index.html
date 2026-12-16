@@ -46,7 +46,7 @@
      <div class="page-copy"><h1 id="page-title">QA Assistant</h1><p id="page-subtitle">I handle the testing. You approve the important calls.</p><div class="quick-state"><span id="quick-android"></span><span id="quick-sources"></span></div></div>
     </header>
 
-    <aside class="offline-notice"><strong>Offline</strong> Local workflows only. For adapters and external services use npm run connected.
+    <aside class="offline-notice"><strong>Offline</strong> Local workflows and Android diagnostics. For external services use npm run connected.
  <details><summary>Try a local workflow</summary>Sources → Verify → Activate normalize-text. In Workflow add Load JSON with <code>"  Test   QA  "</code>, Human decision, then normalize-text. Expected result: Test QA. Use synthetic data only.</details></aside><div id="qa-safety" role="group" aria-label="Emergency controls">
       <span id="qa-stop-state" role="status">Mission controls</span>
       <button id="qa-stop-all" type="button" disabled>Stop all</button>
@@ -61,7 +61,7 @@
 <button type="button" id="tab-browser-card" role="tab" aria-controls="browser-card" aria-selected="false" tabindex="-1">Web</button>
 <button type="button" id="tab-ios-card" role="tab" aria-controls="ios-card" aria-selected="false" tabindex="-1">iOS</button>
 </div>
-<article class="panel adapter-card" id="android-card" role="tabpanel" aria-labelledby="tab-android-card" ><h2>Android</h2><p>ADB · UI Automator</p><small>Planned · execution unavailable</small></article>
+<article class="panel adapter-card" id="android-card" role="tabpanel" aria-labelledby="tab-android-card" ><div class="adbbar"><b id="adb-status" role="status">ADB</b><code id="adb-path"></code><button id="adb-refresh">Refresh</button></div><table aria-label="Android devices and UI Automator diagnostics"><thead><tr><th>Device</th><th>Serial</th><th>Type</th><th>Android</th><th>Link</th><th>Status</th><th>Action</th></tr></thead><tbody id="adb-rows"></tbody></table></article>
 <article class="panel adapter-card" id="browser-card" role="tabpanel" aria-labelledby="tab-browser-card" hidden><h2>Web</h2><p>Playwright · under consideration</p><small>Planned · execution unavailable</small></article>
 <article class="panel adapter-card" id="ios-card" role="tabpanel" aria-labelledby="tab-ios-card" hidden><h2>iOS</h2><p>XCTest · WebDriverAgentRunner</p><small>Planned · execution unavailable</small></article>
 <select hidden disabled id="android-native-app"></select><span hidden id="android-exploration-feedback"></span>
