@@ -3,8 +3,32 @@ import {rawSource,githubRequest} from './network-policy.js';
 import {update} from './device-store.js';
 import {readWithRetry} from './retry.js';
 import {sourceGithubToken,validRepo,validRef,validPath,hasSources} from './source-config.js';
-import {localRead,localTree} from './offline.js';
-export async function read(...args){return localRead(...args)}
+import {repo as demo,localRead,localTree} from './offline.js';
+export async function read(repo,ref,path=''){
+ if(repo===demo||!globalThis.desktopHost?.connected)return localRead(repo,ref,path);
+ if(!validRepo(repo)||!validRef(ref)||(path&&!validPath(path)))throw Error('Invalid public source location.');
+ const pinned=/^[a-f0-9]{40}$/i.test(ref);
+ if(!path&&pinned)return ref;
+ const cacheKey='public:'+repo+'@'+ref+'/'+path;
+ if(pinned){
+  const cached=await update(cacheKey,row=>row.value).catch(()=>undefined);
+  if(typeof cached==='string')return cached;
+ }
+ const url=path?'https://raw.githubusercontent.com/'+repo+'/'+ref+'/'+path.split('/').map(encodeURIComponent).join('/'):'commits/'+encodeURIComponent(ref);
+ const get=async url=>{
+  const res=path?await readWithRetry(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)},(_,opts)=>rawSource(repo,ref,path,opts)):await sourceApi(repo,url);
+  if(!res.ok)throw await sourceError(res,repo+' · '+(path||ref));
+  const value=await res.text();
+  if(path)return value;
+  const sha=JSON.parse(value).sha;
+  if(!/^[a-f0-9]{40}$/.test(sha))throw Error('Invalid GitHub revision');
+  return sha;
+ };
+ const result=await get(url);
+ if(pinned&&result.length<524288)await update(cacheKey,row=>{row.value=result}).catch(()=>{});
+ return result;
+}
+
 export async function definition(config){
  if(!hasSources(config))throw Error('Add a skills and workflows source in Connect → Sources.');
  const revisions=await Promise.all(config.map(async source=>({...source,sha:await read(source.name,source.ref)})));
@@ -121,7 +145,20 @@ export function adapter(bridge,images,signal){
  };
 }
 
-export async function skillTree(source){return localTree(source)}
+export async function skillTree(source){
+ if(source.name===demo||!globalThis.desktopHost?.connected)return localTree(source);
+ const sha=await read(source.name,source.ref);
+ const key='tree:'+source.name+'@'+sha;
+ const cached=await update(key,row=>row.value).catch(()=>null);
+ if(cached)return {sha,tree:cached};
+ const res=await sourceApi(source.name,'git/trees/'+sha+'?recursive=1');
+ if(!res.ok)throw await sourceError(res,source.name+' · Skill catalogue');
+ const tree=await res.json();
+ if(tree.truncated)throw Error('Incomplete repository tree');
+ if(tree.tree?.length<5000)await update(key,row=>{row.value=tree}).catch(()=>{});
+ return {sha,tree};
+}
+
 
 export async function sourceError(res,location){
  const get=name=>res.headers?.get?.(name);

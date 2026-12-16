@@ -7,3 +7,22 @@ function resource(raw){
   }catch{return null}
 }
 module.exports={resource,origin};
+
+function allowedRequest({url,method,resourceType},connected){
+ if(resource(url)||url.startsWith('blob:')||url.startsWith('data:')||['about:blank','about:srcdoc'].includes(url))return true
+ if(!connected)return false
+ if(resourceType==='webSocket')return url==='ws://127.0.0.1:47831/bridge'
+ if(resourceType!=='xhr'&&resourceType!=='other')return false
+ try{
+  const u=new URL(url)
+  if(u.username||u.password||u.protocol!=='https:'||u.port)return false
+  if(u.hostname==='api.openai.com')return u.pathname==='/v1/chat/completions'&&!u.search&&['OPTIONS','POST'].includes(method)
+  if(u.hostname==='raw.githubusercontent.com')return ['OPTIONS','GET'].includes(method)
+  if(u.hostname==='api.github.com'){
+   if(method==='PUT')return /^\/repos\/[^/]+\/[^/]+\/contents\/(qa\/(runs|maps|features|knowledge)\/|skills\/[\w.-]+\/lessons\/)/.test(u.pathname)
+   return ['OPTIONS','GET'].includes(method)&&(/^\/repos\//.test(u.pathname)||u.pathname==='/user/repos')
+  }
+ }catch{}
+ return false
+}
+module.exports.allowedRequest=allowedRequest

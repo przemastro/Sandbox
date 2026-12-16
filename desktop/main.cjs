@@ -1,7 +1,8 @@
 const {app,protocol,session,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const {readFileSync}=require('node:fs');
-const {resource,origin}=require('./policy.cjs');
+const connected=process.argv.includes("--connected")&&!process.argv.includes("--demo");
+const {resource,origin,allowedRequest}=require('./policy.cjs');
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([{scheme:'qaapp',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 const root=join(__dirname,'ui');
@@ -9,7 +10,7 @@ const types={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg
 let win;
 function openWindow(){
   win=new BrowserWindow({width:1440,height:940,minWidth:990,minHeight:700,backgroundColor:'#0b1120',
-    webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true,webviewTag:false,spellcheck:false,devTools:false}});
+    webPreferences:{preload:join(__dirname,"preload.cjs"),additionalArguments:connected?["--qa-network-on"]:[],sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true,webviewTag:false,spellcheck:false,devTools:false}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(e,url)=>{if(resource(url)!=='index.html')e.preventDefault()});
   win.loadURL(origin+'/index.html#run');
@@ -18,9 +19,9 @@ app.whenReady().then(()=>{
   const s=session.defaultSession;
   s.setPermissionRequestHandler((_wc,_perm,cb)=>cb(false));
   s.setPermissionCheckHandler(()=>false);
-  s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!resource(d.url)&&!d.url.startsWith('blob:')&&!d.url.startsWith('data:')&&d.url!=='about:srcdoc'&&d.url!=='about:blank'}));
+  s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!allowedRequest(d,connected)}));
   const hash=readFileSync(join(__dirname,'frame.hash'),'utf8').trim();
-  const csp="default-src 'none'; script-src 'self' 'sha256-"+hash+"'; worker-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+  const csp="default-src 'none'; script-src 'self' 'sha256-"+hash+"'; worker-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src "+(connected?"https://api.github.com https://raw.githubusercontent.com https://api.openai.com ws://127.0.0.1:47831":"'none'")+"; base-uri 'none'; form-action 'none'";
   protocol.handle('qaapp',req=>{
     const file=resource(req.url);
     if(!file||req.method!=='GET')return new Response(null,{status:403});

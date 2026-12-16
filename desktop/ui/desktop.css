@@ -1,4 +1,4 @@
-#pwa-install,#android-local,.source-editor,#github-source-usage,#pwa-install-help{display:none!important}
+#pwa-install,#android-local,#pwa-install-help{display:none!important}
 .offline-notice{margin:12px 0;padding:14px 18px;border:1px solid #335761;background:#10292f;border-radius:12px;font-size:14px;color:#c5dbe5}
 .offline-notice strong{color:#64e8ca;margin-right:12px}
 .offline-notice details{margin-top:8px;line-height:1.55}
@@ -32,3 +32,5 @@ body .sidebar nav a[aria-current]{background:#282f50;color:#b4bdff;border-color:
 #desk button:disabled{opacity:.55}
 .offline-notice{margin:0 0 10px;padding:6px 12px;font-size:12px;border-radius:5px}
 .offline-notice details{margin:0;display:inline-block}
+body:not(.connected) :is(.source-editor,#github-source-usage){display:none!important}
+.connected .offline-notice{display:none}

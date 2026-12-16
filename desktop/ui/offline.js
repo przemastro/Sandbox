@@ -13,6 +13,11 @@ export function localTree(source){
   return {sha:revision,tree:{truncated:false,tree:Object.keys(files).map(path=>({path,type:'blob'}))}};
 }
 export function authorize(m){
+  if(m.repo!==repo&&globalThis.desktopHost?.connected){
+    if(!/^[a-f0-9]{40}$/i.test(m.sha))throw Error('Pinned revision required')
+    const isolated=!m.capabilities?.length
+    return check([{id:m.repo+'/'+m.id,revision:m.sha,isolated,version:isolated?m.version:undefined}])
+  }
   localRead(m.repo,m.sha);
   check([{id:repo+'/'+m.id,revision,isolated:true,version:m.version}]);
 }

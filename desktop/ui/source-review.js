@@ -34,7 +34,15 @@ export function sourceReview(sources,workflow){
    badge.className='sr-'+status;
    const info=make('small',updated?'Changed · Review required':reviewed?'Reviewed':'Not reviewed');
    const details=make('details','');
-   const link=make('pre',Object.entries(files).map(([path,text])=>path+'\n'+text).join('\n'));
+   const link=make('pre',s.id.startsWith('local/qa-demo/')?Object.entries(files).map(([path,text])=>path+'\n'+text).join('\n'):'Expand to read pinned code');
+   if(!s.id.startsWith('local/qa-demo/'))details.ontoggle=async()=>{
+    if(!details.open)return
+    const [owner,repo,name]=s.id.split('/')
+    try{
+     const parts=await Promise.all(['SKILL.md','runtime.json','run.js'].map(async file=>file+'\n'+await read(owner+'/'+repo,s.revision,'skills/'+name+'/'+file)))
+     link.textContent=parts.join('\n')
+    }catch{link.textContent='Source unavailable'}
+   };
    details.append(make('summary',(s.isolated?'Isolated skill':'Workflow adapter')+' · '+(s.version||'workflow')+' · '+s.revision.slice(0,10)),make('p',s.description),link);
    const validation=make('p',validationLabel(s));validation.className='sv-result '+(passed(s)?'sv-pass':'sv-block');
    box.append(label,badge,info,validation,details);list.append(box);

@@ -31,3 +31,7 @@ function refresh(){
 const observer=new MutationObserver(refresh)
 observer.observe(document.querySelector('main'),{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})
 refresh()
+if(globalThis.desktopHost?.connected){
+ document.body.classList.add('connected')
+ el('profile').textContent='Network enabled'
+}
