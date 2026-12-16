@@ -34,6 +34,16 @@ const paths=[
 'M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4M9 17v4',
 'M4 5h2m4 0h10M4 12h2m4 0h10M4 19h2m4 0h10']
 const rail=(op,name,i,on)=>btn(op,'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>'+name,on?'on':'')
+// This build cannot make model calls. Never infer provider usage from saved runs.
+const limits={Mission:25,Today:100,Month:500}
+const usd=cents=>'$'+(cents/100).toFixed(2)
+function budgetPanel(){
+ return '<div class="row">'+title('AI budget')+btn('budget','Close')+'</div>'+
+ '<p>Desktop only · AI offline<br>Provider balance unavailable</p>'+
+ Object.entries(limits).map(([period,limit])=>card(period,
+ '<b>$0.00</b> / '+usd(limit)+'<progress value="0" max="'+limit+'"></progress>'+usd(limit)+' remaining')).join('')+
+ card('Local usage','0 model calls · 0 tokens<br>Reference limits in USD')
+}
 function render(){
  const state=reviewStates([skill])[0].status
  const ready=passed(skill)&&state==='approved'
@@ -43,10 +53,12 @@ function render(){
  let left='',center='',right=''
  $('nav').innerHTML=pages.map((v,i)=>rail('p'+i,['Missions','Adapters','History','Maintain'][i],i,page===v)).join('')+rail('logs','Logs',4,showLog)
  $('aside').hidden=panel!=='left'
- $('article').hidden=panel!=='right'
+ $('article').hidden=panel!=='right'&&panel!=='budget'
  $('footer').hidden=!showLog
  $('#tools').innerHTML=btn('left',['Browse','Adapters','Runs · '+runs.length,'Registry'][pages.indexOf(page)],panel==='left'?'on':'')+
- btn('review',ready?'Skill approved':'Review skill',ready?'safe':'warn')+
+ btn('budget','Budget <progress aria-label="Monthly usage" value="0" max="'+limits.Month+'"></progress> $0 / '+usd(limits.Month)+' · 0%',panel==='budget'?'on':'')+
+ btn('review','Skills '+Number(ready)+'/1',ready?'safe':'warn')+
+ btn('p1','Links 0/'+adapters.length)+btn('p2','Runs '+runs.length)+
  btn('right',['Inspector','Security','Skill details','Audit'][pages.indexOf(page)],panel==='right'?'on':'')+
  btn('logs','Logs',showLog?'on':'')
  if(page==='Orchestrator'){
@@ -80,18 +92,18 @@ function render(){
  }
  $('aside').innerHTML=left
  $('section').innerHTML=center
- $('article').innerHTML=right
+ $('article').innerHTML=panel==='budget'?budgetPanel():right
  const entries=logTab==='Execution log'?logs:logTab==='Audit log'?audit:runs.map(r=>r.time+' · '+r.output)
  $('footer').innerHTML=group(['Execution log','Evidence','Audit log'],'l',logTab)+'<pre>'+esc(entries.slice(0,3).join('\n')||'No entries yet.')+'</pre>'
- $('#status').textContent='●　Local sandbox　 /　 '+(busy?'Working…':ready?'Skill ready':'Execution blocked')+'　 /　 Desktop 0.3'
+ $('#status').textContent='●　Local sandbox　 /　 '+(busy?'Working…':ready?'Skill ready':'Execution blocked')+'　 /　 Desktop 0.3.1'
 }
 document.oninput=e=>{if(e.target.tagName==='TEXTAREA')input=e.target.value}
 document.onclick=async e=>{
  const op=e.target.closest('button')?.dataset.op
  if(!op||busy)return
- if(op==='left'||op==='right'){panel=panel===op?'':op;render();return}
+ if(op==='budget'||op==='left'||op==='right'){panel=panel===op?'':op;render();return}
  if(op==='logs'){showLog=!showLog;render();return}
- if(/^(p|t|r)/.test(op)||op==='reuse')panel=''
+ if(/^(p|t|r)/.test(op)||op==='reuse'||op==='review')panel=''
  if(/^[nsa]\d$/.test(op))panel='right'
  const i=Number(op.slice(1))
  const note=(msg,security=false)=>{const entry=new Date().toLocaleTimeString()+'　'+msg;logs.unshift(entry);if(security)audit.unshift(entry);logTab='Execution log'}

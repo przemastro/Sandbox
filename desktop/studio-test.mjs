@@ -14,6 +14,13 @@ test('studio renders six screens and blocks unapproved runs',async()=>{
  assert.equal(dom.aside.hidden,true)
  assert.equal(dom.article.hidden,true)
  assert.equal(dom.footer.hidden,true)
+ const tools=dom['#tools'].innerHTML
+ for(const metric of ['$0 / $5.00','Skills 0/1','Links 0/3','Runs 0'])assert.ok(tools.includes(metric))
+ await click('budget')
+ assert.equal(dom.article.hidden,false)
+ for(const limit of ['$0.25','$1.00','$5.00','Provider balance unavailable'])assert.ok(dom.article.innerHTML.includes(limit))
+ await click('budget')
+ assert.equal(dom.article.hidden,true)
  await click('left')
  assert.equal(dom.aside.hidden,false)
  await click('n1')
