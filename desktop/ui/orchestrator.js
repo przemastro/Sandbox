@@ -77,7 +77,7 @@ installStop(async()=>{})
 const unavailable=async()=>{throw Error('Desktop adapter not installed')}
 workflow({
  removeSource:source=>confirmDeletion('Remove repository?',source.name+' · Remove this source from the local list?',()=>setSources(state.sources.filter(s=>s!==source))),
- sources:()=>state.sources,connected:()=>false,command:unavailable,
+ desktop:true,sources:()=>state.sources,connected:()=>Boolean($('android-native-app').dataset.serial&&$('android-native-app').value),command:unavailable,
  target:$('android-native-app'),feedback:$('android-exploration-feedback'),
  report:()=>null,start:unavailable,stop:unavailable,download:unavailable
 })

@@ -1,3 +1,4 @@
+import {localMap} from './local-map.js'
 import {audit} from './security-audit.js';
 import {githubRequest,listRepos} from './network-policy.js';
 import {missionController,requireRunning,withPhone,stopped} from './safety-stop.js';
@@ -65,6 +66,7 @@ export function modelHeaders(value){
 }
 export function workflow(bridge){
  const $=id=>document.getElementById(id),root=$('workflow');
+ const desktopMap=bridge.desktop&&localMap(bridge.target,()=>draw(),()=>openConnection('android-card'));
  $('openai-connection').insertAdjacentHTML('beforebegin',`<details id="skill-settings" class="panel source-editor"><summary>GitHub · application repository</summary>
  <div class="repo-settings-body">
  <label>Project repository URL<input type="text" inputmode="url" autocapitalize="none" spellcheck="false" id="app-url" placeholder="https://github.com/owner/project"></label>
@@ -443,6 +445,7 @@ export function workflow(bridge){
   return {meta,code};
  }
  async function refreshMapGate(){
+  if(bridge.desktop)return;
   const epoch=++mapEpoch;
   mapMeta=null;mapIssue='Checking App Inspector…';
   try{
@@ -765,6 +768,7 @@ export function workflow(bridge){
  $('budget-form').addEventListener('submit',()=>{if(!starting)launchTicket=null});
 
  function prepareLaunch(target){
+  if(bridge.desktop)return;
   if(launchTicket?.target===target)return;
   const entry={target};launchTicket=entry;
   bridge.command('select-app',{packageName:target}).then(selected=>{
@@ -934,6 +938,13 @@ export function workflow(bridge){
    tab.append(({stories:'Stories',map:'Map',gherkin:'Gherkin',plan:'Chat',custom:'Workflow'})[tab.dataset.mode]);
   }
   root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(['map','plan','custom'].includes(b.dataset.mode)&&!busy&&!extra.running()&&!custom.running()){mode=b.dataset.mode;if(mode==='map')void refreshMapGate();draw()}});
+  if(bridge.desktop&&maps){
+   custom.show(false);extra.show('');
+   root.querySelectorAll(':scope > :not(.wf-top), .wf-top > :not(.wf-tabs,.mission-mode-title)').forEach(el=>el.remove());
+   desktopMap(root);
+   return;
+  }
+  if(bridge.desktop&&connected)root.querySelector('.mission-mode-title p').textContent+=' · '+bridge.target.dataset.serial+' · '+target;
   if(!hasSources(bridge.sources())&&!step&&['map','plan'].includes(mode)){
    custom.show(false);extra.show('');
    root.querySelectorAll(':scope > :not(.wf-top), .wf-top > :not(.wf-tabs,.mission-mode-title)').forEach(el=>el.remove());
@@ -1142,7 +1153,7 @@ export function workflow(bridge){
  let last='';
  function sync(){
   if(!bridge.connected()||launchTicket?.target!==bridge.target.value)launchTicket=null;
-  const key=[bridge.connected(),bridge.target.value,bridge.report()?.status].join('/');
+  const key=[bridge.connected(),bridge.target.dataset?.serial,bridge.target.value,bridge.report()?.status].join('/');
   if(last!==key){last=key;if(!busy)draw()}
   else if(mode==='map')draw();
  }
@@ -1214,7 +1225,7 @@ export function workflow(bridge){
   }catch{progress.notice('Could not restore the Android result. Check History or Resume before retrying.')}
  }
  check();
- if(!hasSources(bridge.sources())&&location.hash==='#run')openConnection('repos-panel',false);
+ if(!bridge.desktop&&!hasSources(bridge.sources())&&location.hash==='#run')openConnection('repos-panel',false);
 }
 
 export function bridgeFinishStatus(data){

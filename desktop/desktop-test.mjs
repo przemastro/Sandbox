@@ -176,3 +176,40 @@ test('authorized locked phone cannot inspect',async()=>{
  assert.deepEqual(await android.adapter('inspect','x',fake(true)),{screen:'Locked',nodes:null,apps:[]})
  assert.deepEqual(await android.adapter('inspect','x',fake(false)),{screen:'Unlocked',nodes:1,apps:['com.test']})
 })
+import {localMap} from './ui/local-map.js'
+test('Missions retains target and groups A B A across redraws',async t=>{
+ const target=Object.assign(new EventTarget(),{dataset:{serial:'X'},value:'pl.asqo.trails'})
+ const element=()=>({children:[],append(el){this.children.push(el)},setAttribute(){}})
+ const calls=[]
+ globalThis.document={createElement:element}
+ globalThis.desktopHost={android:async(...args)=>{calls.push(args);return {id:['a','b','a'][calls.length-1],nodes:4,controls:2}}}
+ t.after(()=>{delete globalThis.document;delete globalThis.desktopHost})
+ let panel
+ const draw=()=>render({append(el){panel=el}})
+ const render=localMap(target,draw,()=>{})
+ const find=label=>panel.children.find(el=>el.textContent===label)
+ draw()
+ for(const name of ['Start','Capture','Capture','Finish']){await find(name).onclick();draw()}
+ assert.ok(find('2 distinct views · 3 observations'))
+ assert.deepEqual(calls,['launch','capture','capture'].map(op=>[op,'X',target.value]))
+ target.dataset.serial='Y'
+ target.dispatchEvent(new Event('change'))
+ draw()
+ assert.ok(find('Start'))
+ assert.ok(!find('Finish'))
+})
+test('local launch and capture require installed foreground package',async()=>{
+ let focus='com.test'
+ const adb=async args=>{
+  const cmd=args.join(' ')
+  if(cmd.endsWith('dumpsys window'))return 'mCurrentFocus=Window{123 u0 '+focus+'/.Main}'
+  if(cmd.includes('exec-out cat'))return '<hierarchy><node package="com.test" clickable="true" text="private"/></hierarchy>'
+  return fake(false)(args)
+ }
+ const r=await android.adapter('launch','x',adb,'com.test')
+ assert.equal(r.controls,1)
+ assert.ok(!JSON.stringify(r).includes('private'))
+ await assert.rejects(android.adapter('launch','x',adb,'com.other'),/unavailable/)
+ focus='com.other'
+ await assert.rejects(android.adapter('capture','x',adb,'com.test'),/selected app/)
+})

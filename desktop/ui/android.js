@@ -25,7 +25,6 @@ export function installAndroid(){
   detail?.remove()
   if(active===row){active=null;return}
   active=row
-  select()
   detail=make('tr')
   row.after(detail)
   const cell=detail.insertCell()
@@ -56,11 +55,11 @@ export function installAndroid(){
   refresh.disabled=true
   rows.replaceChildren()
   active=null
-  select()
   status.textContent='Finding ADB…'
   path.textContent=''
   try{
    const result=await check('list')
+   if(target.value&&!result.rows.some(d=>d.state==="device"&&d.serial===target.dataset.serial))select()
    status.textContent=result.version+' · '+(result.rows.length?result.rows.length+' detected':'No devices · connect USB or start emulator')
    path.textContent=result.path
    for(const d of result.rows){

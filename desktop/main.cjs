@@ -38,10 +38,10 @@ app.on('window-all-closed',()=>app.quit());
 
 const {adapter}=require('./android.cjs')
 let checking=false
-ipcMain.handle('android:check',async(event,op,serial)=>{
+ipcMain.handle('android:check',async(event,op,serial,pkg)=>{
  const frame=event.senderFrame
  if(process.argv.includes('--demo')||!frame||event.sender!==win?.webContents||frame!==event.sender.mainFrame||resource(frame.url)!=='index.html')throw Error('Android access denied')
  if(checking)throw Error('Check in progress')
  checking=true
- try{return await adapter(op,serial)}finally{checking=false}
+ try{return await adapter(op,serial,undefined,pkg)}finally{checking=false}
 })

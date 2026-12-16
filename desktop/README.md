@@ -1,4 +1,4 @@
-# QA Assistant Desktop 1.0 RC 6
+# QA Assistant Desktop 1.0 RC 7
 
 W katalogu desktop uruchom npm test i npm start. Użyj zatwierdzonego środowiska Electron. Jeżeli masz już node_modules z poprzedniej wersji, kod nie wymaga nowych zależności. Start.command weryfikuje sumy i uruchamia lokalny Electron.app w trybie offline. Wersja RC wymaga sprawdzenia na macOS i urządzeniu testowym. Używaj danych syntetycznych.
 
@@ -13,7 +13,7 @@ W katalogu desktop uruchom npm test i npm start. Użyj zatwierdzonego środowisk
 
 1. Sources → Verify. Sprawdź normalize-text, zatwierdź po PASS. W Missions → Workflow builder dodaj Load JSON z wartością "  Test   QA  ", Human decision i normalize-text. Po akceptacji sprawdź wynik Test QA w historii.
 2. W trybie connected w Sources dodaj repozytorium skilli. Sprawdź rewizję, źródła i kwarantannę. W Credentials odblokuj lokalny sejf hasłem. W Models zapisz limity. Proponowane wartości to 0,25 USD na misję, 1 USD dziennie i 5 USD miesięcznie. Do zapisu pierwszych limitów AI jest wstrzymane. Licznik tokenów dotyczy raportowanych wywołań bieżącej sesji, budżet jest lokalnym oszacowaniem. Denied obejmuje zachowane zdarzenia DENY.
-3. Adapters → Android (automatyczne wykrywanie, Refresh ponawia skan). Wybierz autoryzowany telefon lub emulator i rozwiń wiersz. Wymagane ADB w PATH, ANDROID_HOME lub ~/Library/Android/sdk/platform-tools. Odblokuj ekran i potwierdź debugowanie USB. Diagnostyka działa lokalnie również w npm start. UI Automator odczytuje bieżącą hierarchię i zwraca liczbę elementów. Wybór pakietu ustawia kontekst sesji. Automatyczne wykonywanie misji, iOS i Web pozostają niedostępne.
+3. Adapters → Android (automatyczne wykrywanie, Refresh ponawia skan). Wybierz autoryzowany telefon lub emulator i rozwiń wiersz. Wymagane ADB w PATH, ANDROID_HOME lub ~/Library/Android/sdk/platform-tools. Odblokuj ekran i potwierdź debugowanie USB. Diagnostyka działa lokalnie również w npm start. UI Automator odczytuje bieżącą hierarchię i zwraca liczbę elementów. Wybór pakietu ustawia kontekst sesji. Po Select otwórz Missions → Map application. Start uruchamia aplikację lokalnie i odczytuje pierwszy ekran. Po ręcznej zmianie ekranu kliknij Capture, wróć i ponów Capture. Finish kończy sesję. Mapa w pamięci porównuje strukturę kontrolek bez tekstów, więc podobne ekrany mogą się zlewać. Zmiana celu lub zamknięcie okna usuwa mapę. Automatyczne wykonywanie misji, iOS i Web pozostają niedostępne.
 4. Mission Chat i Workflow builder korzystają ze wspólnej logiki webowej. Sprawdź bramki, Stop all, Resume i historię. Maintenance i historia zawierają przegląd wyników, snapshoty, audyt, ocenę skilli oraz przegląd Lessons Learned.
 
 Nie instaluj PWA. Sejf korzysta z hasła. Integracja z Keychain i biometria nie są częścią tej wersji.

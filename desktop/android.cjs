@@ -35,8 +35,8 @@ function devices(raw){
    type:emulator?'Emulator':'Unknown',link:emulator?'Local':/\busb:/.test(line)?'USB':serial.includes(':')||serial.includes('_adb-tls')?'Network':'—'}]
  })
 }
-async function adapter(op,serial,adb){
- if(!['list','inspect'].includes(op))throw Error('Unsupported device action')
+async function adapter(op,serial,adb,pkg){
+ if(!['list','inspect','launch','capture'].includes(op))throw Error('Unsupported device action')
  const local=adb?null:await discover()
  if(local)adb=args=>run(local.file,args)
  const version=local?.version||await adb(['version'])
@@ -61,6 +61,20 @@ async function adapter(op,serial,adb){
  const screen=lock?'Locked':/mWakefulness=(Asleep|Dozing)|state=OFF/.test(power)?'Off':unlocked&&/mWakefulness=Awake|state=ON/.test(power)?'Unlocked':'Unknown'
  if(screen!=='Unlocked')return {screen,apps:[],nodes:null}
  const apps=(await shell(serial,'pm','list','packages','--user','current')).split(/\r?\n/).filter(x=>/^package:[\w.]+$/.test(x)).map(x=>x.slice(8)).sort()
+ const mapping=op!=='inspect'
+ async function foreground(){
+  const output=await shell(serial,'dumpsys','window')
+  if(output.match(/mCurrentFocus=Window\{[^\n}]*?\s([\w.]+)\//)?.[1]!==pkg)
+   throw Error('Open the selected app on the phone and retry')
+ }
+ if(mapping){
+  if(typeof pkg!=='string'||!/^[a-zA-Z]\w*(?:\.\w+)+$/.test(pkg)||!apps.includes(pkg))throw Error('Selected package unavailable')
+  if(op==='launch'){
+   const result=await shell(serial,'am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p',pkg)
+   if(/^Error/m.test(result))throw Error('Cannot launch selected package')
+  }
+  await foreground()
+ }
  let nodes=null
  try{
   const file='/data/local/tmp/qa-'+require('node:crypto').randomUUID()+'.xml'
@@ -70,7 +84,15 @@ async function adapter(op,serial,adb){
    xml=await adb(['-s',serial,'exec-out','cat',file])
   }finally{await shell(serial,'rm','-f',file)}
   if(xml.includes('</hierarchy>'))nodes=xml.match(/<node\b/g)?.length||null
- }catch{}
+  if(mapping){
+   await foreground()
+   const tags=(xml.match(/<node\b[^>]*>/g)||[]).filter(tag=>tag.includes(' package="'+pkg+'"'))
+   if(!nodes||!tags.length)throw Error('No UI hierarchy for the selected app')
+   const shape=tags.map(tag=>tag.match(/ (?:resource-id|class|clickable|scrollable|checkable|index)="[^"]*"/g))
+   const id=require('node:crypto').createHash('sha256').update(JSON.stringify(shape)).digest('hex')
+   return {id,nodes:tags.length,controls:tags.filter(t=>/ (?:clickable|checkable|scrollable)="true"/.test(t)).length}
+  }
+ }catch(e){if(mapping)throw e}
  return {screen,apps,nodes}
 }
 module.exports={adapter,devices,candidates,discover}
