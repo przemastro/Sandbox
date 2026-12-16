@@ -113,9 +113,10 @@ export function installAudit(confirmDeletion){
   const n=++seq,result=await log.read();
   if(n!==seq)return;
   rows=result.rows;failed=result.failed;render();
+  status.dataset.denied=failed?'—':String(rows.filter(e=>e.decision==='DENY').length);
  }
  function schedule(){
-  if(!panel.open||timer)return;
+  if(timer)return;
   timer=setTimeout(()=>{timer=null;void refresh()},350);
  }
  changed=error=>{

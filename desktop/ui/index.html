@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1120">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="QA Orchestrator">
 <meta name="description" content="A neutral control center for QA tasks, connected adapters, and session evidence.">
 <title>QA Orchestrator</title>
 
@@ -44,10 +41,9 @@
       <path d="m278 66 7 7 15-16" stroke="#66efcb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
      </svg>
      <div class="page-copy"><h1 id="page-title">QA Assistant</h1><p id="page-subtitle">I handle the testing. You approve the important calls.</p><div class="quick-state"><span id="quick-android"></span><span id="quick-sources"></span></div></div>
-      <button id="pwa-install" class="primary install-button" type="button"><span aria-hidden="true">↓</span><span>Install app</span></button>
     </header>
 
-    <aside class="offline-notice"><strong>Desktop · Offline preview</strong> Local demo only · AI, devices and external repositories unavailable.
+    <aside class="offline-notice"><strong>Offline</strong> Local workflows only. For adapters and external services use npm run connected.
  <details><summary>Try a local workflow</summary>Connections → Sources → Review skills. Validate and approve normalize-text. In Workflow add Load JSON with <code>"  Test   QA  "</code>, Human decision, then normalize-text. Expected result: Test QA. Use synthetic data only.</details></aside><div id="qa-safety" role="group" aria-label="Emergency controls">
       <span id="qa-stop-state" role="status">Mission controls</span>
       <button id="qa-stop-all" type="button" disabled>Stop all</button>
@@ -58,7 +54,6 @@
 
     <section id="connections" class="shell-page" hidden>
       <div class="local-bar"><strong>On this device</strong><button class="secondary" id="more-tools" aria-expanded="false">More tools</button></div>
-      <details class="panel history-extra" id="android-local"><summary>QA Local · Android app</summary><p>Android 11+ · Test build. Local history, checkpoints and spending limits are separate from this PWA. GitHub and OpenAI need internet. Set limits before use.</p><div class="local-bar"><a href="downloads/qa-local.apk" download>Download APK</a><a href="downloads/qa-local-source.zip" download>Android Studio project</a></div></details>
       <div class="connection-tabs" role="tablist" aria-label="Connection type"><button type="button" id="tab-android-card" role="tab" aria-controls="android-card" aria-selected="true" tabindex="0">Android</button>
 <button type="button" id="tab-browser-card" role="tab" aria-controls="browser-card" aria-selected="false" tabindex="-1">Browser</button>
 <button type="button" id="tab-ios-card" role="tab" aria-controls="ios-card" aria-selected="false" tabindex="-1">iOS</button>
@@ -82,7 +77,7 @@
             <div id="android-exploration-steps" class="android-exploration-steps"></div>
             <div id="android-exploration-screens" class="android-exploration-screens"></div>
           </section>
-          <details class="adapter-setup"><summary>Android Bridge setup</summary><ol><li><a href="/downloads/android-bridge-source.zip" download>Download Android Bridge 1.1.0 sources</a> and open it in Android Studio.</li><li>Install it on the phone, enable its accessibility service, and start the Bridge service.</li><li>Enter the six-digit pairing code shown in the Android Bridge app.</li></ol></details>
+          <details class="adapter-setup"><summary>Android Bridge setup</summary><p>Install the desktop-compatible Android Bridge from this branch. Start the bridge and connect the phone via USB. Forward its local port with <code>adb forward tcp:47831 tcp:47831</code>. Run Desktop with <code>npm run connected</code> and enter the six-digit pairing code. Remove forwarding when finished with <code>adb forward --remove tcp:47831</code>.</p></details>
           <div class="log-wrap"><div class="preview-heading"><strong>Adapter log</strong><button class="text-button" data-clear-log="android" type="button">Clear</button></div><ol id="android-log" class="adapter-log"><li class="empty-state">No adapter events yet.</li></ol></div>
         </article>
         <article class="panel adapter-card" id="browser-card" role="tabpanel" aria-labelledby="tab-browser-card" hidden>
@@ -105,7 +100,7 @@
       <section id="repos-panel" role="tabpanel" aria-labelledby="tab-repos-panel" hidden class="shell-page">
         <details class="panel mission-sources" open>
           <summary>Mission sources</summary>
-          <p>Bundled demo · Review the exact revision before use.</p><button id="local-demo" class="secondary">Restore demo source</button>
+          <p>Review each pinned revision before use. The bundled demo works offline.</p><button id="local-demo" class="secondary">Restore demo source</button>
           <p id="github-source-usage" class="sources-description" role="status">GitHub API · Unlock a saved GitHub token in Credential Vault for authenticated requests. Source reads are anonymous otherwise.</p>
           <div id="source-list" class="source-list" role="list" aria-label="Connected repositories"></div>
           <div id="source-review">
@@ -202,7 +197,6 @@
       <details class="panel history-extra" id="audit-panel">
         <summary>Security Audit Log <span id="audit-warning" hidden>· Storage unavailable</span></summary>
         <div class="audit-body">
-          <a href="/downloads/security-regression.html" target="_blank" rel="noopener">View release security regression report</a>
           <p>Stored in this browser only. Up to 1,000 events for 30 days. ALLOW records permission, not execution. Clearing run history keeps this log.</p>
           <div class="audit-filters">
             <label>Area<select id="audit-area"><option value="">All areas</option><option value="android">Android</option><option value="browser">Browser</option><option value="mission">Mission</option><option value="network">Network</option><option value="safety">Emergency controls</option><option value="skills">Skills</option><option value="lessons">Lessons Learned</option><option value="vault">Vault</option><option value="unknown">Unknown</option></select></label>
@@ -225,17 +219,11 @@
 
   </main>
 </div>
-<nav class="mobile-nav" aria-label="Mobile navigation">
-  <a href="#run" aria-current="page" aria-label="QA Assistant"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h16v16H4z M9 8l6 4-6 4z"/></svg><span class="nav-label">Mission</span></a>
-  <a href="#connections" aria-label="Connections"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 10v3 M6 16v-3h12v3"/></svg><span class="nav-label">Connect</span></a>
-  <a href="#history" aria-label="History"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"/></svg><span class="nav-label">History</span></a>
-  <a href="#maintenance" aria-label="Maintenance"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"/></svg><span class="nav-label">Maintain</span></a>
-</nav>
+
 <dialog id="delete-confirm" aria-labelledby="delete-title" aria-describedby="delete-description"><form method="dialog">
   <h2 id="delete-title">Delete run?</h2><p id="delete-description"></p>
   <div class="delete-actions"><button class="secondary" value="cancel" autofocus>Cancel</button><button class="delete-action" value="delete">Delete</button></div>
 </form></dialog>
-<div id="pwa-install-help" class="pwa-install-help" role="region" aria-label="Installation help" hidden></div>
 <aside hidden role="alert" id="budget-alert"></aside>
 </body>
 </html>

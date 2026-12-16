@@ -276,6 +276,7 @@ async function runModelTask(request, rememberProfile, correction) {
   try{
     let hold;
     async function attempt(model){
+      if(globalThis.desktopHost&&!desktopHost.connected)throw Error('Desktop offline. Use npm run connected.')
       args.body.model=model;
       try{hold=await reserveBudget(mission,args.body)}catch(e){
        if(e.budget)throw e;
@@ -313,6 +314,7 @@ async function runModelTask(request, rememberProfile, correction) {
     await settleBudget(hold,usage);
     try{await verifyLessonContext(context)}catch{return reply({error:'Lesson approval changed. Create a new plan.'},409)}
     if(usage && ['prompt_tokens','completion_tokens','total_tokens'].every(k=>Number.isSafeInteger(usage[k])&&usage[k]>=0)){
+      if(globalThis.desktopHost)window.dispatchEvent(new CustomEvent('qa-usage',{detail:{model:hold.model,total:usage.total_tokens}}))
       meta.usage={cached:usage.prompt_tokens_details?.cached_tokens||0,input:usage.prompt_tokens,output:usage.completion_tokens,total:usage.total_tokens};
     }
     if(!message)return reply({...meta,error:'OpenAI returned no completion message.'},502);

@@ -24,6 +24,7 @@ function secure(url,method,token,{signal,body}={}){
 const artifact=/^contents\/(?:qa\/(?:runs(?:\/[a-f0-9-]{36})?|maps)\/[\w.-]+\.json|qa\/features\/[\w.-]+\.feature|qa\/knowledge\/[\w.-]+\.md|skills\/[\w-][\w.-]*\/lessons\/[\w.-]+\.md)$/;
 export function githubRequest(repo,token,url,options={}){
  const method=options.method??'GET';
+ if(method==='PUT'&&globalThis.desktopHost&&!desktopHost.publish){audit('network','github-write','DENY','policy');throw Error('GitHub writes disabled. Use npm run publish-qa for approved QA repositories.')}
  if(!validRepo(repo)||typeof url!=='string')deny();
  const root='https://api.github.com/repos/'+repo;
  if(url===root&&method==='GET')return secure(root,method,token,options);

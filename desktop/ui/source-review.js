@@ -22,6 +22,7 @@ export function sourceReview(sources,workflow){
  }
  function draw(){
   const rows=reviewStates(all),q=$('search').value.toLowerCase().trim(),filter=$('filter').value;
+  list.dataset.approved=rows.filter(r=>r.status==='approved').length;
   list.replaceChildren();
   $('summary').textContent=rows.length+' skills · '+rows.filter(r=>!r.reviewed).length+' unreviewed · '+rows.filter(r=>r.status==='held').length+' quarantined · '+rows.filter(r=>r.status==='approved').length+' approved · '+rows.filter(r=>r.status==='rejected').length+' rejected';
   for(const {skill:s,status,reviewed,updated} of rows){

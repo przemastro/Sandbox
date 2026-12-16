@@ -541,6 +541,7 @@ if(state.androidExploration?.status==='running')void refreshAndroidExploration()
 installAudit(confirmDeletion);
 installLessonReview();
 installStop(async()=>{
+  if(state.browserSessionId){const id=state.browserSessionId;state.browserSessionId='';renderBrowserPreview();void browserCommand('finish',{id,persisted:0}).catch(()=>{})}
   if(androidBridgeConnected()&&(manualLease||state.androidExploration?.status==='running'))await stopAndroidExploration();
 });
 workflow({

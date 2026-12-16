@@ -19,7 +19,7 @@ function allowedRequest({url,method,resourceType},connected){
   if(u.hostname==='api.openai.com')return u.pathname==='/v1/chat/completions'&&!u.search&&['OPTIONS','POST'].includes(method)
   if(u.hostname==='raw.githubusercontent.com')return ['OPTIONS','GET'].includes(method)
   if(u.hostname==='api.github.com'){
-   if(method==='PUT')return /^\/repos\/[^/]+\/[^/]+\/contents\/(qa\/(runs|maps|features|knowledge)\/|skills\/[\w.-]+\/lessons\/)/.test(u.pathname)
+   if(method==='PUT')return connected==='publish'&& /^\/repos\/[^/]+\/[^/]+\/contents\/(qa\/(runs|maps|features|knowledge)\/|skills\/[\w.-]+\/lessons\/)/.test(u.pathname)
    return ['OPTIONS','GET'].includes(method)&&(/^\/repos\//.test(u.pathname)||u.pathname==='/user/repos')
   }
  }catch{}

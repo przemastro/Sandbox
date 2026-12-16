@@ -28,7 +28,7 @@ if(panel?.elements){
    current=state.missionId;
    const warnings=[];
    for(const s of state.scopes){
-    if(!initialized||save)fields[s.name].value=s.limit??'';
+    if(!initialized||save)fields[s.name].value=state.configured?(s.limit??''):({mission:'0.25',daily:'1',monthly:'5'})[s.name];
     const bar=document.getElementById('budget-'+s.name),info=document.getElementById('spent-'+s.name);
     const pct=s.limit===null?0:s.limit===0?100:100*s.spent/s.limit;
     bar.hidden=s.limit===null;bar.value=Math.min(100,pct);

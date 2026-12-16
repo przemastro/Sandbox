@@ -34,3 +34,12 @@ body .sidebar nav a[aria-current]{background:#282f50;color:#b4bdff;border-color:
 .offline-notice details{margin:0;display:inline-block}
 body:not(.connected) :is(.source-editor,#github-source-usage){display:none!important}
 .connected .offline-notice{display:none}
+#vault-device,#vault-enrol{display:none!important}
+#desk #qa-safety{position:sticky;right:0;background:#1a1d29}
+@media(max-width:1250px){
+ #desk{gap:4px;padding:0 6px}
+ #desk button{font-size:11px;padding:3px 5px}
+ #desk strong{font-size:12px}
+ #desk #qa-stop-state{display:none}
+ #desk progress{width:34px}
+}
