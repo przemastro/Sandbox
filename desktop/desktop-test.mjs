@@ -182,7 +182,8 @@ test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  const element=()=>({children:[],append(el){this.children.push(el)},setAttribute(){}})
  const moves=[]
  globalThis.document={createElement:element}
- globalThis.confirm=()=>true
+ let approved=false,prompt
+ globalThis.confirm=msg=>{prompt=msg;return true}
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:(_,opts,fn)=>fn(true)}})
  globalThis.desktopHost={connected:false,android:async(op,s,p,move)=>{
   assert.equal(s,'X');assert.equal(p,target.value)
@@ -192,7 +193,11 @@ test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  t.after(()=>{delete globalThis.document;delete globalThis.desktopHost;delete globalThis.confirm;delete navigator.locks})
  let panel
  const draw=()=>render({append(el){panel=el}})
- const render=localMap(target,draw,()=>{},async r=>['tap 1','back','stop'][r.previous.length])
+ const render=localMap(target,draw,()=>{},async(r,c,s,id,skill)=>{
+  assert.equal(skill.instructions,'from Sources')
+  return ['tap 1','back','stop'][r.previous.length]
+ },async()=>({meta:{repo:'test',name:'app-inspector',version:'1.1.0',revision:'a'.repeat(40),instructions:'from Sources'},
+ guard(){if(!approved)throw Error('Quarantined')},execute:(pkg,device)=>device('explore',pkg)}))
  const all=el=>[el,...el.children.flatMap(all)]
  const find=label=>all(panel).find(el=>el.textContent===label)
  draw()
@@ -201,6 +206,12 @@ test('Missions uses model actions, pauses offline and groups A B A',async t=>{
  assert.ok(find('Paused'))
  desktopHost.connected=true
  await find('Resume').onclick()
+ assert.ok(find('Quarantined'))
+ assert.equal(prompt,undefined)
+ assert.deepEqual(moves,[])
+ approved=true
+ await find('Resume').onclick()
+ assert.match(prompt,/app-inspector v1.1.0 @aaaaaaaaaa/)
  assert.ok(find('2 distinct views · 3 observations'))
  assert.deepEqual(moves,['tap 1','back'])
  target.dataset.serial='Y'

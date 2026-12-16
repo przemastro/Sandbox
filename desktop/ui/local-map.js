@@ -1,11 +1,12 @@
 import {missionController,stopped,withPhone} from './safety-stop.js'
 
-export function localMap(target,redraw,open,decide){
+export function localMap(target,redraw,open,decide,resolveInspector){
  let path=[],steps=[],calls=[],pending=false,error='',finished=false,controller,id,detail
+ let pin,ref,report
  const limit=20
  function reset(){
   controller?.abort()
-  path=[];steps=[];calls=[];error='';finished=false;detail=null;id=null
+  path=[];steps=[];calls=[];error='';finished=false;detail=null;id=null;pin=ref=report=null
  }
  target.addEventListener('change',()=>{reset();redraw()})
  function remember(result){
@@ -35,17 +36,27 @@ export function localMap(target,redraw,open,decide){
      check();remember(first);redraw()
     }
     if(!desktopHost.connected)throw Error('Model offline · restart with npm run connected')
-    if(!confirm('Map '+pkg+' on '+serial+'? OpenAI will receive visible navigation labels and action history. Allow up to '+(limit-steps.length)+' automatic taps, scrolls or back actions. Use a test account.'))throw Error('Permission declined')
+    const {meta,guard,execute}=await resolveInspector()
+    check();guard(id)
+    const key=JSON.stringify([meta.repo,meta.name,meta.revision])
+    if(pin&&key!==pin)throw Error('App Inspector revision changed · reset mission')
+    pin=key
+    ref=meta.repo+'/'+meta.name+' v'+meta.version+' @'+meta.revision.slice(0,10)
+    redraw()
+    if(!confirm(ref+'\nMap '+pkg+' on '+serial+'? OpenAI will receive visible navigation labels and action history. Allow up to '+(limit-steps.length)+' automatic taps, scrolls or back actions. Use a test account.'))throw Error('Permission declined')
+    async function explore(){
     while(steps.length<limit){
      check()
      const view=await desktopHost.android('observe',serial,pkg)
      check()
      if(!view.token)throw Error('Unlock device and resume')
      if(path.length<=steps.length||path.at(-1).id!==view.id)remember(view)
-     redraw()
-     const action=await decide({choices:view.choices,scroll:view.scroll,previous:structuredClone(steps)},calls,AbortSignal.any([signal,AbortSignal.timeout(70000)]),id)
+     path.at(-1).labels=view.choices.map(c=>c.label)
+     redraw();guard(id)
+     const action=await decide({choices:view.choices,scroll:view.scroll,previous:structuredClone(steps)},calls,AbortSignal.any([signal,AbortSignal.timeout(70000)]),id,meta)
      check()
-     if(action==='stop'){finished=true;return}
+     guard(id)
+     if(action==='stop')return
      const choice=view.choices.find(c=>action==='tap '+c.id)
      if(!choice&&!(action==='scroll'&&view.scroll)&&!(action==='back'&&steps.length))throw Error('Invalid model action')
      const result=await desktopHost.android('move',serial,pkg,{action,token:view.token})
@@ -56,9 +67,23 @@ export function localMap(target,redraw,open,decide){
     }
     check()
     const last=await desktopHost.android('capture',serial,pkg)
-    check();remember(last);finished=true
+    check();remember(last)
+    }
+    let used=false,complete=false
+    const output=await execute(pkg,async(op,arg)=>{
+     check();guard(id)
+     if(used||op!=='explore'||arg!==pkg)throw Error('Unexpected inspector request')
+     used=true
+     await explore()
+     check();guard(id);complete=true
+     return {packageName:pkg,runId:id,status:'completed',steps:structuredClone(steps),
+      screens:path.map((r,i)=>({screenNumber:i+1,window:pkg,nodes:(r.labels||[]).map(text=>({text}))}))}
+    },signal)
+    check();guard(id)
+    if(!complete||output?.packageName!==pkg||output.runId!==id||!Array.isArray(output.screens)||output.screens.length!==path.length)throw Error('Invalid inspector map')
+    report=output;finished=true
    })
-  }catch(e){if(id)error=signal.aborted?'Paused by operator':e.message}
+  }catch(e){if(id)error=signal.aborted?'Paused by operator':e.message;controller?.abort()}
   finally{controller=null;pending=false;redraw()}
  }
  function render(root){
@@ -72,7 +97,7 @@ export function localMap(target,redraw,open,decide){
    el.textContent=text;el.className=cls;parent.append(el);return el
   }
   const titles=['Connect device','Open application','Explore application','Application map']
-  const notes=[target.dataset.serial||'Choose an Android device',target.value||'Choose a package','App Inspector · '+(calls.at(-1)?.model||'Model')+' · '+steps.length+'/'+limit+' actions',new Set(path.map(r=>r.id)).size+' distinct views · '+path.length+' observations']
+  const notes=[target.dataset.serial||'Choose an Android device',target.value||'Choose a package',(ref||'App Inspector')+' · '+(calls.at(-1)?.model||'Model')+' · '+steps.length+'/'+limit+' actions',new Set(path.map(r=>r.id)).size+' distinct views · '+path.length+' observations']
   titles.forEach((name,i)=>{
    const status=i<stage||finished?'Done':i>stage?'Waiting':error?'Paused':pending?'Running':selected?'Ready':'Required'
    const b=make(track,'button','','wf-card '+(status==='Done'?'done':status==='Paused'?'blocked':''))
@@ -101,7 +126,7 @@ export function localMap(target,redraw,open,decide){
   if(path.length){
    make(panel,'h3',notes[3])
    const list=make(panel,'ol','')
-   for(const [i,r] of path.entries())make(list,'li','View '+r.view+' · '+r.nodes+' nodes · '+r.controls+' controls'+(steps[i]?' → '+(steps[i].label||steps[i].action):''))
+   for(const [i,r] of path.entries())make(list,'li','View '+r.view+' · '+r.nodes+' nodes · '+r.controls+' controls'+(report?.screens[i]?.labels?.length?' · '+report.screens[i].labels.join(', '):'')+(steps[i]?' → '+(steps[i].label||steps[i].action):''))
   }
  }
  render.running=()=>pending
