@@ -308,7 +308,7 @@ export function workflow(bridge){
   ${e.revision&&e.repo?`<a href="https://github.com/${escape(e.repo)}/blob/${escape(e.revision)}/skills/${escape(e.name)}/run.js" target="_blank" rel="noopener noreferrer">${escape(e.repo)} @ ${escape(e.revision.slice(0,8))}</a>`:e.manual?'Human decision':'Model review'}</div>`).join('')}</details>`;
  }
  let useMemory=false;
- let checks=[],step=0,selected=0,rows=[],html='',busy='',error='',mode='map',controller,appRev='',appOK=false,commit='',starting=false,startError='';
+ let checks=[],step=0,selected=0,rows=[],html='',busy='',error='',mode=bridge.desktop?'plan':'map',controller,appRev='',appOK=false,commit='',starting=false,startError='';
  const targetOK=()=>bridge.connected()&&Boolean(bridge.target.value);
  const route=$('model-route'), engine=$('model-engine');
  const journal=maintenance({root,settings:$('skill-settings'),project,write:app,modelSettings:()=>{

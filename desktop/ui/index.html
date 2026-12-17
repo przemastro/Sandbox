@@ -85,7 +85,7 @@
  <small id="github-source-usage"></small>
 </section>
       <section id="models-panel" hidden class="shell-page model-runtime-section">
-        <header class="console-heading"><h2>Model routing</h2><button type="button" class="secondary" id="manage-model-key">Open Vault</button></header>
+        <header class="console-heading"><button type="button" class="secondary" id="manage-model-key">Open Vault</button></header>
         <div class="routing-fields">
           <label class="routing-field">Provider
             <select id="model-engine"><option value="openai">OpenAI</option></select>
@@ -121,7 +121,7 @@
         </form>
       </section>
       <section id="credentials-panel" hidden>
-        <section class="panel"><div class="panel-head"><h2>Credential vault</h2></div>
+        <section class="panel">
           <div class="repo-settings-body credential-body"><fieldset id="vault-controls" class="vault-controls"><label id="vault-password-row">Vault passphrase<input type="password" id="vault-password"></label>
 <p>Lock clears active tokens. Public repositories and paired devices remain available. Encrypted on this device. A lost passphrase cannot be recovered. Saving an empty credential removes its saved value.</p>
 <label>Lock after leaving the app<select id="vault-delay"><option value="0">Immediately</option><option value="1">1 minute</option><option value="5">5 minutes</option></select></label><div class="repo-actions"><button type="button" class="primary" id="vault-open">Unlock vault</button><button type="button" class="secondary" id="vault-device" hidden>Unlock with device</button><button type="button" class="secondary" id="vault-enrol" hidden>Enable fingerprint / screen lock</button><button type="button" class="secondary" id="vault-remove" hidden>Disable device unlock</button><button type="button" class="primary" id="vault-save" hidden>Save credentials</button><button type="button" class="secondary" id="vault-lock" hidden>Lock</button></div><p role="status" id="vault-status"></p></fieldset>
@@ -144,14 +144,14 @@
       </details>
     </section>
     <section id="history" class="shell-page" hidden>
-      <section class="panel"><div class="panel-head"><h2>Run history</h2><button class="secondary" id="clear-runs" type="button" disabled>Clear run history</button></div><div class="history-tools"><input id="find-run" type="search" placeholder="Search runs, apps, builds…" aria-label="Search history"><select id="filter-run" aria-label="Filter results"><option value="">All results</option><option>Completed</option><option>Partial Coverage</option><option>Failed</option><option>Blocked</option><option>Inconclusive</option><option>Stopped</option></select></div><p id="run-stats"></p><div id="run-list" class="session-list"></div></section>
+      <section class="panel"><div class="panel-head"><button class="secondary" id="clear-runs" type="button" disabled>Clear run history</button></div><div class="history-tools"><input id="find-run" type="search" placeholder="Search runs, apps, builds…" aria-label="Search history"><select id="filter-run" aria-label="Filter results"><option value="">All results</option><option>Completed</option><option>Partial Coverage</option><option>Failed</option><option>Blocked</option><option>Inconclusive</option><option>Stopped</option></select></div><p id="run-stats"></p><div id="run-list" class="session-list"></div></section>
       
-<details class="panel history-extra"><summary>Testing & model usage</summary>      <section class="panel" aria-labelledby="usage-title"><h2 id="usage-title">Testing &amp; model usage</h2><div id="testing-usage">Metrics will appear after a recorded run.</div></section></details>
+<details class="panel history-extra"><summary>Testing & model usage</summary>      <section class="panel" aria-labelledby="usage-title"><h2 id="usage-title" hidden>Testing &amp; model usage</h2><div id="testing-usage">Metrics will appear after a recorded run.</div></section></details>
       <section id="session-detail" class="panel session-detail" hidden><div class="panel-head"><div><h2 id="detail-title">Session</h2><p id="detail-meta"></p></div><button id="delete-session" class="secondary" type="button">Delete session</button></div><div id="detail-body" class="session-detail-body"></div></section>
     </section>
 
-  <section class="shell-page" hidden id="audit"><details class="panel history-extra" id="audit-panel" open>
-        <summary>Security Audit Log <span id="audit-warning" hidden>· Storage unavailable</span></summary>
+  <section class="shell-page" hidden id="audit"><details class="panel history-extra" id="audit-panel" aria-label="Security Audit Log" open>
+        <summary hidden>Security Audit Log</summary><span id="audit-warning" role="status" hidden>Storage unavailable</span>
         <div class="audit-body">
           <p>Local security decisions · 1,000 events max · 30 days. ALLOW grants permission. Blocked shows only DENY. STOP records a stop request.</p>
           <div class="audit-filters">

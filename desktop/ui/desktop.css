@@ -244,3 +244,5 @@ body main :is(#history,#maintenance) details.history-extra>summary{
 #adapter-list [hidden]{display:none!important}
 #adapter-list :is(#browser-card,#ios-card){padding:8px;background:var(--well);border:0}
 #adapter-list :is(#browser-card,#ios-card) p{margin:4px 0}
+
+body main #models-panel .console-heading,body main #history>.panel:first-child>.panel-head{justify-content:flex-end}
