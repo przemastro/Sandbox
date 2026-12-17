@@ -31,8 +31,8 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
  <p id="feature-count" role="status"></p><ol id="suite-preview" aria-label="Selected scenarios"></ol><div id="suite-estimate"></div>
  <button class="primary" id="execute">Run on Android</button> <button class="secondary" id="cancel-suite" hidden>Stop</button>
  <div id="results" role="status"></div></section>
- <section data-page="plan"><div id="chat-log" role="log" aria-live="polite"></div>
- <div id="chat-actions"></div><div id="trust-review" aria-live="polite"></div><form id="chat-form"><label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" id="qa-context">Use QA knowledge</label><small>Share QA excerpts, skill lessons and matching run summaries with selected skills and OpenAI. Up to 6,000 characters per step.</small><label>Message<textarea id="chat-input" required maxlength="8000" rows="3" placeholder="What would you like to test?"></textarea></label>
+ <section data-page="plan"><div class="chat-policy"><span>Approved skills only</span><small>Review before execution</small></div><div id="chat-log" role="log" aria-live="polite"></div>
+ <div id="chat-actions"></div><div id="trust-review" aria-live="polite"></div><form id="chat-form"><label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" id="qa-context">Use QA knowledge</label><small>Share QA excerpts, skill lessons and matching run summaries with selected skills and OpenAI. Up to 6,000 characters per step.</small><label>Message<textarea id="chat-input" required maxlength="8000" rows="3" placeholder="Describe a test…   Enter to send · Shift + Enter for a new line"></textarea></label>
  <a href="#sources">Review skills in Sources</a><button class="primary" type="submit" id="chat-send">Send</button>  <button class="secondary" type="submit" id="plan-estimate">Estimate cost</button><button class="secondary" type="button" id="chat-clear">Clear</button><button type="button" class="secondary" id="trust-reset">Reset planning approvals</button></form><div id="planning-cost"></div><p id="chat-status" role="status"></p></section>`;
  const el=id=>host.querySelector('#'+id);
  let controller,refreshOffer,estimateSeq=0;
@@ -149,11 +149,12 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
  };
  function addMessage(role,text,results){
   const item=document.createElement('article'),title=document.createElement('strong'),body=document.createElement('div');
+  item.dataset.author=role==='You'?'user':role==='QA Assistant'?'assistant':'context'
   title.textContent=role;
   if(results?.length)body.innerHTML=results.map(resultView).join('');
   else if(/^\s*(Scenario:|Feature:)/.test(text))body.innerHTML=reading(text);
   else{body.textContent=text;body.style.whiteSpace='pre-wrap'}
-  item.append(title,body);el('chat-log').append(item);
+  item.append(title,body);el('chat-log').append(item);el('chat-log').scrollTop=el('chat-log').scrollHeight;
  }
  async function offerExecution(plan){
   const area=el('chat-actions'),w=definition();
@@ -169,6 +170,7 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
    const steps=inspect?[{use:name,input:'selected-app',output:'application-map'}]:w.steps;
    let skill;
    const code=await moduleFor({...(inspect?{}:w),steps,skills:[{name:repo,sha:source.revision}]},index,m=>skill=m);
+   if(skill.repo!==repo||skill.name!==name||skill.revision!==source.revision)throw Error('Skill revision mismatch. Request a new plan.');
    return {index,inspect,skill,code,output:steps[index].output};
   }));
   validateChatChain(steps);
@@ -236,10 +238,13 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
    try{
     if(bridge.target.value!==plan.target)throw Error('Target changed. Request a new plan.');
 if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
-    const verifyContext=()=>{if(plan.scope!==currentScope())throw Error('Mission context changed. Request a new plan.')};
+    const verifyContext=()=>{
+     quarantine.check(plan.skills)
+     if(plan.sources!==JSON.stringify(bridge.sources())||trust.pending(plan.skills).length)throw Error('Sources or approvals changed. Execution blocked.')
+     if(plan.scope!==currentScope())throw Error('Mission context changed. Request a new plan.')};
     for(const [,step] of missionSteps(steps,signal)){
      signal.throwIfAborted();if(plan.scope!==currentScope())throw Error('Mission context changed. Request a new plan.');
-     quarantine.check(plan.skills);
+     verifyContext();
      const {index,inspect,skill,code}=step;
      el('chat-status').textContent='Running · '+skill.name;
      audit('skills','execution','ALLOW','approved',{missionId:plan.id,revision:skill.revision});
@@ -292,12 +297,24 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
  async function present({prompt,id,start,target,skills,stories,featureRows,audit,useQA,record,snapshot,priorRuns,scope,heldCount=0},result,trees){
    const {answer,selected,status,missing}=result;
    if(!['ready','blocked','clarification'].includes(status)||typeof answer!=='string'||!Array.isArray(missing)||!Array.isArray(selected)||selected.some(id=>!skills.some(s=>s.id===id)))throw Error('The response references an unavailable skill. Please retry.');
-   const reply=status==='blocked'?'Task blocked. The available skills cannot complete this request.'+(missing.length?'\n\nMissing capabilities\n'+[...new Set(missing)].map(item=>'• '+item).join('\n'):'')+'\n\n'+(heldCount?heldCount+' '+(heldCount===1?'skill is':'skills are')+' in quarantine. Open Sources and check whether any of them cover the missing steps.':'Check Skill quarantine and Mission Sources for an existing skill before creating a new one.'):answer+(selected.length?'\n\nSkills: '+selected.join(', '):'');
+   if(status==='ready'&&(!selected.length||missing.length||new Set(selected).size!==selected.length||!Array.isArray(result.inputs)))throw Error('Incomplete skill coverage. Execution blocked.')
+   const polish=/[ąćęłńóśźż]|\b(przetestuj|zrob|sprawdz|uruchom|napisz|wykonaj|stworz|dodaj|pobierz|otworz|zmapuj|kliknij|czy|jak|mi|aplikacje)\b/i.test(prompt)
+   const gaps=[...new Set(missing)].map(x=>String(x).replace(/[\r\n]+/g,' ').slice(0,200))
+   const reply=status==='blocked'?
+    (polish?'Brak pełnego pokrycia. Żaden krok nie zostanie wykonany.':'Incomplete coverage. No steps will run.')+
+    (gaps.length?'\n\n'+(polish?'Proponuję utworzyć skill do obsługi:':'Suggested new skill capabilities:')+'\n• '+gaps.join('\n• '):'')+
+    (heldCount?'\n'+(polish?'Sprawdź też kwarantannę w Sources.':'Check quarantined skills in Sources.'):''):
+    answer+(selected.length?'\n\nSkills: '+selected.join(', '):'')
    addMessage('You',prompt);addMessage('QA Assistant',reply);turns.push({prompt,reply});
    el('chat-input').value='';el('chat-status').textContent='';
    saveRun(id,'Mission Chat',start,Date.now()-start,status==='blocked'?'Blocked':status==='clarification'?'Needs clarification':'Proposal ready',[result],{target,steps:skills.filter(s=>selected.includes(s.id)).map(s=>({name:s.id,version:s.version,revision:s.revision})),evidence:{prompt,reply,qaSources:audit}});
-   if(status==='ready'){try{quarantine.check(skills);await offerExecution({scope,memory:useQA?{trees,docs:JSON.parse(record).qaKnowledge||[],runs:priorRuns,query:prompt}:null,sources:snapshot,id,start,target,selected,skills,stories:stories.filter((_,i)=>result.inputs.includes("s"+i)),featureRows:featureRows.filter((_,i)=>result.inputs.includes("f"+i)),prompt,result,audit})}catch(e){el('chat-actions').replaceChildren();el('chat-status').textContent='Execution blocked · '+e.message;saveRun(id,'Mission Chat',start,Date.now()-start,'Blocked',[result],{target,error:e.message,evidence:{prompt,reply,qaSources:audit}})}}
+   if(status==='ready'){try{if(snapshot!==JSON.stringify(bridge.sources())||trust.pending(skills).length)throw Error('Sources or approvals changed. Request a new plan.');quarantine.check(skills);await offerExecution({scope,memory:useQA?{trees,docs:JSON.parse(record).qaKnowledge||[],runs:priorRuns,query:prompt}:null,sources:snapshot,id,start,target,selected,skills,stories:stories.filter((_,i)=>result.inputs.includes("s"+i)),featureRows:featureRows.filter((_,i)=>result.inputs.includes("f"+i)),prompt,result,audit})}catch(e){el('chat-actions').replaceChildren();el('chat-status').textContent='Execution blocked · '+e.message;saveRun(id,'Mission Chat',start,Date.now()-start,'Blocked',[result],{target,error:e.message,evidence:{prompt,reply,qaSources:audit}})}}
  }
+ el('chat-input').addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||event.shiftKey||event.isComposing||event.repeat)return
+  event.preventDefault()
+  if(!el('chat-send').disabled&&!controller)el('chat-form').requestSubmit(el('chat-send'))
+ })
  el('chat-form').onsubmit=async event=>{
   event.preventDefault();
   const input=el('chat-input'),prompt=input.value.trim();
@@ -341,7 +358,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
    if(!preview&&skipped.length)addMessage('Catalogue','Unavailable sources · '+skipped.join(', '));
    if(!skills.length){
     if(preview){el('chat-status').textContent='No executable skills found. No model request.';return}
-    const reply='Task blocked. No executable skills were found. Check the repositories in Mission Sources or add a skill for this task.';
+    const reply='No executable skills. Add a skill for this task in Sources and approve its revision. Nothing was run.';
     addMessage('You',prompt);addMessage('QA Assistant',reply);turns.push({prompt,reply});input.value='';el('chat-status').textContent='';
     saveRun(crypto.randomUUID(),'Mission Chat',start,Date.now()-start,'Blocked',[],{target,steps:[],evidence:{prompt,reply}});return;
    }

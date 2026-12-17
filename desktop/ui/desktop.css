@@ -246,3 +246,16 @@ body main :is(#history,#maintenance) details.history-extra>summary{
 #adapter-list :is(#browser-card,#ios-card) p{margin:4px 0}
 
 body main #models-panel .console-heading,body main #history>.panel:first-child>.panel-head{justify-content:flex-end}
+
+#run [data-page="plan"]:not([hidden]){display:flex;flex-direction:column;gap:8px;min-width:0}
+#run .chat-policy{display:flex;align-items:center;justify-content:space-between;font:12px var(--mono);color:#aac2ff;border-bottom:1px solid var(--line);padding:7px 0}
+#run .chat-policy small{color:#aab5c9}
+#run #chat-log{display:flex;flex-direction:column;gap:12px;height:clamp(210px,43vh,640px);overflow:auto;padding:8px 6px}
+#run #chat-log:empty:before{content:'Describe your testing goal. I’ll check which approved skills cover it.';margin:auto;color:#aab5c9;font:14px system-ui}
+#run #chat-log article{flex:none;padding:8px 12px;border:0;border-radius:4px;background:transparent;overflow-wrap:anywhere;line-height:1.55;box-shadow:none}
+#run #chat-log article[data-author=user]{align-self:flex-end;background:#222b40;max-width:85%}
+#run #chat-log article[data-author=context]{padding:2px 12px;color:#aab5c9;font:12px var(--mono)}
+#run #chat-log article>strong{display:block;color:#aebeff;font:600 12px system-ui;margin-bottom:4px}
+#run #chat-form{border:1px solid #444d61;background:#171c28;padding:10px;border-radius:6px}
+#run #chat-form:focus-within{border-color:#879bd3}
+#run #chat-input{box-sizing:border-box;resize:vertical;min-height:74px;font:14px/1.5 system-ui}
