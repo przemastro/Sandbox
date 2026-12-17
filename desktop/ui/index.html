@@ -56,14 +56,12 @@
     </section>
 
     <section id="connections" class="shell-page" hidden>
-      <div class="local-bar"><strong>On this device</strong><button class="secondary" id="more-tools" aria-expanded="false">More tools</button></div>
-      <div class="connection-tabs" role="tablist" aria-label="Connection type"><button type="button" id="tab-android-card" role="tab" aria-controls="android-card" aria-selected="true" tabindex="0">Android</button>
-<button type="button" id="tab-browser-card" role="tab" aria-controls="browser-card" aria-selected="false" tabindex="-1">Web</button>
-<button type="button" id="tab-ios-card" role="tab" aria-controls="ios-card" aria-selected="false" tabindex="-1">iOS</button>
-</div>
-<article class="panel adapter-card" id="android-card" role="tabpanel" aria-labelledby="tab-android-card" ><div class="adbbar"><b id="adb-status" role="status">ADB</b><code id="adb-path"></code><button id="adb-refresh">Refresh</button></div><table aria-label="Android devices and UI Automator diagnostics"><thead><tr><th>Device</th><th>Serial</th><th>Type</th><th>Android</th><th>Link</th><th>Status</th><th>Action</th></tr></thead><tbody id="adb-rows"></tbody></table></article>
-<article class="panel adapter-card" id="browser-card" role="tabpanel" aria-labelledby="tab-browser-card" hidden><h2>Web</h2><p>Playwright · under consideration</p><small>Planned · execution unavailable</small></article>
-<article class="panel adapter-card" id="ios-card" role="tabpanel" aria-labelledby="tab-ios-card" hidden><h2>iOS</h2><p>XCTest · WebDriverAgentRunner</p><small>Planned · execution unavailable</small></article>
+<div id="adapter-list"><table aria-label="Adapters"><thead><tr><th>Adapter</th><th>Technology</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr data-adapter="android"><th scope="row" id="name-android">Android</th><td>ADB</td><td id="android-summary" aria-live="polite">Checking…</td><td><button type="button" class="secondary" id="tab-android-card" aria-controls="detail-android" aria-expanded="false">Configure</button></td></tr>
+<tr id="detail-android" hidden><td colspan="4"><article class="panel adapter-card" id="android-card" aria-labelledby="name-android"><div class="adbbar"><b id="adb-status" role="status">ADB</b><code id="adb-path"></code><button id="adb-refresh">Refresh</button></div><table aria-label="Android devices and UI Automator diagnostics"><thead><tr><th>Device</th><th>Serial</th><th>Type</th><th>Android</th><th>Link</th><th>Status</th><th>Action</th></tr></thead><tbody id="adb-rows"></tbody></table></article></td></tr>
+<tr data-adapter="browser"><th scope="row" id="name-browser">Web</th><td>Playwright</td><td >Planned</td><td><button type="button" class="secondary" id="tab-browser-card" aria-controls="detail-browser" aria-expanded="false">Details</button></td></tr>
+<tr id="detail-browser" hidden><td colspan="4"><article class="panel adapter-card" id="browser-card" aria-labelledby="name-browser"><h2>Web</h2><p>Playwright · under consideration</p><small>Planned · execution unavailable</small></article></td></tr>
+<tr data-adapter="ios"><th scope="row" id="name-ios">iOS</th><td>XCUITest · WebDriverAgent</td><td >Planned</td><td><button type="button" class="secondary" id="tab-ios-card" aria-controls="detail-ios" aria-expanded="false">Details</button></td></tr>
+<tr id="detail-ios" hidden><td colspan="4"><article class="panel adapter-card" id="ios-card" aria-labelledby="name-ios"><h2>iOS</h2><p>XCTest · WebDriverAgentRunner</p><small>Planned · execution unavailable</small></article></td></tr></tbody></table></div>
 <select hidden disabled id="android-native-app"></select><span hidden id="android-exploration-feedback"></span>
 </section>
 <section id="repos-panel" class="shell-page" hidden>

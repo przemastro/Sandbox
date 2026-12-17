@@ -1,7 +1,7 @@
 const el=id=>document.getElementById(id)
 const header=document.createElement('header')
 header.id='desk'
-header.innerHTML='<strong>◇ QA Assistant 1.0 RC8.6</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
+header.innerHTML='<strong>◇ QA Assistant 1.0 RC8.7</strong><small id="profile">Offline</small><button id="cost">Budget …</button><button id="skills">Skills</button><button id="links">Links</button><button id="runs">Runs</button><button id="logs">Audit</button>'
 document.body.prepend(header)
 header.append(el('qa-safety'))
 el('logs').title='Security Audit Log · retained DENY events'
@@ -26,7 +26,7 @@ const go=(page,tab,target)=>{
 }
 el('cost').onclick=()=>go('models',null,'budget-form')
 el('skills').onclick=()=>go('sources',null,'repos-panel')
-el('links').onclick=()=>go('connections','android-card','connections')
+el('links').onclick=()=>go('connections',null,'connections')
 el('runs').onclick=()=>go('history',null,'history')
 el('logs').onclick=()=>openAudit('DENY')
 function refresh(){

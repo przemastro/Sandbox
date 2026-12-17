@@ -404,39 +404,20 @@ export function workflow(bridge){
  const safeScenario=validDraft;
  const review=()=>rows.map((r,i)=>`<article><strong>${escape(r.file)}</strong><details class="read-toggle"><summary>Source story</summary>${reading(r.text,"story")}</details>
  <details class="read-toggle editor" ${r.scenario?"":"open"}><summary>Edit Gherkin</summary><textarea spellcheck="false" data-i="${i}" aria-label="Scenario ${i+1}" rows="9" autocomplete="off">${escape(r.scenario)}</textarea></details><div class="draft-view">${reading(r.scenario)}</div><section class="skill-quality" id="criteria-${i}"></section></article>`).join('')+'<section id="quality-actions" class="skill-quality quality-report"></section>';
- const tabs=Array.from(document.querySelectorAll('.connection-tabs [role="tab"]'));
- const more=$('more-tools');
- function showMore(open){
-  document.body.classList.toggle('compact',!open);
-  more.setAttribute('aria-expanded',String(open));more.textContent=open?'Fewer tools':'More tools';
-  if(!open&&['browser-card','ios-card'].some(id=>!$(id).hidden))selectTab(tabs[0]);
+ function expandAdapter(button,open=true){
+  $(button.getAttribute('aria-controls')).hidden=!open
+  button.setAttribute('aria-expanded',String(open))
+  button.textContent=open?'Collapse':button.id==='tab-android-card'?'Configure':'Details'
  }
- more.onclick=()=>showMore(document.body.classList.contains('compact'));
- function selectTab(tab){
-  if(['tab-browser-card','tab-ios-card'].includes(tab.id))showMore(true);
-  for(const button of tabs){
-   const active=button===tab;
-   button.setAttribute('aria-selected',String(active));
-   button.tabIndex=active?0:-1;
-   $(button.getAttribute('aria-controls')).hidden=!active;
-  }
- }
- for(const [index,tab] of tabs.entries()){
-  tab.onclick=()=>selectTab(tab);
-  tab.onkeydown=event=>{
-   const visible=tabs.filter(t=>!document.body.classList.contains('compact')||!['tab-browser-card','tab-ios-card'].includes(t.id)),i=visible.indexOf(tab);const positions={ArrowRight:(i+1)%visible.length,ArrowLeft:(i+visible.length-1)%visible.length,Home:0,End:visible.length-1};
-   if(!(event.key in positions))return;
-   event.preventDefault();
-   const target=visible[positions[event.key]];
-   selectTab(target);
-   target.focus();
-  };
+ for(const row of document.querySelectorAll('#adapter-list [data-adapter]')){
+  const button=row.querySelector('button')
+  row.onclick=()=>expandAdapter(button,button.getAttribute('aria-expanded')!=='true')
  }
  function openConnection(panel,scroll=true){
   const route={'repos-panel':'sources','models-panel':'models','credentials-panel':'vault'}[panel]
   if(route){location.hash=route;return}
   const tab=$('tab-'+panel);
-  selectTab(tab);
+  expandAdapter(tab);
   if(scroll)location.hash='connections';
   else {history.replaceState(null,'','#connections');window.dispatchEvent(new Event('hashchange'))}
   if(scroll)requestAnimationFrame(()=>tab.scrollIntoView({block:'start'}));

@@ -115,10 +115,10 @@ body main .shell-page .primary:hover:enabled{background:#c6d0ff}
 #repos-panel button:hover{background:#303746}
 #repos-panel #sr-list{display:block;max-height:none;overflow:auto}
 #sr-list .repo-bar{margin-top:12px;border-top:1px solid #343946}
-#sr-list table{width:100%;border-collapse:collapse;text-align:left;font:13px ui-monospace,monospace}
-#sr-list th,#sr-list td{padding:4px 8px;text-align:left;white-space:nowrap}
-#sr-list th{background:#232937;color:#b9c3d4;font:12px system-ui}
-#sr-list tr:hover{background:#1b222f}
+#sr-list table,#adapter-list>table{width:100%;border-collapse:collapse;text-align:left;font:13px ui-monospace,monospace}
+#sr-list th,#adapter-list>table th,#sr-list td,#adapter-list>table td{padding:4px 8px;text-align:left;white-space:nowrap}
+#sr-list th,#adapter-list>table th{background:#232937;color:#b9c3d4;font:12px system-ui}
+#sr-list tr:hover,#adapter-list>table tr:hover{background:#1b222f}
 #sr-list [data-state=approved]{color:#79dfa2}
 #sr-list [data-state=held]{color:#efbd6e}
 #sr-list [data-state=rejected]{color:#ff8989}
@@ -181,7 +181,7 @@ body main #run .wf-card[aria-current=true]{background:#1d2536;box-shadow:inset 2
 @media(max-width:900px){#run .wf-grid{grid-template-columns:1fr}}
 body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance)[hidden],body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance) [hidden]{display:none!important}
 #connections .connection-tabs,.adbbar{display:flex;align-items:center;gap:8px;margin:6px 0}
-#connections .connection-tabs button,#android-card button{background:#1b202b;color:#d4dae5;border:1px solid #394150;border-radius:4px;padding:3px 9px;width:auto;min-height:24px;height:auto;font:12px system-ui}
+#adapter-list>table>tbody>tr>td>button,#android-card button{background:#1b202b;color:#d4dae5;border:1px solid #394150;border-radius:4px;padding:3px 9px;width:auto;min-height:24px;height:auto;font:12px system-ui}
 #connections .connection-tabs button[aria-selected=true],#android-card button:hover{background:#343e51;color:white}
 #connections #android-card{background:#10141d;padding:8px;border:0;overflow:auto;border-radius:2px}
 #android-card table{width:100%;border-collapse:collapse;font:13px Menlo,monospace}
@@ -234,3 +234,13 @@ body main :is(#history,#maintenance) details.history-extra>summary{
 }
 #maintenance .lesson-row{padding:8px 0;border-top:1px solid var(--line);font:13px system-ui}
 #maintenance .lesson-row small{font:12px var(--mono);color:#adb8d1}
+
+#adapter-list{min-width:0;overflow:auto}
+#adapter-list>table{table-layout:fixed;min-width:540px}
+#adapter-list>table>thead th:nth-child(2){width:35%}
+#adapter-list>table>tbody>tr[data-adapter]{cursor:pointer;border-bottom:1px solid var(--line)}
+#adapter-list>table>tbody>tr[data-adapter]>th{background:transparent;color:inherit;font:600 13px var(--mono);text-align:left}
+#adapter-list>table>tbody>tr:not([data-adapter])>td{white-space:normal;padding:0;overflow:hidden}
+#adapter-list [hidden]{display:none!important}
+#adapter-list :is(#browser-card,#ios-card){padding:8px;background:var(--well);border:0}
+#adapter-list :is(#browser-card,#ios-card) p{margin:4px 0}

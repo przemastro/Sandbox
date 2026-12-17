@@ -55,12 +55,16 @@ export function installAndroid(){
   refresh.disabled=true
   rows.replaceChildren()
   active=null
+  const summary=el('android-summary')
+  summary.textContent='Checking…'
   status.textContent='Finding ADB…'
   path.textContent=''
   try{
    const result=await check('list')
    if(target.value&&!result.rows.some(d=>d.state==="device"&&d.serial===target.dataset.serial))select()
    status.textContent=result.version+' · '+(result.rows.length?result.rows.length+' detected':'No devices · connect USB or start emulator')
+   const count=result.rows.filter(d=>d.state==='device').length
+   summary.textContent=count?count+' authorized':result.rows.length?'Check device':'No devices'
    path.textContent=result.path
    for(const d of result.rows){
     const row=rows.insertRow(), online=d.state==='device'
@@ -75,11 +79,11 @@ export function installAndroid(){
      row.onclick=()=>expand(row,d)
     }else action.textContent=d.state==='unauthorized'?'Allow debugging on device':'Reconnect and refresh'
    }
-  }catch(e){status.textContent=e.message}
+  }catch(e){summary.textContent='Check ADB';status.textContent=e.message}
   finally{refresh.disabled=false}
  }
  const page=el('connections')
- let visible=false; const scan=()=>{const next=!page.hidden&&!el('android-card').hidden; if(next&&!visible&&!target.value)refresh.onclick();visible=next}
+ let visible=false; const scan=()=>{const next=!page.hidden; if(next&&!visible&&!target.value)refresh.onclick();visible=next}
  const obs=new MutationObserver(scan)
  for(const node of [page,el('android-card')])obs.observe(node,{attributeFilter:['hidden']})
  scan()
