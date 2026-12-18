@@ -1,3 +1,4 @@
+import {qaFixture} from './qa-fixtures.js';
 import {identity} from './skill-trust.js';
 export const policy='SV1';
 const reports=new Map();
@@ -10,6 +11,8 @@ export function label(s){
 }
 const report=(status,reason)=>({status,reason,policy,at:Date.now()});
 function fixture(m){
+ const qa=qaFixture(m);
+ if(qa)return qa;
  const name='Synthetic QA',steps=['Given Home','When Home','Then Home'];
  const scenario='Scenario: '+name+'\n'+steps.join('\n');
  const files=[{file:'sample.md',text:name+'\n'+steps.join('\n'),name}];

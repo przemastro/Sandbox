@@ -75,6 +75,37 @@ async function getFile(owner, repo, commitSha, path, signal) {
   return { path, sha: result.sha, size, content };
 }
 
+// Large catalogs use the same pinned raw origin as the skill registry.
+// Validate the Git blob ID against the pinned tree before accepting text.
+async function rawFile(owner, repo, commit, file, signal) {
+  const {path, sha} = file;
+  if (file.size > MAX_RESOURCE_BYTES || !/^[a-f0-9]{40}$/.test(sha)) throw Error('Invalid blob metadata: '+path);
+  const suffix=[owner,repo,commit,...path.split('/')].map(encodeURIComponent).join('/');
+  const response=await fetch('https://raw.githubusercontent.com/'+suffix,{
+    credentials:'omit', redirect:'error', cache:'no-store',
+    signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])
+  });
+  if(!response.ok || !response.body) throw Error('Unavailable pinned file: '+path);
+  const reader=response.body.getReader(), chunks=[];
+  let size=0;
+  while(true){
+    const {value,done}=await reader.read();
+    if(done)break;
+    size+=value.length;
+    if(size>MAX_RESOURCE_BYTES){await reader.cancel();throw Error('Oversized file: '+path)}
+    chunks.push(value);
+  }
+  const header=new TextEncoder().encode('blob '+size+'\0');
+  const bytes=new Uint8Array(header.length+size);
+  bytes.set(header);
+  let offset=header.length;
+  for(const part of chunks){bytes.set(part,offset);offset+=part.length}
+  const hash=await crypto.subtle.digest('SHA-1',bytes);
+  const actual=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+  if(actual!==sha)throw Error('Git blob mismatch: '+path);
+  return {path,sha,size,content:new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(header.length))};
+}
+
 export async function loadRepositoryResources(source) {
   const { owner, repo } = parseRepository(source);
   const controller = new AbortController();
@@ -100,11 +131,23 @@ export async function loadRepositoryResources(source) {
       catalogVersion = versionMatch?.[1] || null;
       catalog = parseCatalog(catalogFile.content);
       resources = [{ ...catalogFile, kind: 'catalog' }];
-      for (const item of [...catalog.skills, ...catalog.workflows]) {
-        if (!tree.has(item.path)) throw new Error(`Catalog entry ${item.id} points to a missing file: ${item.path}`);
-        const file = await getFile(owner, repo, commitSha, item.path, signal);
-        resources.push({ ...file, kind: catalog.skills.includes(item) ? 'skill' : 'workflow', id: item.id, version: item.version });
+      const items=[...catalog.skills,...catalog.workflows];
+      let bytes=catalogFile.size;
+      for(const item of items) {
+        if(!tree.has(item.path)) throw Error('Missing catalog file: '+item.path);
       }
+      const queue=items.entries();
+      async function loadNext(){
+        for(const [index,item] of queue) {
+          const file=items.length>25
+            ? await rawFile(owner,repo,commitSha,tree.get(item.path),signal)
+            : await getFile(owner,repo,commitSha,item.path,signal);
+          bytes+=file.size;
+          if(bytes>MAX_SNAPSHOT_BYTES) throw Error('Source snapshot exceeds the mission limit.');
+          resources[index+1]={...file,kind:index<catalog.skills.length?'skill':'workflow',id:item.id,version:item.version};
+        }
+      }
+      await Promise.all(Array.from({length:Math.min(6,items.length)},loadNext));
     }
     if (sourceKind === 'knowledge' || sourceKind === 'both') {
       const knowledgeFiles = [...tree.values()].filter(item => item.type === 'blob' &&
@@ -125,6 +168,7 @@ export async function loadRepositoryResources(source) {
       totalBytes
     };
   } finally {
+    controller.abort();
     clearTimeout(timeout);
   }
 }

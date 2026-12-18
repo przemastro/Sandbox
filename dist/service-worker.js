@@ -1,4 +1,4 @@
-const CACHE='qa-orchestrator-shell-v132';
+const CACHE='qa-orchestrator-shell-v133';
 const SHELL=[
   './gherkin.js','./reading.js','./result-view.js',
   './mission-engine.js','./coverage.js','./maintenance-scan.js','./provider-adapter.js',
@@ -12,7 +12,7 @@ const SHELL=[
   './style.css',
   './orchestrator.css',
   './orchestrator.js',
-  './scenario-run.js', './model-selection.js', './source-config.js', './runtime.js', './workflow.js','./budget.js','./cost-preview.js','./retry.js','./checkpoints.js', './credential-vault.js', './run-display.js','./run-history.js', './ui-icons.js', './history-review.js', './inspection.js', './custom.js', './workflow-catalog.js', './missions.js', './chat-skills.js','./skill-registry.js','./skill-trust.js','./mission-gate.js','./skill-validator.js','./quarantine.js','./source-review.js','./skill-memory.js', './qa-context.js', './maintenance.js','./skill-quality.js', './workflow.css',
+  './scenario-run.js', './model-selection.js', './source-config.js', './runtime.js', './workflow.js','./budget.js','./cost-preview.js','./retry.js','./checkpoints.js', './credential-vault.js', './run-display.js','./run-history.js', './ui-icons.js', './history-review.js', './inspection.js', './custom.js', './workflow-catalog.js', './missions.js', './chat-skills.js','./skill-registry.js','./skill-trust.js','./mission-gate.js','./skill-validator.js','./qa-fixtures.js','./quarantine.js','./source-review.js','./skill-memory.js', './qa-context.js', './maintenance.js','./skill-quality.js', './workflow.css',
   './browser-runner.js',
   './android-bridge-client.js',
   './pwa.js',
