@@ -5,7 +5,7 @@ import {discoverChatSkills} from './chat-skills.js';
 export async function indexSkills(source,revision,tree,workflow,read,store=update){
  const key='skill-index:v1:'+JSON.stringify([source.name,source.ref]);
  const old=await store(key,row=>row.entries).catch(()=>null);
- const builtin=new Set(['app-inspector',...(workflow?.steps||[]).map(s=>s.use)]);
+ const builtin=new Set(['app-inspector','exploratory-tester',...(workflow?.steps||[]).map(s=>s.use)]);
  const groups=new Map(),entries={},skills=[];
  for(const file of tree.tree){
   const match=/^skills\/([\w.-]+)\/(SKILL\.md|runtime\.json|run\.js)$/.exec(file.path);

@@ -162,7 +162,7 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
     if(!/async\s+function\s+run\s*\(/.test(code))throw Error('Invalid entry point for '+id);
     return {isolated:true,code,input:source.input,output:source.output,skill:{name,repo,requiresSkills:source.requiresSkills,revision:source.revision,version:source.version}};
    }
-   const inspect=name==='app-inspector',index=inspect?0:w?.steps.findIndex(s=>s.use===name);
+   const inspect=['app-inspector','exploratory-tester'].includes(name),index=inspect?0:w?.steps.findIndex(s=>s.use===name);
    if(index==null||index<0||index===2)throw Error('No executable adapter for '+id);
    const steps=inspect?[{use:name,input:'selected-app',output:'application-map'}]:w.steps;
    let skill;

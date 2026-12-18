@@ -1,6 +1,6 @@
 // Device actions remain under the dedicated adapters and their approval gates.
 export async function discoverChatSkills(repo,revision,tree,workflow,read){
- const builtins=new Set(['app-inspector',...(workflow?.steps||[]).map(s=>s.use)]);
+ const builtins=new Set(['app-inspector','exploratory-tester',...(workflow?.steps||[]).map(s=>s.use)]);
  const paths=new Set(tree.tree.filter(e=>e.type==='blob').map(e=>e.path));
  const entries=await Promise.allSettled([...paths].filter(p=>/^skills\/[\w.-]+\/SKILL\.md$/.test(p)).map(async path=>{
   const name=path.split('/')[1],base='skills/'+name+'/',id=repo+'/'+name;

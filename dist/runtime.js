@@ -51,7 +51,7 @@ export async function moduleFor(w,i,onVerified){
  if(!origin)throw Error('Add the repository containing '+step.use+' in Connect → Sources.');
  const [contract,code]=await Promise.all(['runtime.json','run.js'].map(p=>read(origin.name,origin.sha,base+p)));
  const m=JSON.parse(contract);
- if(!doc.includes('name: '+step.use+'\n')||m.id!==step.use||m.input!==step.input||m.output!==step.output||m.entry!=='run.js'||m.runtime!=='isolated-js-v1'||JSON.stringify(m.capabilities)!==(step.use==='app-inspector'?'["android-exploration"]':i===3?'["android"]':i===0?'["story-repository-read"]':'[]')||!code.includes('async function run('))throw Error('Invalid skill contract: '+step.use);
+ if(!doc.includes('name: '+step.use+'\n')||m.id!==step.use||m.input!==step.input||m.output!==step.output||m.entry!=='run.js'||m.runtime!=='isolated-js-v1'||JSON.stringify(m.capabilities)!==(['app-inspector','exploratory-tester'].includes(step.use)?'["android-exploration"]':i===3?'["android"]':i===0?'["story-repository-read"]':'[]')||!code.includes('async function run('))throw Error('Invalid skill contract: '+step.use);
  if(typeof m.version!=='string'||!m.version.trim())throw Error('Missing skill version');
  const modelCapabilities=[];
  for(const entry of [w,step,m]){

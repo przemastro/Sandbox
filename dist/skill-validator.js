@@ -14,8 +14,20 @@ function fixture(m){
  const scenario='Scenario: '+name+'\n'+steps.join('\n');
  const files=[{file:'sample.md',text:name+'\n'+steps.join('\n'),name}];
  const pkg='qa.synthetic.demo';
+ const home={screen:1,window:'Home',labels:['Open','Help'],controls:[{id:'a',label:'Open'},{id:'b',label:'Help'}]};
+ const detail={screen:2,window:'Detail',labels:['Details'],controls:[]};
+ const map={packageName:pkg,screens:[home,detail],steps:[{screen:1,action:'tap a',label:'Open'}],coverage:{partial:true}};
+ const graph={packageName:pkg,coverage:map.coverage,unresolved:[],nodes:[home,detail].map((s,i)=>({
+  ...s,id:'v'+(i+1),observations:[s.screen],controlsKnown:true
+ })),edges:[{from:'v1',to:'v2',action:'tap',control:'a',label:'Open',screen:1,next:2}]};
+ const review={...graph,unvisited:[{view:'v1',label:'Help'}],unconfirmed:[],unknown:[]};
  const matches=v=>Array.isArray(v)&&v.length===1&&typeof v[0]==='string'&&v[0].includes('Scenario: '+name)&&steps.every(x=>v[0].includes(x));
  switch(m.input+'>'+m.output){
+ case 'application-map>navigation-graph':return [map,v=>v?.nodes?.length===2&&v.edges?.length===1&&v.edges[0].from==='v1'&&v.edges[0].to==='v2'];
+ case 'navigation-graph>coverage-review':return [graph,v=>v?.unvisited?.length===1&&v.unvisited[0].label==='Help'];
+ case 'coverage-review>route-review':return [review,v=>v?.deadEnds?.candidates?.length===0&&v.deadEnds.inconclusive?.some(n=>n.view==='v2')];
+ case 'route-review>exploration-report':return [{...review,deadEnds:{candidates:[],inconclusive:[]}},v=>v?.flows?.[0]?.status==='hypothesis'&&v.flows[0].actions?.[0]==='Open'];
+ case 'map-pair>map-diff':return [{baseline:map,current:{...map,screens:[home,{...detail,labels:['New']}] }},v=>v?.partial===true&&v.unchanged===1&&v.changed?.[0]?.added?.[0]==='New'];
  case 'files>stories':return [files,v=>v?.length===1&&v[0]?.name===name&&v[0]?.text===files[0].text];
  case 'stories>drafts':return [files,matches];
  case 'files>scenarios':return [{files:[{file:'sample.feature',text:'Feature: Demo\n'+scenario}],scope:'Selected files'},matches];
@@ -41,8 +53,8 @@ export async function validate(s,read,invoke,workflow){
  let m;
  try{m=JSON.parse(raw)}catch{return report('FAIL','Invalid runtime.json')}
  const index=workflow?.steps?.findIndex(x=>x.use===name);
- const contract=s.isolated?s:name==='app-inspector'?{input:'selected-app',output:'application-map'}:workflow?.steps?.[index];
- const caps=s.isolated?[]:name==='app-inspector'?['android-exploration']:index===0?['story-repository-read']:index===3?['android']:[];
+ const contract=s.isolated?s:['app-inspector','exploratory-tester'].includes(name)?{input:'selected-app',output:'application-map'}:workflow?.steps?.[index];
+ const caps=s.isolated?[]:['app-inspector','exploratory-tester'].includes(name)?['android-exploration']:index===0?['story-repository-read']:index===3?['android']:[];
  if(!contract)return report('INCOMPLETE','Workflow unavailable');
  if(!m||m.id!==name||m.entry!=='run.js'||m.runtime!=='isolated-js-v1'||typeof m.version!=='string'||!m.version.trim()||
  (contract.version&&contract.version!==m.version)||m.input!==contract.input||m.output!==contract.output||
