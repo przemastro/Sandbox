@@ -54,7 +54,6 @@
 .am-info code,.am-info small{display:block;overflow-wrap:anywhere}
 .am-info code{margin-top:10px}
 .am-info .am-repo{user-select:text;color:#a6e2d5}
-#assistants .am-overview{grid-template-columns:repeat(4,minmax(0,1fr))}
 #assistants .am-actions,.am-bar{flex-wrap:wrap}
 @media(max-width:980px){#assistants .am-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:510px){#assistants .am-overview{grid-template-columns:1fr}}

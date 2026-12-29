@@ -377,5 +377,23 @@ export const pins=Object.freeze({
       "cd4f516f02450daf16ea5ecf73961bc0ce2aa369"
     ],
     "digest": "4a7fe5a4e09c515d33eb282a248040f7713250579e30f18b24fc8515734d8b17"
+  },
+  "article-review": {
+    "revision": "a79151c1c243bf86fdc7b1a38b13711ae970bc71",
+    "blobs": [
+      "2e29a702cfc86dd2e08c87e7f5d70b0dbaeaaacc",
+      "f204f2ecfa1e11309c652ab518190949554835d9",
+      "411c8bb305e2ddbb0379e8ba8bcf9b1e9b4c9bad"
+    ],
+    "digest": "c93f640175a937555f2da27da4617ab2dad451e0ae2e5b3989d2e9bdc02850ca"
+  },
+  "critical-briefing": {
+    "revision": "a79151c1c243bf86fdc7b1a38b13711ae970bc71",
+    "blobs": [
+      "660c1d3b9f91c7524e9825a6eaa1792e33fa1f59",
+      "c05b3a8c902682cdd4a79e835f63b5b7185dd71c",
+      "65a8549d7807f124bf4e0b6c49386c9285c8e985"
+    ],
+    "digest": "b4f247b775797deb161a5321226c0c80db9b8d67de28382b8a9b295bb75862b0"
   }
 })

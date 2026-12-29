@@ -66,9 +66,20 @@ Codex calls `list_assistant_skills` for the static inventory, chooses one suppor
 | Builder | Four project and catalogue analyses. |
 | Privacy | Six permission and exposure analyses. |
 | Home | Five energy and cabin analyses. |
+| Reviewer | Review a local article against supplied evidence or compare two to eight accounts of one topic. |
 | Health | One break reminder. Enable Health each session. Supply minutes of 15, 30, 45, 60 or 90. Keep the Hub open. Completion means the reminder was displayed. |
 
 For a pinned skill, use **Sources** with the exact repository and full revision from the inventory. Verify and activate that version. Private repositories require appropriate Vault access. The Hub checks the pinned files, validation and approval again. Input comes from the existing approved-input adapter, including `approved-inputs/<profile>.json` under Electron userData. Use the skill's documented shape under its identifier, for example `{"energy-balance":{"days":[...]}}`. Local history, audit and catalogue fallbacks apply where supported. Missing data, disabled profiles and missing approvals do not produce successful reports. No arbitrary task, file or command adapter is exposed.
+
+## Reviewer
+
+Reviewer uses the existing Codex connection. The Hub prepares evidence locally. Codex summarizes the author's conclusions, evaluates individual claims with citations and flags missing evidence. The two skills have no network, device or model capabilities. Links serve as citations. The Hub cannot open a URL or PDF from chat.
+
+1. Restart the updated Hub in Connected mode and restart its MCP server. In **Sources**, add `przemastro/Sandbox` as a skills source. Leave the revision blank to select the reviewed commit `a79151c1c243bf86fdc7b1a38b13711ae970bc71`. The Hub allows one entry per repository. If Sandbox already uses another revision, review its settings before replacing that entry. Expand **Skills** and verify and activate the skills you need.
+2. In your Electron userData directory, create `approved-inputs/reviewer.json`. Use the skill ID as the key. A minimal input is `{"article-review":{"title":"Trial report","text":"The team tested one build."}}`. For a comparison add `critical-briefing` with an object containing an `articles` array. The examples show [claims and evidence](../skills/article-review/example.json) and [shared sources](../skills/critical-briefing/example.json). Copy each example under its own key. Keep actual articles out of Git.
+3. Enable **Reviewer** and allow sharing for this session only if the material may be shared with Codex. Say “Misiek, uruchom Recenzenta” (`article-review`) or “Zrób krytyczną prasówkę” (`critical-briefing`). Only the task identifier travels to the Hub. The returned report can include the entire local article and supplied excerpts.
+
+Only the supplied material is assessed. Mark repeated reports with the same origin ID. Without corroborating material a claim can remain unresolved. The local worker extracts passages and flags discrepancies. A label supplied with a claim is not an independent verdict.
 
 ## Profiles and approvals
 

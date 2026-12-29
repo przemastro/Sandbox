@@ -1,3 +1,4 @@
+import {reviewerInput} from './reviewer-input.js'
 import {marketInput} from './market-sources.js'
 import {defensiveInput} from './defensive-sources.js'
 import {readAuditEntries} from './device-store.js'
@@ -53,6 +54,7 @@ function fromHistory(storage){
 }
 export function localInput(id,name,source,now,storage){
  const input=source[name]
+ if(id==='reviewer')return reviewerInput(name,input)
  const today=now.toISOString().slice(0,10)
  const missing={missing:'The approved source is missing required data.'}
  if(id==='home'){

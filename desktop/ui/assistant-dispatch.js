@@ -20,6 +20,8 @@ export const catalog=roadmap.flatMap(({id,skills})=>[
  return {...base,mode:'approved-input',repository:skillSource(id,skill).repository,revision:pins[skill].revision}
 }))
 const intents={
+ 'article-review':/^(?:misiek[, ]+)?(?:uruchom recenzenta|(?:sprawdz|zweryfikuj|przeanalizuj|zrecenzuj|stresc) (?:ten )?artykul(?: naukowy)?|run reviewer|review (?:this |the |an )?article)[.!?]?$/i,
+ 'critical-briefing':/^(?:misiek[, ]+)?(?:(?:(?:przygotuj|zrob) )?krytyczna prasowke|krytyczna prasowka|porownaj artykuly|critical briefing|compare articles)[.!?]?$/i,
  summary:/wynik\w* test|histor\w* test|przebieg\w* test|test results/,
  denied:/odrzucon|zablokowan|odmow/,
  audit:/audyt|dziennik bezpieczen/,

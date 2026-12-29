@@ -120,3 +120,26 @@ test('one inactive health profile scope and unique catalogue names',()=>{
  assert.deepEqual(roadmap.find(a=>a.id==='health').skills,['activity-reminder'])
  assert.equal(skillSource('health','habit-review'),null)
 })
+
+test('Reviewer reads only its approved local input and validates each mode before running',async t=>{
+ const folder=await mkdtemp(join(tmpdir(),'asqo-'))
+ t.after(()=>rm(folder,{recursive:true,force:true}))
+ const article={title:'Trial',text:'Sample findings.'}
+ const a={...article,date:'2026-03-19',url:'https://example.org/a',source:'Study A'}
+ const b={...a,url:'https://example.org/b'}
+ const data={'article-review':article,'critical-briefing':{articles:[a,b]}}
+ await writeFile(join(folder,'reviewer.json'),JSON.stringify(data))
+ const read=(op,id)=>{
+  assert.deepEqual([op,id],['local','reviewer'])
+  return snapshot(folder,id)
+ }
+ for(const [name,input] of Object.entries(data)){
+  assert.deepEqual((await approvedInput('reviewer',name,false,signal,now,store(),read)).data,input)
+  assert.throws(()=>schedule(store(),'reviewer',name,true))
+  assert.ok(localInput('reviewer',name,{},now).missing)
+ }
+ for(const bad of [{}, {text:'Missing title'}, {...article,claims:[{text:'A',evidence:[{}]}]}])
+  assert.ok(localInput('reviewer','article-review',{'article-review':bad},now).missing)
+ for(const articles of [[a],[a,a],[a,{...b,date:'2026-02-29'}],[a,{...b,url:'https://example.org/b?private'}]])
+  assert.ok(localInput('reviewer','critical-briefing',{'critical-briefing':{articles}},now).missing)
+})

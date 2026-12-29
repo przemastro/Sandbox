@@ -119,6 +119,24 @@ test('a cold start can be cancelled before dispatch and follow-up reads cannot o
  assert.equal(commands,0)
 })
 
+async function stdioSession(t,home){
+ const child=spawn(process.execPath,[join(base,'radar-mcp.cjs')],{env:{HOME:home},stdio:['pipe','pipe','pipe']})
+ t.after(()=>child.kill())
+ const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
+ let id=0
+ async function rpc(method,params){
+  child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:++id,method,params})+'\n')
+  const response=JSON.parse((await lines.next()).value)
+  assert.equal(response.id,id)
+  assert.equal(response.error,undefined)
+  return response.result
+ }
+ await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'asqo-test',version:'1'}})
+ child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n')
+ const call=async(name,args={})=>(await rpc('tools/call',{name,arguments:args})).structuredContent
+ return {rpc,call,close:()=>child.stdin.end()}
+}
+
 test('real stdio server + private mailbox + renderer queue link a command to its specific report',{skip:!unix,timeout:12000},async t=>{
  const {home,make,optIn}=await fixture(t)
  await optIn()
@@ -137,21 +155,8 @@ test('real stdio server + private mailbox + renderer queue link a command to its
   return jobs.start('intelligence','ai-research-radar',true)
  }})
  assert.equal(await hub.start(),true)
- const child=spawn(process.execPath,[join(base,'radar-mcp.cjs')],{env:{HOME:home},stdio:['pipe','pipe','pipe']})
- t.after(()=>child.kill())
- const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
- let id=0
- async function rpc(method,params){
-  child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:++id,method,params})+'\n')
-  const response=JSON.parse((await lines.next()).value)
-  assert.equal(response.id,id)
-  assert.equal(response.error,undefined)
-  return response.result
- }
- await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'asqo-test',version:'1'}})
- child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n')
+ const {rpc,call:command,close}=await stdioSession(t,home)
  assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result'])
- const command=async(name,args={})=>(await rpc('tools/call',{name,arguments:args})).structuredContent
  const started=await command('run_ai_radar')
  assert.equal(started.status,'running')
  const args={runId:started.runId}
@@ -169,7 +174,7 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  assert.equal(invocations,1)
  assert.equal(jobs.history().length,1)
  assert.equal(jobs.history()[0].status,'completed')
- child.stdin.end()
+ close()
 })
 
 import {validateAll,passed} from './ui/skill-validator.js'
@@ -186,10 +191,12 @@ async function verifyFixture(meta){
 }
 import {assistantHandler,catalog,resolveRequest} from './ui/assistant-dispatch.js'
 
-test('Polish requests through stdio, mailbox and renderer enforce consent, scope and result identity',{skip:!unix,timeout:60000},async t=>{
+// Give diagnostics and execution independent client sessions and mailbox state.
+async function assistantSession(t){
  const {home,make,optIn}=await fixture(t)
  await optIn()
- let grant=false,on=true,receive,prepared=0
+ let receive
+ const state={grant:false,on:true,prepared:0}
  const energy=catalog.find(c=>c.skill==='energy-balance')
  const meta={id:energy.repository+'/'+energy.skill,revision:energy.revision,isolated:true,version:'1.0.0'}
  const storage={getItem:key=>storage[key]||null,setItem:(key,value)=>{storage[key]=value}}
@@ -199,8 +206,8 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  const host={connected:true,onRadarCommand(fn){receive=fn},radarReply:(...args)=>hub.reply(...args)}
  const readers={}
  const jobs=manager(readers,()=>false,()=>{})
- const router=assistantHandler({jobs,enabled:()=>on,shared:()=>grant,connected:()=>true,storage,
-  prepare:async()=>{prepared++;return {skill:meta}},
+ const router=assistantHandler({jobs,enabled:()=>state.on,shared:()=>state.grant,connected:()=>true,storage,
+  prepare:async()=>{state.prepared++;return {skill:meta}},
   collect:async({id,name,online})=>{
    assert.deepEqual([id,name,online],['home','energy-balance',false])
    return {state:'completed',text:'Synthetic balance 2 kWh'}
@@ -208,24 +215,21 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  Object.assign(readers,router.readers)
  listenForRadar(host,null,{assistant:router.handle,enabled:()=>false})
  assert.equal(await hub.start(),true)
- const child=spawn(process.execPath,[join(base,'radar-mcp.cjs')],{env:{HOME:home},stdio:['pipe','pipe','pipe']})
- t.after(()=>child.kill())
- const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
- let id=0
- async function rpc(method,params){
-  child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:++id,method,params})+'\n')
-  const response=JSON.parse((await lines.next()).value)
-  assert.equal(response.id,id)
-  assert.equal(response.error,undefined)
-  return response.result
- }
- await rpc('initialize',{protocolVersion:'2025-11-25'})
- const call=async(name,args={})=>(await rpc('tools/call',{name,arguments:args})).structuredContent
- const request=request=>call('request_assistant',{request})
- const result=runId=>call('get_assistant_result',{runId})
+ const {call,close}=await stdioSession(t,home)
+ return {call,close,jobs,state,storage,router,energy,meta}
+}
+
+test('assistant inventory and live diagnostics through stdio and mailbox do not start work',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,jobs,state,storage}=await assistantSession(t)
  const {skills}=await call('list_assistant_skills')
  assert.deepEqual(skills,catalog)
- assert.equal(new Set(skills.map(s=>s.profile)).size,8)
+ assert.equal(new Set(skills.map(s=>s.profile)).size,9)
+ const reviewer=skills.filter(s=>s.profile==='reviewer')
+ assert.deepEqual(reviewer.map(s=>s.skill).sort(),['article-review','critical-briefing'])
+ for(const item of reviewer){
+  assert.equal(item.mode,'approved-input')
+  assert.match(item.revision,/^[0-9a-f]{40}$/)
+ }
  assert.equal(skills.find(s=>s.skill==='app-inspector').mode,'unsupported')
  // Diagnostics travel through the real stdio server and private mailbox.
  const career=skills.find(c=>c.skill==='qa-market-trends')
@@ -239,10 +243,20 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  }}
  t.after(()=>delete globalThis.desktopHost)
  const profiles=async()=> (await call('list_assistant_profiles')).profiles
- assert.equal((await profiles()).career,'Ready')
- on=false
- assert.equal((await profiles()).career,'Disabled')
- on=true
+ const readyProfiles=await profiles()
+ assert.equal(readyProfiles.career,'Ready')
+ assert.equal(readyProfiles.reviewer,'Ready')
+ state.on=false
+ const disabledProfiles=await profiles()
+ assert.equal(disabledProfiles.career,'Disabled')
+ assert.equal(disabledProfiles.reviewer,'Disabled')
+ state.on=true
+ for(const {skill} of reviewer){
+  const diagnostic=await call('diagnose_assistant',{skill})
+  assert.equal(diagnostic.profile,'reviewer')
+  assert.equal(diagnostic.checks.sessionConsent,'missing')
+  assert.equal(diagnostic.checks.input,'unknown')
+ }
  const initial=await diagnose()
  assert.equal(initial.checks.connection,'connected')
  assert.deepEqual(initial.blockers,['sessionConsent','repository','approval','verification'])
@@ -256,11 +270,13 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  storage['qa.chat.quarantine.v1']=decision('held')
  assert.equal((await diagnose()).checks.approval,'held')
  storage['qa.chat.quarantine.v1']=decision('approved')
- grant=true
+ state.grant=true
  assert.equal((await diagnose()).checks.verification,'required')
  await verifyFixture({id:key,revision:career.revision,version:'0.1.0',isolated:true})
  storage['qa-safety-stop-v1']='stopped'
- assert.equal((await profiles()).career,'STOP')
+ const stoppedProfiles=await profiles()
+ assert.equal(stoppedProfiles.career,'STOP')
+ assert.equal(stoppedProfiles.reviewer,'STOP')
  assert.equal((await diagnose()).checks.emergencyStop,'active')
  delete storage['qa-safety-stop-v1']
  assert.equal(inputs,0)
@@ -276,15 +292,19 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  assert.equal(ready.checks.input,'available')
  assert.doesNotMatch(JSON.stringify(ready),/Private QA|one"|two"/)
  assert.equal(inputs,2)
- assert.equal(prepared,0)
+ assert.equal(state.prepared,0)
  assert.equal(jobs.history().length,0)
  assert.equal(jobs.tasks().length,0)
- grant=false
- delete storage['qa.chat.quarantine.v1']
- delete storage['qa-public-sources-v1']
+ close()
+})
+
+test('Polish requests through stdio, mailbox and renderer enforce consent, scope and result identity',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,jobs,state,storage,router,energy,meta}=await assistantSession(t)
+ const request=request=>call('request_assistant',{request})
+ const result=runId=>call('get_assistant_result',{runId})
  const query='Podsumuj wyniki testów'
  assert.equal((await request(query)).status,'unavailable')
- grant=true
+ state.grant=true
  for(const q of ['Podsumuj wyniki testów i bilans energii','Nie podsumowuj wyników testów','Sprawdź to','app-inspector','ai-research-radar','../../run.js']){
   assert.equal((await request(q)).status,'clarify')
  }
@@ -292,7 +312,7 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  for(const q of ['Sprawdź uprawnienia aplikacji','Porównaj oferty pracy','Znajdź duplikaty skilli','Pokaż notowania Nasdaq']){
   assert.equal((await request(q)).status,'unavailable')
  }
- assert.equal(prepared,0)
+ assert.equal(state.prepared,0)
  assert.equal(jobs.history().length,0)
  const run=await request(query)
  assert.equal(run.status,'running')
@@ -306,29 +326,30 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  assert.equal((await result(run.runId)).status,'unavailable')
  assert.equal((await request(query)).status,'unavailable')
  delete storage['asqo.native.v1.summary']
- on=false
+ state.on=false
  assert.equal((await result(run.runId)).status,'unavailable')
  assert.equal((await request(query)).status,'unavailable')
  assert.equal(jobs.history().length,1)
- on=true
+ state.on=true
  const balance=()=>request('Oblicz bilans energii')
  storage['qa-public-sources-v1']=JSON.stringify([{name:energy.repository,kind:'skills',ref:energy.revision}])
  assert.equal((await balance()).status,'unavailable')
- assert.equal(prepared,0)
+ assert.equal(state.prepared,0)
  storage['qa.chat.quarantine.v1']=JSON.stringify([[meta.id,{status:'approved',revision:JSON.stringify([meta.id,meta.revision,meta.version,true])}]])
  assert.equal((await balance()).status,'unavailable')
  await verifyFixture(meta)
  assert.equal(sourceAllowed('home','energy-balance',meta),true)
  assert.equal(sourceAllowed('career','energy-balance',meta),false)
- assert.equal(sourceAllowed('home','energy-balance',{...meta,id:key}),false)
+ const career=catalog.find(c=>c.skill==='qa-market-trends')
+ assert.equal(sourceAllowed('home','energy-balance',{...meta,id:career.repository+'/'+career.skill}),false)
  const forged=assistant=>router.handle({runId:randomUUID(),assistant},(_,status)=>status)
  assert.equal(await forged({profile:'career',skill:'energy-balance'}),'unavailable')
  await assert.rejects(router.readers.career('energy-balance',new AbortController().signal))
- assert.equal(prepared,0)
+ assert.equal(state.prepared,0)
  const homeRun=await balance()
  assert.equal(homeRun.status,'running')
  assert.equal((await result(homeRun.runId)).report,'Synthetic balance 2 kWh')
- assert.equal(prepared,1)
+ assert.equal(state.prepared,1)
  assert.equal(await forged({lookup:homeRun.runId,profile:'career'}),'unavailable')
  assert.equal(await forged({lookup:homeRun.runId,skill:'qa-market-trends'}),'unavailable')
 
@@ -345,11 +366,35 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  assert.equal((await result(homeRun.runId)).status,'unavailable')
  assert.equal((await balance()).status,'unavailable')
  assert.doesNotMatch(JSON.stringify(jobs.history()),/Synthetic/)
- child.stdin.end()
+ close()
+})
+
+const reviewerIntents=[
+ ['Misiek, uruchom Recenzenta','article-review'],
+ ['Zrób krytyczną prasówkę','critical-briefing']
+]
+
+test('Polish reviewer requests send only the assigned skill and profile through the mailbox',{skip:!unix,timeout:12000},async t=>{
+ const {home,make,optIn}=await fixture(t)
+ await optIn()
+ const received=[]
+ const hub=make(({runId,assistant})=>{
+  received.push(assistant)
+  void hub.reply(runId,'unavailable')
+ })
+ assert.equal(await hub.start(),true)
+ const {call,close}=await stdioSession(t,home)
+ for(const [request,skill] of reviewerIntents){
+  const reply=await call('request_assistant',{request})
+  assert.equal(reply.status,'unavailable')
+  assert.deepEqual(received.splice(0),[{profile:'reviewer',skill}])
+ }
+ close()
 })
 
 test('Polish intents select fixed capabilities across profiles',()=>{
  for(const [text,skill] of [
+  ...reviewerIntents,
   ['Pokaż odrzucone działania','denied'],['Podsumuj wyniki testów','summary'],
   ['Porównaj oferty pracy','qa-job-monitor'],['Znajdź duplikaty skilli','skill-duplicate-detector'],
   ['Sprawdź uprawnienia aplikacji','permission-review'],['Oblicz bilans energii','energy-balance'],

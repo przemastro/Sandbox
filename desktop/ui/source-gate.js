@@ -21,11 +21,12 @@ export function binding(id,name){
  if(!ref||!revision)return null
  return {repository:ref.repository,revision,key:ref.repository+'/'+name}
 }
-// A blank ref for the known Radar source means the reviewed revision, never a moving HEAD.
+// Only known pilot sources default to a reviewed revision. Respect explicit refs.
 export function sourceSelection(name,ref,kind){
- const radar=binding('intelligence','ai-research-radar')
- if(kind!=='knowledge'&&name.toLowerCase()===radar.repository.toLowerCase()){
-  return {name:radar.repository,ref:ref.trim()||radar.revision}
+ if(kind!=='knowledge'){
+  const known=[binding('intelligence','ai-research-radar'),binding('reviewer','article-review')]
+  const match=known.find(b=>b&&name.toLowerCase()===b.repository.toLowerCase())
+  if(match)return {name:match.repository,ref:ref.trim()||match.revision}
  }
  return {name,ref:ref.trim()||'HEAD'}
 }

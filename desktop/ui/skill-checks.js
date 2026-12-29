@@ -245,5 +245,17 @@ export const reviewedOutputs=Object.freeze({
     "output": "text",
     "version": "0.1.0",
     "digest": "e8a85beb99b2c9e502b6123ae397b7df7e5f21122501b8b8c31aa4addbb86247"
+  },
+  "article-review": {
+    "input": "asqo-json",
+    "output": "text",
+    "version": "0.1.0",
+    "digest": "7ff83a44f62d7bfd30a3bb79ef559c6a718f6f85bba48dc226873243efccd0fd"
+  },
+  "critical-briefing": {
+    "input": "asqo-json",
+    "output": "text",
+    "version": "0.1.0",
+    "digest": "eaebadee0c716ae0c42b9d9276e4681c92f33b2459ef2462a554d7c89288c524"
   }
 })
