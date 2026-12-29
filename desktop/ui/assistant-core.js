@@ -1,8 +1,8 @@
-export const profiles=Object.freeze({
- qa:Object.freeze(['map','plan','custom','summary','watch']),
- security:Object.freeze(['audit','denied','watch']),
- intelligence:Object.freeze(['ai-research-radar'])
-})
+import {roadmap} from './assistant-plan.js'
+const builtins={qa:['map','plan','custom','summary','watch'],security:['audit','denied','watch']}
+export const profiles=Object.freeze(Object.fromEntries(roadmap.map(({id,skills})=>[
+ id,Object.freeze([...(builtins[id]||[]),...skills.filter(name=>name!=='app-inspector')])
+])))
 export function authorize(id,task,enabled,halted){
  if(!Object.hasOwn(profiles,id)||!profiles[id].includes(task)||!enabled||halted)
   throw new Error('Zadanie niedostępne dla tego profilu.')
@@ -75,7 +75,7 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
   }catch{
    if(jobs.get(j.profile)===j){
     if(j.abort.signal.aborted||halted())finish(j,'cancelled','Zatrzymano')
-    else finish(j,'failed','Błąd',j.execute?'Błąd misji QA.':j.profile==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
+    else finish(j,'failed','Błąd',j.execute?'Błąd misji QA.':!['watch','summary','audit','denied','ai-research-radar'].includes(j.task)?'Sprawdź dane i zatwierdzenie skilla.':j.profile==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
    }
   }finally{active--;pump()}
  }
@@ -86,7 +86,7 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
  }
  async function enqueue(id,task,enabled,priority,execute){
   authorize(id,task,enabled,halted())
-  if(jobs.has(id)||!execute&&!['audit','summary','denied','watch','ai-research-radar'].includes(task)||!Number.isFinite(priority))throw Error('Zadanie niedostępne.')
+  if(jobs.has(id)||(!execute&&(['map','plan','custom'].includes(task)||typeof readers[id]!=='function'))||!Number.isFinite(priority))throw Error('Zadanie niedostępne.')
   const order=++sequence
   let resolve
   const done=new Promise(r=>{resolve=r})

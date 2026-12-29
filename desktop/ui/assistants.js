@@ -1,3 +1,4 @@
+import {mountSkills,titles} from './profile-skills.js'
 import {mountRadar} from './radar.js'
 import {roadmap,skillSource} from './assistant-plan.js'
 import {profiles,authorize,manager,auditSummary,qaSummary} from './assistant-core.js'
@@ -12,7 +13,7 @@ function enabled(id){
 }
 export const qaEnabled=()=>enabled('qa')
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
-const tasks={'ai-research-radar':'Szkic raportu AI',map:'Mapowanie aplikacji',plan:'Mission Chat',custom:'Workflow builder',summary:'Podsumuj przebiegi QA',audit:'Podsumuj dziennik',denied:'Przejrzyj odmowy',watch:'Monitoruj co 15 sekund'}
+const tasks={...titles,'ai-research-radar':'Szkic raportu AI',map:'App Inspector · mapowanie aplikacji',plan:'Mission Chat',custom:'Workflow builder',summary:'Podsumuj przebiegi QA',audit:'Podsumuj dziennik',denied:'Przejrzyj odmowy',watch:'Monitoruj co 15 sekund'}
 const remote=t=>['map','plan','custom'].includes(t)
 const time=()=>new Date().toLocaleTimeString('pl-PL')
 function remember(id,text){
@@ -74,16 +75,19 @@ export function installManager(qa){
   root.querySelector('.am-grid').append(card)
  }
  let runRadar
- const jobs=manager({
-  intelligence:(task,signal)=>runRadar(task,signal),
-  qa:()=>qaSummary(localStorage),
-  security:async (task,signal)=>{
-   await flushAudit()
-   signal.throwIfAborted()
-   const rows=retained(await readAuditEntries()).map(({area,decision})=>({area,decision}))
-   return auditSummary(rows,task)
-  }
- },stopped,(id,task,status,result)=>{
+ const ids=Object.keys(profiles)
+ const forms=new Map(),pending=new Map()
+ const readers=Object.fromEntries(ids.map(id=>[id,async(task,signal)=>{
+  if(Object.hasOwn(titles,task))return pending.get(id)(signal)
+  if(id==='intelligence')return runRadar(task,signal)
+  if(id==='qa')return qaSummary(localStorage)
+  if(id!=='security')throw Error('Nieobsługiwane zadanie')
+  await flushAudit()
+  signal.throwIfAborted()
+  const rows=retained(await readAuditEntries()).map(({area,decision})=>({area,decision}))
+  return auditSummary(rows,task)
+ }]))
+ const jobs=manager(readers,stopped,(id,task,status,result)=>{
   const out=el(id+'-result')
   out.textContent=time()+' · '+status+' · '+tasks[task]+(result?'\n'+result:'')
   if(status!=='Monitoruje')remember(id,tasks[task]+' · '+status)
@@ -102,18 +106,22 @@ export function installManager(qa){
    })
   }catch(e){el('am-msg').textContent=e.message;alert(e.message)}
  }
- const ids=Object.keys(profiles)
  let last=''
  function render(){
   const blocked=stopped()
   const state=JSON.stringify([blocked,qa.label(),qa.cancellable(),...ids.flatMap(id=>[enabled(id),jobs.running(id),el(id+'-task').value])])
   if(last===state)return
   last=state
-  el('am-count').textContent=blocked?'Zatrzymanie awaryjne':'Włączone: '+ids.filter(enabled).length+' / '+ids.length+'   ·   W planie: '+(roadmap.length-ids.length)
+  el('am-count').textContent=blocked?'Zatrzymanie awaryjne':'Włączone: '+ids.filter(enabled).length+' / '+ids.length+'   ·   Skille: '+roadmap.flatMap(a=>a.skills).length
   el('run').inert=blocked||!qaEnabled()
   for(const id of ids){
    const on=enabled(id),actual=id==='qa'&&qa.active(),running=jobs.running(id),busy=actual||running
    const task=el(id+'-task').value,sw=el(id+'-switch')
+   forms.get(id).update(task,blocked||!on||busy)
+   if(id==='intelligence'){
+    el(id+'-card').querySelector('.radar-panel').hidden=task!=='ai-research-radar'
+    if(task!=='ai-research-radar')el(id+'-result').nextElementSibling.hidden=true
+   }
    sw.checked=on;sw.disabled=busy
    if(id==='qa')el('qa-open-missions').hidden=!on||blocked
    el(id+'-state').textContent=blocked?'STOP':!on?'Wyłączony':actual?qa.label():running?'W toku':'Gotowy'
@@ -121,19 +129,19 @@ export function installManager(qa){
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
    el(id+'-tile').dataset.status=el(id+'-card').dataset.status
    el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
-   el(id+'-start').textContent=remote(task)?'Otwórz misję':id==='intelligence'?'Utwórz szkic':'Zleć zadanie'
+   el(id+'-start').textContent=remote(task)?'Otwórz misję':task==='ai-research-radar'?'Utwórz szkic':Object.hasOwn(titles,task)?'Uruchom skill':'Zleć zadanie'
    el(id+'-stop').disabled=!running
    el(id+'-stop').hidden=actual
    el(id+'-stopqa').hidden=!actual
    el(id+'-stopqa').disabled=!qa.cancellable()
-   el(id+'-hint').textContent=busy?'Przed wyłączeniem zakończ zadanie.':remote(task)?'Wybierz dane i zatwierdź wykonanie w QA.':'Odczyt lokalny bez wywołania modelu.'
+   el(id+'-hint').textContent=busy?'Przed wyłączeniem zakończ zadanie.':remote(task)?'Wybierz dane i zatwierdź wykonanie w QA.':Object.hasOwn(titles,task)?'Wynik pojawi się poniżej. Do historii trafią tylko metadane.':'Odczyt lokalny bez wywołania modelu.'
   }
  }
  for(const id of ids){
   const card=el(id+'-card')
   card.innerHTML=`<div class="am-top"><span class="am-icon">${id==='qa'?'QA':id==='intelligence'?'AI':'SA'}</span><div><h2>${names[id]}</h2><span class="am-status" id="${id}-state"></span></div>
   </div>
-  <p>${id==='qa'?'Misje QA, testy i historia przebiegów. Dostęp zgodny z regułami QA.':id==='intelligence'?'Wklej datowane materiały. Radar grupuje je według Twoich oznaczeń. Nie pobiera stron i nie zmienia punktacji Horyzontu. Pobierz szkic przed zamknięciem.':'Tylko dziennik decyzji ASQO · do 30 dni i 1000 wpisów. Bez skanowania komputera.'}</p>
+  <p>${id==='qa'?'Misje QA, testy i historia przebiegów. Dostęp zgodny z regułami QA.':roadmap.find(item=>item.id===id).goal}</p>
   <label for="${id}-task">Zadanie</label><select id="${id}-task">${profiles[id].map(t=>'<option value="'+t+'">'+tasks[t]+'</option>').join('')}</select>
   <p class="am-hint" id="${id}-hint"></p><div class="am-actions"><button class="primary" id="${id}-start"></button><button class="secondary" id="${id}-stop">Zatrzymaj</button><button class="secondary" id="${id}-stopqa" hidden>Zatrzymaj misję QA</button></div>
   <output id="${id}-result">Brak wyników w tej sesji.</output>
@@ -145,6 +153,8 @@ export function installManager(qa){
    card.querySelector('.am-top').insertAdjacentHTML('afterend',
     '<div class="qa-links" role="navigation" aria-label="QA Assistant"><a href="#run" id="qa-open-missions">Missions</a><a href="#history">History</a><a href="#maintenance">Maintain</a></div>')
   }
+  if(!['qa','intelligence','security'].includes(id))card.querySelector('a').remove()
+  forms.set(id,mountSkills(card,id,()=>enabled(id)))
   restore(id)
   el(id+'-switch').onchange=e=>{
    if(jobs.running(id)||(id==='qa'&&qa.active())){e.target.checked=enabled(id);return}
@@ -166,8 +176,11 @@ export function installManager(qa){
      if(!qa.select(task))throw Error('Zakończ poprzednią misję.')
      remember(id,'Otwarto · '+tasks[task])
      location.hash='run'
+    }else if(Object.hasOwn(titles,task)){
+     pending.set(id,forms.get(id).capture())
+     try{await jobs.start(id,task,enabled(id))}finally{pending.delete(id)}
     }else await jobs.start(id,task,enabled(id))
-   }catch(err){el('am-msg').textContent=err.message}
+   }catch(err){el(id+'-result').textContent=err instanceof SyntaxError?'Sprawdź składnię JSON.':err.message}
   }
   el(id+'-stop').onclick=()=>jobs.stop(id)
   el(id+'-stopqa').onclick=()=>{if(jobs.running('qa'))jobs.stop('qa');else qa.cancel();remember(id,'Wysłano żądanie zatrzymania misji QA')}
@@ -182,6 +195,19 @@ export function installManager(qa){
     const ref=skillSource(item.id,skill)
     return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · lokalnie':ref.draft?'DRAFT · tylko opis':'Katalog')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planowany')+'</small>'
    }).join('')}</div></details>`
+  for(const [index,node] of [...info.querySelectorAll('code')].entries()){
+   const button=document.createElement('button')
+   button.type='button';button.className='secondary'
+   button.textContent=node.textContent
+   button.onclick=()=>{
+    const select=el(item.id+'-task')
+    if(select.disabled)return
+    const name=item.skills[index]
+    select.value=name==='app-inspector'?'map':name
+    render();select.focus()
+   }
+   node.replaceWith(button)
+  }
   el(item.id+'-card').append(info)
  }
  let initial='qa'

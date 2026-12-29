@@ -43,14 +43,18 @@ test('storage failure terminates monitoring',async()=>{
 })
 import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
-test('2027 overview lists three runnable and five planned assistants',()=>{
+test('Skill catalogue covers all assistants with exclusive skill assignments',()=>{
  assert.equal(new Set(roadmap.map(a=>a.id)).size,8)
- assert.deepEqual(roadmap.filter(a=>Object.hasOwn(profiles,a.id)).map(a=>a.id),['qa','security','intelligence'])
- const planned=roadmap.filter(a=>!Object.hasOwn(profiles,a.id))
- assert.equal(planned.length,5)
- for(const item of planned){
-  assert.ok(item.owner && item.scope && item.name && item.goal && item.skills.length)
-  for(const skill of [...item.skills,'watch'])assert.throws(()=>authorize(item.id,skill,true,false))
+ assert.equal(roadmap.flatMap(a=>a.skills).length,17)
+ for(const a of roadmap){
+  assert.ok(a.owner && a.scope && a.name && a.goal && a.skills.length)
+  for(const name of a.skills){
+   const task=name==='app-inspector'?'map':name
+   authorize(a.id,task,true,false)
+   for(const other of roadmap)if(a!==other)assert.throws(()=>authorize(other.id,task,true,false))
+   assert.throws(()=>authorize(a.id,task,false,false))
+   assert.throws(()=>authorize(a.id,task,true,true))
+  }
  }
 })
 import {skillSource} from './ui/assistant-plan.js'
@@ -60,7 +64,7 @@ test('separate repositories for seven non-QA profiles and no cross-profile looku
   const refs=a.skills.map(skill=>skillSource(a.id,skill))
   assert.equal(refs.length,2)
   assert.equal(refs[0].repository,refs[1].repository)
-  assert.ok(refs.every((x,i)=>x.draft===(a.skills[i]!=='ai-research-radar')))
+  assert.ok(refs.every(x=>x.pilot&&!x.draft))
   assert.equal(skillSource(a.id,'app-inspector'),null)
   for(const other of roadmap.filter(x=>x.id!==a.id))assert.equal(skillSource(other.id,a.skills[0]),null)
   repos.add(refs[0].repository)
@@ -73,7 +77,8 @@ import {validate} from './ui/skill-validator.js'
 import vm from 'node:vm'
 test('radar can only run on designated active profile',()=>{
  for(const id of ['qa','security','career'])assert.throws(()=>authorize(id,'ai-research-radar',true,false))
- assert.throws(()=>authorize('intelligence','market-brief',true,false))
+ authorize('intelligence','market-brief',true,false)
+ assert.throws(()=>authorize('intelligence','energy-balance',true,false))
  assert.throws(()=>authorize('intelligence','ai-research-radar',false,false))
  assert.throws(()=>authorize('intelligence','ai-research-radar',true,true))
  authorize('intelligence','ai-research-radar',true,false)
@@ -178,4 +183,46 @@ test('JSON pilot validation rejects unrecognized, malformed and incorrect exampl
  assert.equal((await check('energy-balance','{')).status,'INCOMPLETE')
  assert.equal((await check('energy-balance','{}')).status,'FAIL')
  assert.equal((await check('energy-balance','{}',['network'])).status,'FAIL')
+})
+
+import {pins} from './ui/skill-pins.js'
+import {prepareSkill,titles} from './ui/profile-skills.js'
+test('the 15 pinned tools have individual manager actions alongside Radar and App Inspector',()=>{
+ const names=roadmap.flatMap(a=>a.skills).filter(n=>!['app-inspector','ai-research-radar'].includes(n))
+ assert.deepEqual(Object.keys(pins).sort(),names.sort())
+ assert.deepEqual(Object.keys(titles).sort(),names)
+ for(const {revision,blobs,digest} of Object.values(pins)){
+  assert.match(revision,/^[0-9a-f]{40}$/)
+  assert.equal(blobs.length,3)
+  for(const hash of blobs)assert.match(hash,/^[0-9a-f]{40}$/)
+  assert.match(digest,/^[0-9a-f]{64}$/)
+ }
+})
+test('untrusted files, wrong profiles and cancelled loads never enter the worker',async()=>{
+ let calls=0
+ const signal=new AbortController().signal
+ const files=['SKILL.md','runtime.json','run.js'].map(name=>({name,text:async()=> 'unreviewed'}))
+ const load=(id,s=signal,on=true)=>prepareSkill(id,'energy-balance',files,s,()=>on,()=>{calls++})
+ await assert.rejects(load('health'),/niedostępny/)
+ await assert.rejects(load('home',signal,false),/wyłączony/)
+ await assert.rejects(load('home',AbortSignal.abort()),{name:'AbortError'})
+ await assert.rejects(load('home'),/wersji/)
+ assert.equal(calls,0)
+})
+test('all profile readers go through the queue and preserve task ownership',async()=>{
+ const calls=[]
+ const readers=Object.fromEntries(roadmap.map(a=>[a.id,async name=>calls.push([a.id,name])]))
+ const jobs=manager(readers,()=>false,()=>{})
+ for(const {id,skills} of roadmap){
+  for(const name of skills){
+   if(name==='app-inspector')continue
+   const row=await jobs.start(id,name,true)
+   assert.equal(row.status,'completed')
+   assert.deepEqual(calls.at(-1),[id,name])
+   assert.equal(row.profile,id)
+   await assert.rejects(jobs.start(id,name,false))
+  }
+ }
+ assert.equal(calls.length,16)
+ assert.equal(jobs.history().length,16)
 })

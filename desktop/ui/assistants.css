@@ -72,3 +72,13 @@
 #qa-pages strong{margin:0 12px;color:#e3eaf9}
 #qa-pages a,#assistants .qa-links a{border:1px solid #435471;border-radius:9px;color:#d9e3fd;padding:7px 14px;text-decoration:none;background:#1a253c;font:500 14px/1.4 system-ui}
 #qa-pages a:hover,#assistants .qa-links a:hover,#qa-pages a[aria-current=page]{background:#214743;border-color:#76d6c3;color:#b9ffec}
+
+#assistants .am-skill {min-width:0;margin:16px 0;padding:16px;border:1px solid #475876;border-radius:12px}
+.am-skill legend {color:var(--am);padding:0 6px}
+.am-skill small {display:block;overflow-wrap:anywhere}
+#assistants .am-actions {flex-wrap:wrap}
+.am-skill .am-actions {margin:12px 0}
+.am-skill label,.am-skill input {max-width:100%;min-width:0;display:block}
+#assistants .am-skill [role=status] {min-height:0;margin:10px 0}
+.am-skill textarea,.am-skill pre {display:block;box-sizing:border-box;width:100%;max-height:350px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;background:#101624;color:#d1ddf8;font:14px/1.5 monospace}
+.am-skill textarea {resize:vertical;min-height:140px}
