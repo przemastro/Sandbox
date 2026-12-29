@@ -26,6 +26,19 @@ Astra uses the OpenAI API, billed separately from ChatGPT. The app reserves up t
 
 The report shows the returned model, token counts, estimated USD cost and sources. The shared ledger in **Models** tracks local estimates and holds, including pending requests. It does not reflect charges from other devices or guarantee the provider invoice. An interrupted or unverified generation may leave a pending hold. Check provider usage before retrying. Rates use [GPT-6.3 Astra standard short-context text pricing](https://developers.openai.com/api/docs/models/gpt-6.3-astra), checked 29 December 2026. No API keys, prompts or articles enter the budget ledger.
 
+### Use AI Radar through Codex on a Mac
+
+Codex is the single point of contact. The optional local MCP server exposes only two operations. It cannot change a model, edit files on command, read manual drafts or retrieve Vault credentials. Voice input and playback belong to the ChatGPT desktop app. The Hub does not record audio.
+
+1. Quit any running copy of the Hub. From the trusted `desktop` directory, run `npm run radar:setup`. This registers the local Node command as `asqo-radar` with the Codex CLI, checks the registration and enables this desktop copy. With no CLI, use `npm run radar:setup -- --manual` and follow the printed **Settings → MCP servers** instructions. Use the same local Codex host on your Mac.
+2. Restart the ChatGPT desktop client or its MCP server connection. Restart the Hub with `npm run connected`. Leave **AI Radar** enabled. Under **Models → AI Radar model**, leave the default **Free** selected for the first test. If the Hub is closed, an explicit start can launch the local macOS Electron installation in Connected mode. If an offline window is already open, close it and restart in Connected mode.
+3. In a local Codex task with access to the MCP server, say “Misiek, uruchom Radar” or type “Run AI Radar”. Approve tool use when prompted. The agent calls `run_ai_radar` once. The result identifies the run. The app shows progress and the report. An in-flight duplicate joins the same run.
+4. Ask “Jakie są wnioski dla moich testów i co mogę zrobić dalej?” The agent uses `get_ai_radar_result` with the same run ID. It can check progress, interpret evidence and propose actions. A follow-up never initiates a fresh Radar analysis. Ask for the report date and verify that it matches the Hub. Check the [desktop voice requirements](https://learn.chatgpt.com/docs/features/voice) and [local MCP settings](https://learn.chatgpt.com/docs/extend/mcp) if the tools are missing.
+
+Only the latest Codex-requested run is retained in the private local folder `~/.asqo-radar`. A new accepted request replaces the prior result with a running status. Failure, cancellation or a mismatched run ID cannot retrieve an older report. The result is readable after the Hub closes. The latest report is plain text within a private JSON file and is provided to Codex for interpretation. The selected model, local budget limits and Stop controls apply to Codex runs too. Reading a result does not call the Radar model again. Voice and Codex have their own usage limits. Stop an active run with **Stop** in the Hub. Closing the conversation alone may leave work in progress.
+
+To disable this connection, run `npm run radar:setup -- --disable`, then restart the Hub. The local report and Codex entry are kept. Remove the entry separately in MCP settings if desired. Setup does not install a new AI provider, schedule work or grant permissions to the other assistants.
+
 ### Manual draft
 
 For a separate offline draft, open **Advanced · Use manual sources**, choose **Insert example** and click **Create draft**. You can enter up to 20 sources with unique HTTPS URLs, dates, source types and notes. Manual entries and the resulting draft stay on the device. AI Radar opens on the public report task each time you select the idle profile.

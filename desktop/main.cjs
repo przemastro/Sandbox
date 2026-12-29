@@ -3,6 +3,8 @@ const {join}=require('node:path');
 const {readFileSync}=require('node:fs');
 const connected=process.argv.includes("--connected")&&!process.argv.includes("--demo");
 const {resource,origin,allowedRequest}=require('./policy.cjs');
+// A Codex cold launch must not duplicate an existing Hub, including offline windows.
+if(!app.requestSingleInstanceLock()&&process.argv.includes('--radar-launch'))app.quit()
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([{scheme:'qaapp',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 const root=join(__dirname,'ui');
@@ -88,3 +90,5 @@ ipcMain.handle('local:model',async(event,op,id,input)=>{
 })
 
 require('./assistant-inputs.cjs').installInputs({ipcMain,app,resource,connected,windowRef:()=>win})
+
+require('./radar-bridge.cjs').installRadar({ipcMain,app,resource,connected,windowRef:()=>win})

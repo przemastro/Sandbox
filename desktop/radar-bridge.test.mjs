@@ -1,0 +1,165 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {spawn} from 'node:child_process'
+import {mkdtemp,rm,writeFile,readFile,stat} from 'node:fs/promises'
+import {join,dirname} from 'node:path'
+import {tmpdir} from 'node:os'
+import {fileURLToPath} from 'node:url'
+import {createInterface} from 'node:readline'
+import {setTimeout as delay} from 'node:timers/promises'
+import {createBridge} from './radar-bridge.cjs'
+import {createClient,registered} from './radar-client.cjs'
+import {instancePath} from './radar-channel.cjs'
+import {createRadarStore} from './radar-store.cjs'
+import {setup} from './radar-setup.cjs'
+import {listenForRadar} from './ui/radar.js'
+import {manager} from './ui/assistant-core.js'
+
+const base=dirname(fileURLToPath(import.meta.url))
+const report='AI Radar · 23–29 Dec 2026 UTC\nPublic evidence\nMarket context\nNo data.\nCoverage and limits\nPublic feeds.'
+const unix=process.platform!=='win32'
+async function fixture(t){
+ const home=await mkdtemp(join(tmpdir(),'asqo-'))
+ const directory=join(home,'.asqo-radar')
+ const store=createRadarStore(directory)
+ const bridges=[]
+ t.after(async()=>{
+  for(const instance of bridges)await instance.close()
+  await rm(home,{recursive:true,force:true})
+ })
+ const optIn=()=>setup(['--manual'],{store})
+ const make=(send,options={})=>{
+  const instance=createBridge({directory,send,...options})
+  bridges.push(instance)
+  return instance
+ }
+ const call=createClient({directory,open:()=>assert.fail('Unexpected launch')})
+ return {home,directory,optIn,store,make,call}
+}
+
+test('disabled by default, safe if configuration is revoked or a channel path is occupied',{skip:!unix},async t=>{
+ const {call,make,directory,store,optIn}=await fixture(t)
+ const hub=make(()=>assert.fail())
+ assert.equal(await hub.start(),false)
+ assert.equal((await call('run')).status,'unavailable')
+ await optIn()
+ assert.equal(await registered(directory),true)
+ await writeFile(instancePath(directory),'keep')
+ await assert.rejects(hub.start())
+ assert.equal(await readFile(instancePath(directory),'utf8'),'keep')
+ await setup(['--disable'],{store})
+ assert.equal(await registered(directory),false)
+ assert.equal((await call('result')).status,'unavailable')
+})
+
+test('in-flight requests join the same job; follow-ups read without relaunching, including after app exit',{skip:!unix},async t=>{
+ const {call,make,directory,optIn}=await fixture(t)
+ await optIn()
+ let count=0
+ const hub=make(({runId})=>{count++;void hub.reply(runId,'running')})
+ assert.equal(await hub.start(),true)
+ assert.equal((await stat(instancePath(directory))).mode&0o777,0o600)
+ assert.equal((await call('result')).status,'empty')
+ const [a,b]=await Promise.all([call('run'),call('run')])
+ assert.equal(count,1)
+ assert.equal(a.status,'running')
+ assert.equal(a.runId,b.runId)
+ assert.equal((await call('result',a.runId)).status,'running')
+ assert.equal(await hub.reply(randomUUID(),'completed',report),false)
+ assert.equal(await hub.reply(a.runId,'completed',report),true)
+ assert.equal((await call('result',a.runId)).report,report)
+ const c=await call('run')
+ assert.notEqual(a.runId,c.runId)
+ assert.deepEqual(await call('result',a.runId),{status:'superseded'})
+ assert.equal((await call('result')).report,undefined)
+ await hub.reply(c.runId,'completed',report+' New')
+ await hub.close()
+ assert.equal((await call('result',c.runId)).report,report+' New')
+ assert.equal(count,2)
+})
+
+test('preflight denial never starts a job; late replies and failed reports are discarded',{skip:!unix},async t=>{
+ const {make,call,optIn}=await fixture(t)
+ await optIn()
+ let next='busy',id
+ const hub=make(({runId})=>{id=runId;if(next)void hub.reply(id,next)},{ackMs:75})
+ await hub.start()
+ assert.equal((await call('run')).status,'busy')
+ next=null
+ assert.equal((await call('run')).status,'unavailable')
+ assert.equal(await hub.reply(id,'running'),false)
+ next='running'
+ const a=await call('run')
+ assert.equal(a.status,'running')
+ assert.equal(await hub.reply(a.runId,'completed','private manual notes'),false)
+ assert.equal((await call('result',a.runId)).status,'failed')
+ assert.equal((await call('result')).report,undefined)
+})
+
+test('a cold start can be cancelled before dispatch and follow-up reads cannot open the app',{skip:!unix},async t=>{
+ const {directory,make,optIn}=await fixture(t)
+ await optIn()
+ const abort=new AbortController()
+ let opened=0,commands=0
+ const hub=make(()=>{commands++})
+ const call=createClient({directory,open:async()=>{opened++;abort.abort();return hub.start()}})
+ assert.equal((await call('result')).status,'empty')
+ assert.equal(opened,0)
+ assert.equal((await call('run',undefined,abort.signal)).status,'unavailable')
+ assert.equal(opened,1)
+ assert.equal(commands,0)
+})
+
+test('real stdio server + private mailbox + renderer queue link a command to its specific report',{skip:!unix,timeout:12000},async t=>{
+ const {home,make,optIn}=await fixture(t)
+ await optIn()
+ let incoming,execute,release,invocations=0
+ const hub=make(command=>void incoming(command))
+ const host={connected:true,onRadarCommand(fn){incoming=fn},radarReply:(...args)=>hub.reply(...args)}
+ const jobs=manager({intelligence:(_,signal)=>execute(signal)},()=>false,()=>{})
+ const radar={voiceModel:'free',capture:manual=>async()=>{
+  assert.equal(manual,false)
+  invocations++
+  await new Promise(resolve=>{release=resolve})
+  return report
+ }}
+ listenForRadar(host,radar,{enabled:()=>true,busy:()=>jobs.running('intelligence'),start(fn){
+  execute=fn
+  return jobs.start('intelligence','ai-research-radar',true)
+ }})
+ assert.equal(await hub.start(),true)
+ const child=spawn(process.execPath,[join(base,'radar-mcp.cjs')],{env:{HOME:home},stdio:['pipe','pipe','pipe']})
+ t.after(()=>child.kill())
+ const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
+ let id=0
+ async function rpc(method,params){
+  child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:++id,method,params})+'\n')
+  const response=JSON.parse((await lines.next()).value)
+  assert.equal(response.id,id)
+  assert.equal(response.error,undefined)
+  return response.result
+ }
+ await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'asqo-test',version:'1'}})
+ child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n')
+ assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result'])
+ const command=async(name,args={})=>(await rpc('tools/call',{name,arguments:args})).structuredContent
+ const started=await command('run_ai_radar')
+ assert.equal(started.status,'running')
+ const args={runId:started.runId}
+ assert.equal((await command('get_ai_radar_result',args)).status,'running')
+ release()
+ let result
+ for(let i=0;i<30;i++){
+  result=await command('get_ai_radar_result',args)
+  if(result.status!=='running')break
+  await delay(10)
+ }
+ assert.equal(result.status,'completed')
+ assert.equal(result.report,report)
+ assert.equal((await command('get_ai_radar_result',args)).runId,started.runId)
+ assert.equal(invocations,1)
+ assert.equal(jobs.history().length,1)
+ assert.equal(jobs.history()[0].status,'completed')
+ child.stdin.end()
+})

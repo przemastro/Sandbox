@@ -1,5 +1,13 @@
 const {ipcRenderer,contextBridge}=require('electron')
+let subscribed=false
 if(process.isMainFrame)contextBridge.exposeInMainWorld('desktopHost',{
+ onRadarCommand:receive=>{
+  if(subscribed||typeof receive!=='function'||!process.argv.includes('--qa-network-on'))return
+  subscribed=true
+  ipcRenderer.on('radar:command',(_event,command)=>{void receive({runId:command?.runId})})
+  void ipcRenderer.invoke('radar:ready').catch(()=>{})
+ },
+ radarReply:(runId,status,report)=>ipcRenderer.invoke('radar:reply',runId,status,report),
  assistantInput:(op,id,key)=>ipcRenderer.invoke('assistant:input',op,id,key),
  ollama:(op,id,input)=>ipcRenderer.invoke('local:model',op,id,input),
  keychain:process.platform==='darwin'?(op,value)=>ipcRenderer.invoke('vault:keychain',op,value):null,

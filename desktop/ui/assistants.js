@@ -2,7 +2,7 @@ import {mountReminder} from './pause-reminder.js'
 import {mountReadiness} from './readiness.js'
 import {installRoutines} from './routines.js'
 import {mountSkills,titles} from './profile-skills.js'
-import {mountRadar} from './radar.js'
+import {mountRadar,listenForRadar} from './radar.js'
 import {runRadar} from './radar-run.js'
 import {roadmap,skillSource} from './assistant-plan.js'
 import {profiles,authorize,manager,auditSummary,qaSummary} from './assistant-core.js'
@@ -114,6 +114,10 @@ export function installManager(qa){
   get storage(){return localStorage},
   storageError(){el('am-msg').textContent='Task history is available only for this session.'}
  })
+ async function queueSkill(id,task,execute){
+  pending.set(id,execute)
+  try{return await jobs.start(id,task,enabled(id))}finally{pending.delete(id)}
+ }
  submitQA=async(task,execute)=>{
   try{
    return await jobs.mission(task,qaEnabled(),async signal=>{
@@ -203,8 +207,7 @@ export function installManager(qa){
      remember(id,'Opened · '+tasks[task])
      location.hash='run'
     }else if(task===radarTask||Object.hasOwn(titles,task)){
-     pending.set(id,task===radarTask?radar.capture(manual):forms.get(id).capture())
-     try{await jobs.start(id,task,enabled(id))}finally{pending.delete(id)}
+     await queueSkill(id,task,task===radarTask?radar.capture(manual):forms.get(id).capture())
     }else await jobs.start(id,task,enabled(id))
    }catch(err){el(id+'-result').textContent=err instanceof SyntaxError?'Check the JSON syntax.':err.message}
   }
@@ -254,4 +257,13 @@ export function installManager(qa){
  el('qa-stop-all').addEventListener('click',sync)
  setInterval(sync,500)
  sync()
+ listenForRadar(globalThis.desktopHost,radar,{
+  enabled:()=>enabled('intelligence'),
+  busy:()=>jobs.running('intelligence')||pending.has('intelligence'),
+  start:execute=>{
+   selectProfile('intelligence')
+   location.hash='assistants'
+   return queueSkill('intelligence',radarTask,execute)
+  }
+ })
 }

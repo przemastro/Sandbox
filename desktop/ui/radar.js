@@ -1,12 +1,50 @@
 import {bundle,revision} from './radar-bundle.js'
 import {validate} from './skill-validator.js'
 import {invoke} from './runtime.js'
-import {missionController,requireRunning} from './safety-stop.js'
+import {missionController,requireRunning,stopped} from './safety-stop.js'
 import {skillSource} from './assistant-plan.js'
 import {radarCap} from './radar-astra.js'
 
 const name='ai-research-radar'
 const repo=skillSource('intelligence',name).repository
+
+// Only the desktop bridge can request a public run. A command never provides
+// a task, a model, a credential or source text.
+export function listenForRadar(host,radar,{enabled,busy,start}){
+ if(typeof host?.onRadarCommand!=='function'||typeof host.radarReply!=='function')return
+ let active=null
+ const unavailable=()=>!host.connected||!enabled()||stopped()
+ host.onRadarCommand(async command=>{
+  const runId=command?.runId
+  if(typeof runId!=='string'||!/^([a-f0-9]{8}-)([a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(runId)||active===runId)return
+  const reply=async(...args)=>{
+   try{return await host.radarReply(runId,...args)}catch{return false}
+  }
+  if(unavailable())return reply('unavailable')
+  if(active||busy())return reply('busy')
+  const model=radar.voiceModel
+  if(!model)return reply('unavailable')
+  active=runId
+  try{
+   if(await reply('running')!==true)return
+   // A local job or a change in permissions may have won the race with IPC.
+   if(unavailable())return reply('unavailable')
+   if(busy())return reply('busy')
+   if(model!==radar.voiceModel)return reply('unavailable')
+   const read=radar.capture(false)
+   let report
+   const job=await start(async signal=>{
+    report=await read(signal)
+    return report
+   })
+   if(job.status==='cancelled'||stopped())return reply('cancelled')
+   if(job.status==='completed'&&typeof report==='string'&&report.trim())return reply('completed',report)
+   return reply('failed')
+  }catch{return reply('failed')}
+  finally{active=null}
+ })
+}
+
 export async function makeDraft(rows,signal,execute=invoke){
  requireRunning()
  signal.throwIfAborted()
@@ -42,7 +80,7 @@ export function mountRadar(card,runRadar,submitManual){
   const cost='OpenAI API billed separately · Local cap $'+cap+' per run'
   current.textContent='GPT-6.3 Astra · '+cost+' · '+(unlocked?'Vault unlocked':'Vault locked')
   note.textContent=cost+'. '+state+
-   ' The Hub checks your limits in Models. Only public excerpts and market context go to OpenAI. Selection lasts for this session.'
+   ' The Hub checks your limits in Models. Only public excerpts and market context go to OpenAI. Selection lasts for this session and applies to Codex requests too.'
  }
  const action=()=>model.value==='astra'?'Run AI Radar · Astra':'Run AI Radar'
  model.value='free'
@@ -111,8 +149,14 @@ export function mountRadar(card,runRadar,submitManual){
  const offline='Public sources require Connected mode. Start the Hub with npm run connected or use manual sources below.'
  return {
   get mode(){return manual?'Manual draft':requestedAstra?'GPT-6.3 Astra requested':'Free'},
+  get voiceModel(){
+   if(model.disabled)return null
+   if(model.value==='free')return 'free'
+   if(model.value==='astra'&&document.getElementById('vault-lock')?.hidden===false&&document.getElementById('budget-form')?.dataset.dirty!=='yes')return 'astra'
+   return null
+  },
   get hint(){
-   return globalThis.desktopHost?.connected?'Read public sources once. Reports stay in this session unless you download them.':offline
+   return globalThis.desktopHost?.connected?'Read public sources once. Reports started here stay in this session unless downloaded. Only the latest report requested by Codex is retained.':offline
   },
   get action(){return action()},
   update(task,disabled){
@@ -140,7 +184,8 @@ export function mountRadar(card,runRadar,submitManual){
   capture(useManual){
    manual=useManual
    // Snapshot the paid opt-in before queueing. It never applies to manual drafts.
-   const astra=!manual&&model.value==='astra'&&!model.disabled
+   const astra=!manual&&model.value==='astra'
+   if(astra&&model.disabled&&globalThis.desktopHost?.connected)throw Error('Astra is unavailable. Check Models.')
    requestedAstra=astra
    // The public reader never receives values from the local draft form.
    const rows=manual?[...list.children].map(item=>({
