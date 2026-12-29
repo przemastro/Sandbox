@@ -10,6 +10,10 @@ export function label(s){
 }
 const report=(status,reason)=>({status,reason,policy,at:Date.now()});
 function fixture(m){
+ if(m.id==='ai-research-radar'&&m.input==='radar-sources'&&m.output==='text'){
+  return [[{date:'2026-01-02',url:'https://example.org/check',kind:'vendor',text:'Test ASQO'}],
+   value=>typeof value==='string'&&value.includes('Deklaracje dostawców')&&value.includes('Test ASQO')&&value.includes('https://example.org/check')]
+ }
  const name='Synthetic QA',steps=['Given Home','When Home','Then Home'];
  const scenario='Scenario: '+name+'\n'+steps.join('\n');
  const files=[{file:'sample.md',text:name+'\n'+steps.join('\n'),name}];

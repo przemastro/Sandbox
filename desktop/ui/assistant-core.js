@@ -1,6 +1,7 @@
 export const profiles=Object.freeze({
  qa:Object.freeze(['map','plan','custom','summary','watch']),
- security:Object.freeze(['audit','denied','watch'])
+ security:Object.freeze(['audit','denied','watch']),
+ intelligence:Object.freeze(['ai-research-radar'])
 })
 export function authorize(id,task,enabled,halted){
  if(!Object.hasOwn(profiles,id)||!profiles[id].includes(task)||!enabled||halted)
@@ -10,18 +11,18 @@ export function manager(readers,halted,notify,period=15000){
  const jobs=new Map()
  function stop(id){
   const job=jobs.get(id)
-  if(job){clearTimeout(job.timer);jobs.delete(id);notify(id,job.task,'Zatrzymano','')}
+  if(job){clearTimeout(job.timer);job.abort.abort();jobs.delete(id);notify(id,job.task,'Zatrzymano','')}
  }
  async function start(id,task,enabled){
   authorize(id,task,enabled,halted())
-  if(jobs.has(id)||!['audit','summary','denied','watch'].includes(task))throw Error('Zadanie niedostępne.')
-  const job={task}
+  if(jobs.has(id)||!['audit','summary','denied','watch','ai-research-radar'].includes(task))throw Error('Zadanie niedostępne.')
+  const job={task,abort:new AbortController()}
   jobs.set(id,job)
   async function tick(){
    if(jobs.get(id)!==job)return
    if(halted())return stop(id)
    try{
-    const result=await readers[id](task)
+    const result=await readers[id](task,job.abort.signal)
     if(jobs.get(id)!==job)return
     if(halted())return stop(id)
     if(task==='watch')job.timer=setTimeout(tick,period)
@@ -29,7 +30,7 @@ export function manager(readers,halted,notify,period=15000){
     notify(id,task,task==='watch'?'Monitoruje':'Gotowe',result)
    }catch{
     if(jobs.get(id)!==job)return
-    jobs.delete(id);notify(id,task,'Błąd','Odczyt niedostępny. Sprawdź pamięć lokalną.')
+    jobs.delete(id);notify(id,task,'Błąd',id==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
    }
   }
   notify(id,task,'W toku','')

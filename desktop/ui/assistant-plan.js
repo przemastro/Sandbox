@@ -7,7 +7,7 @@ export const catalogue=Object.freeze({
 export const roadmap=[
  ['qa','QA','QA Assistant','Testy, Playwright, Appium i raporty.','Misje QA według zgód i adapterów',['app-inspector','test-plan-designer','gherkin-to-appium']],
  ['security','SA','Security Assistant','Dziennik ASQO. W planie audyt urządzeń.','Odczyt dziennika ASQO',['audit-log-review','device-baseline']],
- ['intelligence','AI','AI Radar','Badania AI, giełdy i sygnały dla Horyzontu 365.','Odczyt źródeł, propozycje zmian',['ai-research-radar','market-brief']],
+ ['intelligence','AI','AI Radar','Badania AI, giełdy i sygnały dla Horyzontu 365.','Tylko wklejone materiały · bez sieci',['ai-research-radar','market-brief']],
  ['career','CA','Career Assistant','Oferty QA, rozwój kompetencji, CV i portfolio.','Odczyt ofert i wskazanych dokumentów',['qa-job-monitor','skill-gap-review']],
  ['builder','BA','Builder Assistant','Rozwój ASQO, Trails i Aestilibrum.','Podgląd kodu, zmiany po akceptacji',['project-review','change-proposal']],
  ['privacy','PA','Privacy Assistant','Ślad cyfrowy i przegląd dostępu aplikacji.','Odczyt ustawień, zmiany po zgodzie',['permission-review','footprint-review']],
@@ -30,5 +30,5 @@ export function skillSource(id,skill){
  if(!item?.skills.includes(skill))return null
  const repo=id==='qa'?catalogue[skill]:draftRepos[id]
  if(!repo)return null
- return {repository:'przemastro/'+repo,path:'skills/'+skill+'/SKILL.md',draft:id!=='qa'}
+ return {repository:'przemastro/'+repo,path:'skills/'+skill+'/SKILL.md',draft:id!=='qa'&&skill!=='ai-research-radar',pilot:skill==='ai-research-radar'}
 }

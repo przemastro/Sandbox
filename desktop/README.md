@@ -1,8 +1,14 @@
-# ASQO Assistant Manager · RC8.13
+# ASQO Assistant Manager · RC8.14
 
-Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.13. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
+Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.14. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
 
 W folderze zawierającym package.json użyj Node 22 lub nowszego i zatwierdzonego Electron. Jeśli Electron jest już w node_modules, nie trzeba instalować zależności. W świeżym katalogu użyj npm install (pakiet Electron ma odziedziczoną wersję latest, instalacja pobiera go z sieci). Następnie npm test oraz npm run connected. Tryb lokalny uruchamia npm start. npm run classic otwiera widok misji, jeśli QA jest włączony.
+
+### AI Radar · pilotaż
+
+Otwórz Asystenci → AI Radar → Przejdź do zadań. Rozwiń specyfikację. Wybierz „Wstaw przykład” i „Utwórz szkic”. Możesz dodać do 20 materiałów. Każdy wymaga własnego URL HTTPS, daty, kategorii i krótkiej notatki. Powtórzenie przykładu sprawdza blokadę duplikatów. Pobierz wynik jako TXT przed kolejnym uruchomieniem lub zamknięciem okna. Historia profilu zawiera czas, nazwę zadania i stan.
+
+Wbudowana kopia skilla pochodzi z przemastro/asqo-ai-radar-skills (fbd07ac7ee6993114c9d60900431051693ce86ca). Walidator sprawdza kontrakt i syntetyczną próbę przed przekazaniem wpisów do izolowanego wykonania. Nie ma pobierania treści stron, wywołań modelu, automatycznej weryfikacji wiarygodności ani zapisu do Horyzontu. Aktualizacja skilla wymaga ponownego sprawdzenia i wydania kopii. Market brief pozostaje w planie.
 
 ### Próba w 2 minuty
 

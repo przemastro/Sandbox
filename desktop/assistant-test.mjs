@@ -42,11 +42,11 @@ test('storage failure terminates monitoring',async()=>{
 })
 import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
-test('2027 overview lists two runnable and six planned assistants',()=>{
+test('2027 overview lists three runnable and five planned assistants',()=>{
  assert.equal(new Set(roadmap.map(a=>a.id)).size,8)
- assert.deepEqual(roadmap.filter(a=>Object.hasOwn(profiles,a.id)).map(a=>a.id),['qa','security'])
+ assert.deepEqual(roadmap.filter(a=>Object.hasOwn(profiles,a.id)).map(a=>a.id),['qa','security','intelligence'])
  const planned=roadmap.filter(a=>!Object.hasOwn(profiles,a.id))
- assert.equal(planned.length,6)
+ assert.equal(planned.length,5)
  for(const item of planned){
   assert.ok(item.owner && item.scope && item.name && item.goal && item.skills.length)
   for(const skill of [...item.skills,'watch'])assert.throws(()=>authorize(item.id,skill,true,false))
@@ -59,11 +59,35 @@ test('separate repositories for seven non-QA profiles and no cross-profile looku
   const refs=a.skills.map(skill=>skillSource(a.id,skill))
   assert.equal(refs.length,2)
   assert.equal(refs[0].repository,refs[1].repository)
-  assert.ok(refs.every(x=>x.draft))
+  assert.ok(refs.every((x,i)=>x.draft===(a.skills[i]!=='ai-research-radar')))
   assert.equal(skillSource(a.id,'app-inspector'),null)
   for(const other of roadmap.filter(x=>x.id!==a.id))assert.equal(skillSource(other.id,a.skills[0]),null)
   repos.add(refs[0].repository)
  }
  assert.equal(repos.size,7)
  assert.equal(skillSource('qa','app-inspector').repository,'przemastro/asqo-action-skills')
+})
+import {bundle,revision} from './ui/radar-bundle.js'
+import {validate} from './ui/skill-validator.js'
+import vm from 'node:vm'
+test('radar can only run on designated active profile',()=>{
+ for(const id of ['qa','security','career'])assert.throws(()=>authorize(id,'ai-research-radar',true,false))
+ assert.throws(()=>authorize('intelligence','market-brief',true,false))
+ assert.throws(()=>authorize('intelligence','ai-research-radar',false,false))
+ assert.throws(()=>authorize('intelligence','ai-research-radar',true,true))
+ authorize('intelligence','ai-research-radar',true,false)
+})
+test('bundled radar passes validator and extra permissions fail',async()=>{
+ const skill={id:'przemastro/asqo-ai-radar-skills/ai-research-radar',revision,isolated:true,input:'radar-sources',output:'text',version:'0.2.0'}
+ const invoke=(src,input,device)=>{assert.equal(device,undefined);return vm.runInNewContext(src+';run',{URL})(input)}
+ for(const bad of [false,true]){
+  const r=await validate(skill,async(r,v,p)=>bad&&p.endsWith('runtime.json')?bundle[p].replace('[]','["network"]'):bundle[p],invoke)
+  assert.equal(r.status,bad?'FAIL':'PASS',r.reason)
+ }
+})
+test('radar cancellation aborts pending reader',async()=>{
+ let signal
+ const m=manager({intelligence:(_,s)=>new Promise(resolve=>{signal=s;s.addEventListener('abort',resolve)})},()=>false,()=>{})
+ const pending=m.start('intelligence','ai-research-radar',true)
+ m.stop('intelligence');await pending;assert(signal.aborted)
 })

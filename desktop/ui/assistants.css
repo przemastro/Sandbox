@@ -57,3 +57,12 @@
 .am-tile details[open] summary{margin-bottom:8px}
 @media(max-width:980px){#assistants .am-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .am-tile .am-repo{overflow-wrap:anywhere;user-select:text;cursor:text;color:#a6e2d5}
+#intelligence-card{grid-column:1/-1}
+#intelligence-card .radar-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px;margin:12px 0}
+#intelligence-card fieldset{min-width:0;border:1px solid #49546c;padding:14px;border-radius:8px}
+#intelligence-card fieldset label{display:block;color:#cad7ec;margin:6px 0;font:14px/1.5 system-ui}
+#intelligence-card fieldset :is(input,textarea,select){display:block;width:100%;margin:4px 0 10px;box-sizing:border-box}
+#intelligence-card :is(pre,output){white-space:pre-wrap;overflow-wrap:anywhere;max-height:370px;overflow:auto;user-select:text}
+#intelligence-card [role=alert]{color:#ffb5ab;min-height:0}
+#intelligence-card [role=alert]:empty{display:none}
+#intelligence-card .am-actions{flex-wrap:wrap}
