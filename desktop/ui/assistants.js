@@ -1,3 +1,4 @@
+import {roadmap} from './assistant-plan.js'
 import {profiles,authorize,manager,auditSummary,qaSummary} from './assistant-core.js'
 import {readAuditEntries} from './device-store.js'
 import {flushAudit,retained} from './security-audit.js'
@@ -9,7 +10,7 @@ function enabled(id){
  try{return localStorage.getItem(key(id)+'.active')!=='off'}catch{return false}
 }
 export const qaEnabled=()=>enabled('qa')
-const names={qa:'QA Assistant',security:'Security Assistant'}
+const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
 const tasks={map:'Mapowanie aplikacji',plan:'Mission Chat',custom:'Workflow builder',summary:'Podsumuj przebiegi QA',audit:'Podsumuj dziennik',denied:'Przejrzyj odmowy',watch:'Monitoruj co 15 sekund'}
 const remote=t=>['map','plan','custom'].includes(t)
 const time=()=>new Date().toLocaleTimeString('pl-PL')
@@ -35,7 +36,29 @@ function restore(id){
 }
 export function installManager(qa){
  const root=el('assistants')
- root.innerHTML='<div class="am-bar"><span id="am-count"></span><span>Sesja lokalna · RC8.10</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
+ root.innerHTML='<div class="am-bar"><strong>Asystenci · 2027</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong>Zadania i historia</strong><span>Sesja lokalna · RC8.11</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
+ for(const item of roadmap){
+  const live=Object.hasOwn(profiles,item.id)
+  const tile=document.createElement('article')
+  tile.className='am-tile'+(live?' am-live':'')
+  tile.innerHTML=`<div class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Dostępny':'W planie'}</span></div>
+   <h3>${item.name}</h3><p>${item.goal}</p>
+   <details><summary>Propozycje skilli</summary><div>${item.skills.map(skill=>'<code>'+skill+'</code>').join('')}</div></details>`
+  if(live){
+   const button=document.createElement('button')
+   button.type='button'
+   button.textContent='Przejdź do zadań →'
+   button.setAttribute('aria-label','Zadania · '+item.name)
+   button.onclick=()=>{
+    const target=el(item.id+'-card')
+    target.tabIndex=-1
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'center'})
+   }
+   tile.append(button)
+  }
+  root.querySelector('.am-overview').append(tile)
+ }
  const jobs=manager({
   qa:()=>qaSummary(localStorage),
   security:async task=>{
@@ -56,13 +79,14 @@ export function installManager(qa){
   const state=JSON.stringify([blocked,qa.label(),qa.cancellable(),...ids.flatMap(id=>[enabled(id),jobs.running(id),el(id+'-task').value])])
   if(last===state)return
   last=state
-  el('am-count').textContent=blocked?'Zatrzymanie awaryjne':ids.filter(enabled).length+' / '+ids.length+' włączone'
+  el('am-count').textContent=blocked?'Zatrzymanie awaryjne':'Włączone: '+ids.filter(enabled).length+' / '+ids.length+'   ·   W planie: '+(roadmap.length-ids.length)
   el('run').inert=blocked||!qaEnabled()
   for(const id of ids){
    const on=enabled(id),actual=id==='qa'&&qa.active(),running=jobs.running(id),busy=actual||running
    const task=el(id+'-task').value,sw=el(id+'-switch')
    sw.checked=on;sw.disabled=busy
    el(id+'-state').textContent=blocked?'STOP':!on?'Wyłączony':actual?qa.label():running?'W toku':'Gotowy'
+   el('road-'+id).textContent=el(id+'-state').textContent
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
    el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
    el(id+'-start').textContent=remote(task)?'Otwórz misję':'Zleć zadanie'

@@ -1,6 +1,6 @@
-# ASQO Assistant Manager · RC8.10
+# ASQO Assistant Manager · RC8.11
 
-Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.10. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
+Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.11. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
 
 W folderze zawierającym package.json użyj Node 22 lub nowszego i zatwierdzonego Electron. Jeśli Electron jest już w node_modules, nie trzeba instalować zależności. W świeżym katalogu użyj npm install (pakiet Electron ma odziedziczoną wersję latest, instalacja pobiera go z sieci). Następnie npm test oraz npm run connected. Tryb lokalny uruchamia npm start. npm run classic otwiera widok misji, jeśli QA jest włączony.
 

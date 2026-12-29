@@ -40,3 +40,15 @@ test('storage failure terminates monitoring',async()=>{
  const m=manager({security:()=>{throw Error('private')}},()=>false,(_,t,s)=>status=s)
  await m.start('security','watch',true);assert.equal(status,'Błąd');assert(!m.running('security'))
 })
+import {roadmap} from './ui/assistant-plan.js'
+import {profiles} from './ui/assistant-core.js'
+test('2027 overview lists two runnable and four planned assistants',()=>{
+ assert.equal(new Set(roadmap.map(a=>a.id)).size,6)
+ assert.deepEqual(roadmap.filter(a=>Object.hasOwn(profiles,a.id)).map(a=>a.id),['qa','security'])
+ const planned=roadmap.filter(a=>!Object.hasOwn(profiles,a.id))
+ assert.equal(planned.length,4)
+ for(const item of planned){
+  assert.ok(item.name && item.goal && item.skills.length)
+  for(const skill of [...item.skills,'watch'])assert.throws(()=>authorize(item.id,skill,true,false))
+ }
+})
