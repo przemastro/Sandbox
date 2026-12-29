@@ -22,13 +22,27 @@ The bundled skill comes from `przemastro/asqo-ai-radar-skills` at revision `84a2
 
 Skill instructions, examples and reports are in English. Source material you provide stays in its original language. New revisions of downloaded skills require verification and fresh approval.
 
+## Profiles and approvals
+
+The eight profiles list 44 skills. App Inspector opens the QA mapping workflow. AI Radar includes a local copy of the report generator. Health starts off and only offers a one-time break reminder while the app stays open. It does not collect health records or run scheduled analyses.
+
+For a repository skill, choose **Download from GitHub** in connected mode or select the three matching local files together. Review the description and code. Check the revision, choose **Approve revision**, then **Insert example** and **Run skill**. You can revoke approval. Changing the code invalidates approval for the previous revision.
+
+## Optional automation
+
+Open **Automate analysis** within an eligible profile. Check the selected task and the source location. The desktop app reads local snapshots from `approved-inputs/<profile>.json` in the app data directory. Use **Show source location** to locate the directory. Provide only authorized, sanitized input. Keep private reports and credentials out of the repository.
+
+When offered, fetching public data requires separate opt-in. The available feeds are Remotive, OpenAI news, arXiv and FRED. In connected mode, use **Prepare for approval** to check the pinned code. Inspect the revision and the sources before choosing **Approve**. Daily checks run only while the app is open. Missing data or failed checks trigger a retry after an hour. Disable the profile to pause checks or revoke the automation under **Automations**.
+
+The Playwright review uses local examples and simulated outcomes. It requires no live application or device.
+
 ## Two-minute check
 
 1. In **Security Assistant**, select **Monitor every 15 seconds** and click **Run task**. An empty log is a valid result.
 2. Switch off **QA Assistant**. Security monitoring should continue, and **Missions** should be unavailable.
 3. Stop monitoring. Enable **QA Assistant**, select **Summarize QA runs** and click **Run task**.
 4. Select **Mission Chat** and click **Open mission**. You decide whether to run the mission in the QA view. Return to **Assistants**.
-5. Check that the two profiles retain their settings after a restart. The manager stores the last 30 log entries and the last task selection for each profile. Open **History** for full QA mission results. Each profile remembers whether it was enabled. Start monitoring again manually.
+5. Check that the two profiles retain their settings after a restart. Except for Health, the manager stores the last 30 log entries and the last task selection for each profile. Open **History** for full QA mission results. The Health Assistant resets to off when the app restarts. It keeps no task history. Start monitoring again manually.
 
 ## Prototype limits
 
@@ -45,7 +59,7 @@ From the `desktop` directory, run `npm test`, then `npm start`. Use an approved 
 | Command | Access and behavior |
 | --- | --- |
 | `npm start` | Opens the full offline interface with local workflows, a sample skill registry, history, analysis, audit, settings and the vault. Actions that require external services are unavailable. |
-| `npm run connected` | Allows GitHub source reads and OpenAI calls. The model may receive mission data and selected context. Usage is charged to your provider account. GitHub writes are disabled. |
+| `npm run connected` | Allows GitHub source reads, approved public feeds and OpenAI calls. The model may receive mission data and selected context. Usage is charged to your provider account. GitHub writes are disabled. |
 | `npm run publish-qa` | Also allows writing QA artifacts to GitHub. Use only authorized repositories and a token with limited permissions. If archiving is configured, the app may save runs automatically. |
 | `npm run demo` | Opens the earlier prototype with its own history. The app does not automatically copy PWA or demo data to the main view. |
 

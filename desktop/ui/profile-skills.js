@@ -14,8 +14,22 @@ export const titles={
  'skill-gap-review':'Identify skill gaps','project-review':'Check acceptance criteria',
  'change-proposal':'Propose a change','permission-review':'Review permissions',
  'footprint-review':'Review profile visibility','energy-balance':'Calculate the energy balance',
- 'seasonal-check':'Plan seasonal maintenance','habit-review':'Review the week',
- 'activity-reminder':'Find available time slots'
+ 'seasonal-check':'Plan seasonal maintenance',
+ 'activity-reminder':'Find available time slots',
+ 'gherkin-to-playwright':'Convert Gherkin to Playwright','flaky-test-analyzer':'Find flaky tests',
+ 'allure-report-analyzer':'Review Allure results','regression-suite-designer':'Plan a regression suite',
+ 'bug-report-generator':'Draft a bug report','agent-permission-reviewer':'Review agent permissions',
+ 'dependency-report-reviewer':'Review dependency findings','security-checklist-reviewer':'Review the security checklist',
+ 'threat-intelligence':'Review threat advisories','security-event-monitor':'Review security events',
+ 'incident-response':'Draft an incident response plan','ai-news-collector':'Collect AI news',
+ 'research-monitor':'Review research updates','market-monitor':'Check market trends',
+ 'signal-filter':'Filter signals','horizon-impact':'Assess the impact on Horizon 365',
+ 'qa-job-fetcher':'Filter QA job listings','cv-job-match':'Compare a CV with job requirements',
+ 'qa-market-trends':'Review QA market trends','skill-gap-detector':'Find missing skills',
+ 'skill-duplicate-detector':'Check for duplicate skills','public-footprint-monitor':'Review public exposure',
+ 'breach-monitor':'Check breach reports','privacy-report':'Draft a privacy report',
+ 'footprint-cleanup':'Plan privacy improvements','offgrid-planner':'Compare off-grid energy plans',
+ 'cabin-trip-brief':'Plan a cabin visit','cabin-readings':'Review cabin readings'
 }
 const filenames=['SKILL.md','runtime.json','run.js']
 const guard=(signal,enabled)=>{
@@ -66,8 +80,9 @@ export async function prepareSkill(id,name,files,signal,enabled,execute=invoke){
   const result=await execute(code,data,undefined,abort)
   guard(abort,enabled)
   check([skill])
-  if(typeof result!=='string'||result.length>100000)throw Error('Invalid result format.')
-  return result
+  const text=output==='text'?result:JSON.stringify(result,null,2)
+   if(typeof text!=='string'||!text.trim()||text.length>128000)throw Error('Invalid result format.')
+   return text
  }}
 }
 

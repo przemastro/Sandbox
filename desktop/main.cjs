@@ -86,3 +86,5 @@ ipcMain.handle('local:model',async(event,op,id,input)=>{
  try{return await ollama(op,input,controller.signal)}
  finally{clearTimeout(timer);localCalls.delete(id)}
 })
+
+require('./assistant-inputs.cjs').installInputs({ipcMain,app,resource,connected,windowRef:()=>win})

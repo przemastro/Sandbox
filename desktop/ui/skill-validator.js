@@ -1,3 +1,4 @@
+import {reviewedOutputs} from './skill-checks.js'
 import {identity} from './skill-trust.js';
 export const policy='SV1';
 const reports=new Map();
@@ -10,33 +11,19 @@ export function label(s){
 }
 const report=(status,reason)=>({status,reason,policy,at:Date.now()});
 // Expected output fingerprints for the reviewed, synthetic JSON examples only.
-const pilotOutputs=Object.freeze({
-  "gherkin-to-appium": "b150cd7915c6a13839619d80b0ae45d6edcc5bc586ef32d5ddad3b29a38701e1",
-  "audit-log-review": "19748145f3986c31fd796c282e30573d6ad615fd83270cff6d57c847026b4f49",
-  "device-baseline": "f284167bd25e3bd25022fd3be146c6b465fce722900277d0e1b7ac27d85b8474",
-  "market-brief": "3344e6122b46d55aaa80c5886c62c392ee3610bfad6cfd483e322b9662b83ea8",
-  "qa-job-monitor": "6ac03a5fe3ff5a8a7c966f242cb2f3391c36fc11f9d7fdffc5938f9c081bc9a0",
-  "skill-gap-review": "3287f82061d276eacbe677b4a640980e850895b8274e78feaffb6ac35e9f5526",
-  "project-review": "7fb57b34960a264aa4371597f2713f1887a8fe65b7324f6a6366634591e0b93d",
-  "change-proposal": "e356e3b65f69c7f56c5c67509043ddb67888567645dfcf875cfcc4ca84924a50",
-  "permission-review": "bd4d2f1a280221dd869ec7db8fb930931b5f2701cf86cf9a427c322f94d07a1a",
-  "footprint-review": "7447d46255103745b7b4d0975d340ec2f3f764c8b9ba685db8ed22e6c75b39d1",
-  "energy-balance": "601c7cb26639a905e71a95862dc7645944efb0da8ab35f82ed1f999fbfb6ac34",
-  "seasonal-check": "0327abc5ae723321bf212636653db0e63668a8d91862280ed7ea475ade37d7d5",
-  "habit-review": "62849f0a4739263d9bea7e13adf28735cd6fb9ab4e7a4f3a450fc2c59614f241",
-  "activity-reminder": "e8a85beb99b2c9e502b6123ae397b7df7e5f21122501b8b8c31aa4addbb86247"
-})
 function fixture(m,doc){
- if(m.input==='asqo-json'&&m.output==='text'&&m.version==='0.1.0'&&Object.hasOwn(pilotOutputs,m.id)){
-  const sample=doc.match(/^```json\r?\n([\s\S]*?)\r?\n```/m)?.[1]
-  if(!sample||sample.length>8192)return
+ const expected=Object.hasOwn(reviewedOutputs,m.id)&&reviewedOutputs[m.id]
+ if(expected&&m.version===expected.version&&m.input===expected.input&&m.output===expected.output){
+  const example=doc.match(/^```json\r?\n([\s\S]*?)\r?\n```/m)?.[1]
+  if(!example||example.length>8192)return
   let input
-  try{input=JSON.parse(sample)}catch{return}
+  try{input=JSON.parse(example)}catch{return}
   if(!input||typeof input!=='object'||Array.isArray(input))return
   return [input,async value=>{
-   if(typeof value!=='string'||!value.trim()||value.length>60000)return false
-   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
-   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')===pilotOutputs[m.id]
+   const text=typeof value==='string'?value:JSON.stringify(value)
+   if(!text?.trim()||text.length>96000)return false
+   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')===expected.digest
   }]
  }
 

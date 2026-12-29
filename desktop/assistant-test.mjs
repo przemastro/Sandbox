@@ -45,7 +45,7 @@ import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
 test('Skill catalogue covers all assistants with exclusive skill assignments',()=>{
  assert.equal(new Set(roadmap.map(a=>a.id)).size,8)
- assert.equal(roadmap.flatMap(a=>a.skills).length,17)
+ assert.equal(roadmap.flatMap(a=>a.skills).length,44)
  for(const a of roadmap){
   assert.ok(a.owner && a.scope && a.name && a.goal && a.skills.length)
   for(const name of a.skills){
@@ -62,8 +62,11 @@ test('separate repositories for seven non-QA profiles and no cross-profile looku
  const repos=new Set()
  for(const a of roadmap.slice(1)){
   const refs=a.skills.map(skill=>skillSource(a.id,skill))
-  assert.equal(refs.length,2)
-  assert.equal(refs[0].repository,refs[1].repository)
+  assert.equal(refs.length,a.skills.length)
+  for(const [index,ref] of refs.entries()){
+   const shared=['agent-permission-reviewer','dependency-report-reviewer','security-checklist-reviewer','skill-gap-detector','skill-duplicate-detector'].includes(a.skills[index])
+   assert.equal(ref.repository,shared?'przemastro/asqo-skills':refs[0].repository)
+  }
   assert.ok(refs.every(x=>x.pilot&&!x.draft))
   assert.equal(skillSource(a.id,'app-inspector'),null)
   for(const other of roadmap.filter(x=>x.id!==a.id))assert.equal(skillSource(other.id,a.skills[0]),null)
@@ -187,7 +190,7 @@ test('JSON pilot validation rejects unrecognized, malformed and incorrect exampl
 
 import {pins} from './ui/skill-pins.js'
 import {prepareSkill,titles} from './ui/profile-skills.js'
-test('the 15 pinned tools have individual manager actions alongside Radar and App Inspector',()=>{
+test('all pinned tools have individual manager actions alongside Radar and App Inspector',()=>{
  const names=roadmap.flatMap(a=>a.skills).filter(n=>!['app-inspector','ai-research-radar'].includes(n))
  assert.deepEqual(Object.keys(pins).sort(),names.sort())
  assert.deepEqual(Object.keys(titles).sort(),names)
@@ -223,8 +226,8 @@ test('all profile readers go through the queue and preserve task ownership',asyn
    await assert.rejects(jobs.start(id,name,false))
   }
  }
- assert.equal(calls.length,16)
- assert.equal(jobs.history().length,16)
+ assert.equal(calls.length,43)
+ assert.deepEqual(jobs.history().map(j=>[j.profile,j.task]),calls.filter(([id])=>id!=='health'))
 })
 
 test('skill titles and the bundled AI Radar draft use English',async()=>{
@@ -237,6 +240,21 @@ test('skill titles and the bundled AI Radar draft use English',async()=>{
  assert.match(output,/Vendor claims \(1\)/)
  assert.match(output,/No replication attempts/)
  await assert.rejects(run([]),/Provide 1 to 20 sources/)
+})
+
+test('profile text, skill actions and summaries use English',()=>{
+ assert.equal(roadmap.length,8)
+ assert.equal(qaSummary({}),'Saved runs: 0 · need review: 0 · skipped records: 0')
+ assert.equal(auditSummary([],'audit'),'The local ASQO audit log is empty.')
+ assert.throws(()=>authorize('qa','watch',false,false),/Task unavailable for this profile/)
+ for(const {goal,scope,skills} of roadmap){
+  assert.doesNotMatch(goal+scope,/[^\x20-\x7e·]/)
+  for(const name of skills){
+   if(!Object.hasOwn(pins,name))continue
+   assert.match(titles[name],/^[A-Z]/)
+   assert.doesNotMatch(titles[name],/[^\x20-\x7e→]/)
+  }
+ }
 })
 
 test('profile text, skill actions and summaries use English',()=>{

@@ -82,3 +82,14 @@
 #assistants .am-skill [role=status] {min-height:0;margin:10px 0}
 .am-skill textarea,.am-skill pre {display:block;box-sizing:border-box;width:100%;max-height:350px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;background:#101624;color:#d1ddf8;font:14px/1.5 monospace}
 .am-skill textarea {resize:vertical;min-height:140px}
+#assistants .am-routines {padding:14px 18px;border:1px solid #405371;border-radius:12px;background:#172338;margin:14px 0;overflow-wrap:anywhere}
+#assistants .am-routines>summary {color:#86e1cc;font-weight:600}
+#assistants .am-routines[open]>summary {margin-bottom:12px}
+#assistants .am-routines label {display:block;margin:10px 0}
+#assistants .am-routines select {margin:8px 0;max-width:100%}
+#assistants .am-routines pre {white-space:pre-wrap;overflow:auto;max-height:350px;background:#101624;padding:12px;user-select:text}
+#assistants .am-routines .am-actions {margin:10px 0}
+#assistants .am-routine {display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px 0;border-top:1px solid #405371;align-items:center}
+#assistants .am-routine details {width:100%;margin-bottom:0}
+#assistants .am-routine small {flex:1;min-width:170px;color:#c5caff}
+#assistants #health-card>.am-actions,#assistants #health-card .am-skill {display:none!important}

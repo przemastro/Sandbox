@@ -1,3 +1,6 @@
+import {mountReminder} from './pause-reminder.js'
+import {mountReadiness} from './readiness.js'
+import {installRoutines} from './routines.js'
 import {mountSkills,titles} from './profile-skills.js'
 import {mountRadar} from './radar.js'
 import {roadmap,skillSource} from './assistant-plan.js'
@@ -7,8 +10,10 @@ import {flushAudit,retained} from './security-audit.js'
 import {stopped} from './safety-stop.js'
 
 const el=id=>document.getElementById(id)
+let remindersEnabled=false
 const key=id=>'asqo.manager.v1.'+id
 function enabled(id){
+ if(id==='health')return remindersEnabled
  try{return localStorage.getItem(key(id)+'.active')!=='off'}catch{return false}
 }
 export const qaEnabled=()=>enabled('qa')
@@ -17,6 +22,7 @@ const tasks={...titles,'ai-research-radar':'Draft an AI report',map:'App Inspect
 const remote=t=>['map','plan','custom'].includes(t)
 const time=()=>new Date().toLocaleTimeString('en-GB')
 function remember(id,text){
+ if(id==='health')return
  const list=el(id+'-log')
  if(text){
   const li=document.createElement('li')
@@ -27,6 +33,7 @@ function remember(id,text){
  }
 }
 function restore(id){
+ if(id==='health')return
  try{
   const log=JSON.parse(localStorage.getItem(key(id)+'.history')||'[]')
   for(const entry of log.slice(0,30)){
@@ -43,7 +50,7 @@ export function runQA(task,execute){
 }
 export function installManager(qa){
  const root=el('assistants')
- root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Assistants</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Tasks</strong><span>Local session · RC8.16</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Disabling a profile blocks new tasks. Monitoring runs while the app is open. Stop all ends all missions. Profiles share app settings.</p>'
+ root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Assistants</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Tasks</strong><span>Local session</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Disabling a profile blocks new tasks. Monitoring runs while the app is open. Stop all ends all missions. Profiles share app settings.</p>'
  // Keep each form mounted so navigation never cancels a job or resets a draft.
  function selectProfile(id){
   const next=roadmap.find(item=>item.id===id)||roadmap[0]
@@ -74,7 +81,7 @@ export function installManager(qa){
   if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} This profile cannot run tasks yet.</p>`
   root.querySelector('.am-grid').append(card)
  }
- let runRadar
+ let runRadar,refreshBreak,refreshCoach,refreshRoutines
  const ids=Object.keys(profiles)
  const forms=new Map(),pending=new Map()
  const readers=Object.fromEntries(ids.map(id=>[id,async(task,signal)=>{
@@ -118,6 +125,7 @@ export function installManager(qa){
    const on=enabled(id),actual=id==='qa'&&qa.active(),running=jobs.running(id),busy=actual||running
    const task=el(id+'-task').value,sw=el(id+'-switch')
    forms.get(id).update(task,blocked||!on||busy)
+   if(id==='health')refreshBreak?.()
    if(id==='intelligence'){
     el(id+'-card').querySelector('.radar-panel').hidden=task!=='ai-research-radar'
     if(task!=='ai-research-radar')el(id+'-result').nextElementSibling.hidden=true
@@ -156,16 +164,22 @@ export function installManager(qa){
   if(!['qa','intelligence','security'].includes(id))card.querySelector('a').remove()
   forms.set(id,mountSkills(card,id,()=>enabled(id)))
   restore(id)
+  if(id==='health'){
+   for(const node of [...card.children])if(!node.classList.contains('am-top')&&node.tagName!=='P'||node.classList.contains('am-hint'))node.hidden=true
+   refreshBreak=mountReminder(card,{enabled:()=>enabled('health'),halted:stopped})
+  }
   el(id+'-switch').onchange=e=>{
    if(jobs.running(id)||(id==='qa'&&qa.active())){e.target.checked=enabled(id);return}
    try{
-    localStorage.setItem(key(id)+'.active',e.target.checked?'on':'off')
+    if(id==='health')remindersEnabled=e.target.checked
+    else localStorage.setItem(key(id)+'.active',e.target.checked?'on':'off')
     remember(id,e.target.checked?'Enabled':'Disabled')
    }catch{e.target.checked=enabled(id);el('am-msg').textContent='Could not save changes.'}
-   render()
+   render();refreshRoutines?.();refreshCoach?.()
   }
   el(id+'-task').onchange=render
   el(id+'-start').onclick=async()=>{
+   if(id==='health')return
    const task=el(id+'-task').value
    el('am-msg').textContent=''
    try{
@@ -208,13 +222,20 @@ export function installManager(qa){
    }
    node.replaceWith(button)
   }
-  el(item.id+'-card').append(info)
+  if(item.id!=='health')el(item.id+'-card').append(info)
  }
+ const coach=document.createElement('div')
+ root.querySelector('.am-overview').after(coach)
+ refreshCoach=mountReadiness(coach,{enabled:qaEnabled,storage:localStorage,halted:stopped})
+ // Health is session-only. The empty generic skill panel must never collect input.
+ el('health-card').querySelector('.am-skill').remove()
  let initial='qa'
  try{initial=localStorage.getItem(key('selected'))}catch{}
  selectProfile(initial)
+ refreshRoutines=installRoutines(root,{enabled,jobs,qaBusy:()=>qa.active()})
  const sync=()=>{
   if(stopped())for(const id of ids)jobs.stop(id)
+  refreshCoach();refreshBreak()
   render()
  }
  window.addEventListener('hashchange',sync)
