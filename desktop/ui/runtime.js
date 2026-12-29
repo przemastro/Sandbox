@@ -9,6 +9,11 @@ export async function read(repo,ref,path=''){
  if(!validRepo(repo)||!validRef(ref)||(path&&!validPath(path)))throw Error('Invalid public source location.');
  const pinned=/^[a-f0-9]{40}$/i.test(ref);
  if(!path&&pinned)return ref;
+ // Authenticated files stay off raw.githubusercontent.com and out of the public cache.
+ if(path&&sourceGithubToken(repo)){
+  const {sha,tree}=await skillTree({name:repo,ref});
+  return readTreeFile(repo,sha,tree,path);
+ }
  const cacheKey='public:'+repo+'@'+ref+'/'+path;
  if(pinned){
   const cached=await update(cacheKey,row=>row.value).catch(()=>undefined);
@@ -145,17 +150,35 @@ export function adapter(bridge,images,signal){
  };
 }
 
-export async function skillTree(source){
+export async function readTreeFile(repo,sha,tree,path){
+ if(!validRepo(repo)||!/^[a-f0-9]{40}$/i.test(sha)||!validPath(path))throw Error('Invalid source location.');
+ const token=sourceGithubToken(repo);
+ if(!token)throw Error('Unlock Vault to read private sources.');
+ const file=tree.tree.find(row=>row.path===path&&row.type==='blob'&&['100644','100755'].includes(row.mode));
+ if(!file)throw Object.assign(Error('Missing source file at selected revision.'),{status:404});
+ if(!/^[a-f0-9]{40}$/.test(file.sha)||file.size>524288)throw Error('Invalid or oversized source file.');
+ const res=await sourceApi(repo,'git/blobs/'+file.sha);
+ if(!res.ok)throw await sourceError(res,repo+' · Source file');
+ const data=await res.json();
+ if(sourceGithubToken(repo)!==token||data.sha!==file.sha||data.encoding!=='base64'||typeof data.content!=='string'||data.content.length>750000)throw Error('Invalid source file or Vault session changed.');
+ const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0));
+ if(bytes.length!==data.size||bytes.length>524288)throw Error('Invalid source size.');
+ return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+}
+
+export async function skillTree(source,fresh=false){
  if(source.name===demo||!globalThis.desktopHost?.connected)return localTree(source);
  const sha=await read(source.name,source.ref);
  const key='tree:'+source.name+'@'+sha;
- const cached=await update(key,row=>row.value).catch(()=>null);
+ const authenticated=Boolean(sourceGithubToken(source.name));
+ const cached=fresh||authenticated?null:await update(key,row=>row.value).catch(()=>null);
  if(cached)return {sha,tree:cached};
  const res=await sourceApi(source.name,'git/trees/'+sha+'?recursive=1');
  if(!res.ok)throw await sourceError(res,source.name+' · Skill catalogue');
  const tree=await res.json();
  if(tree.truncated)throw Error('Incomplete repository tree');
- if(tree.tree?.length<5000)await update(key,row=>{row.value=tree}).catch(()=>{});
+ if(!Array.isArray(tree.tree))throw Error('Invalid repository tree');
+ if(!authenticated&&tree.tree.length<5000)await update(key,row=>{row.value=tree}).catch(()=>{});
  return {sha,tree};
 }
 
@@ -163,6 +186,7 @@ export async function skillTree(source){
 export async function sourceError(res,location){
  const get=name=>res.headers?.get?.(name);
  let detail=res.status===401?'GitHub authentication failed. Check the token in Credential Vault.':'';
+ if(res.status===404)detail='Repository, revision or file not found. For private repositories unlock Vault and check GitHub Contents read access.';
  if([403,429].includes(res.status)){
   let reason='';
   try{reason=(await res.json()).message||''}catch{}

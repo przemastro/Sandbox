@@ -1,8 +1,8 @@
-import {activeSource} from './source-config.js'
+import {activeSource,sourceGithubToken} from './source-config.js'
 import {roadmap} from './assistant-plan.js'
 import {binding,native,nativeState} from './source-gate.js';
 import {validateAll,passed,result} from './skill-validator.js';
-import {skillTree,read,invoke,definition} from './runtime.js';
+import {skillTree,read,readTreeFile,invoke,definition} from './runtime.js';
 import {indexSkills} from './skill-registry.js';
 import {reviewStates,decide} from './quarantine.js';
 
@@ -10,14 +10,14 @@ const make=(tag,text='')=>{const el=document.createElement(tag);el.textContent=t
 function button(text,run){
  const b=make('button',text);b.type='button';b.onclick=run;return b;
 }
-function inspect(s){
+function inspect(s,load){
  const details=make('details'),name=s.id.split('/').pop(),pre=make('pre','Loading…');
  details.append(make('summary',name),pre);
  details.ontoggle=async()=>{
   if(!details.open)return;
   try{
    const repo=s.id.split('/').slice(0,2).join('/');
-   const parts=await Promise.all(['SKILL.md','runtime.json','run.js'].map(async file=>file+'\n'+await read(repo,s.revision,'skills/'+name+'/'+file)));
+   const parts=await Promise.all(['SKILL.md','runtime.json','run.js'].map(async file=>file+'\n'+await load(repo,s.revision,'skills/'+name+'/'+file)));
    pre.textContent=parts.join('\n');details.ontoggle=null;
   }catch{pre.textContent='Source unavailable'}
  };
@@ -27,12 +27,23 @@ export function sourceReview(sources,workflow,removeSource,setActive){
  const $=id=>document.getElementById('sr-'+id);
  const list=$('list'),message=$('message'),search=$('search'),filter=$('filter');
  let groups=[];
+ const expanded=new Set()
+ function disclosure(key,label){
+  const details=make('details')
+  details.append(make('summary',label))
+  details.open=expanded.has(key)
+  details.ontoggle=()=>{
+   if(!list.contains(details))return
+   if(details.open)expanded.add(key)
+   else expanded.delete(key)
+  }
+  return details
+ }
  const busy=new Set();
  function draw(){
   list.replaceChildren();
   let active=0;
-  const local=make('details')
-  local.append(make('summary','Built-in functions · fixed local handlers'))
+  const local=disclosure('native','Built-in functions · fixed local handlers')
   for(const [name,id] of Object.entries(native)){
    const state=nativeState(name)
    const row=make('div',id+' · '+name+' · '+state+' ')
@@ -68,7 +79,7 @@ export function sourceReview(sources,workflow,removeSource,setActive){
     const verified=passed(s),report=result(s);
     if(filter.value&&![state,verified?'Verified':'Needs review'].includes(filter.value))continue;
     if(!(s.id+' '+s.revision).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
-    const row=body.insertRow();row.insertCell().append(inspect(s));
+    const row=body.insertRow();row.insertCell().append(inspect(s,g.load));
     row.insertCell().textContent=s.version||'—';
     const rev=row.insertCell();rev.textContent=s.revision.slice(0,9);rev.title=s.revision;
     const check=row.insertCell();check.textContent=verified?'Verified':report?.status||'Needs review';check.title=report?.reason||'';
@@ -80,7 +91,7 @@ export function sourceReview(sources,workflow,removeSource,setActive){
       busy.add(s);draw();
       try{
        if(decision)decide(s,decision);
-       else await validateAll([s],read,invoke,g.w,true);
+       else await validateAll([s],g.load,invoke,g.w,true);
        if(groups.includes(g)){
         message.textContent=decision?'':s.id+' · '+(result(s)?.reason||'Check incomplete');
         window.dispatchEvent(new Event('mission-approval-change'));
@@ -103,8 +114,10 @@ export function sourceReview(sources,workflow,removeSource,setActive){
     if(status!=='held'||!verified)action('Quarantine','held');
     if(status==='held')action('Reject','rejected');
    }
-   list.append(body.rows.length?table:make('p',skills.length?'No matching skills':'No compatible skills'));
-   if(g.skipped)list.append(make('small',g.skipped+' unsupported skill definitions skipped'));
+   const group=disclosure(JSON.stringify([source.id,source.name,sha]),'Skills · '+body.rows.length)
+   group.append(body.rows.length?table:make('p',skills.length?'No matching skills':'No compatible skills'))
+   list.append(group)
+   if(g.skipped)group.append(make('small',g.skipped+' unsupported skill definitions skipped'));
   }
   list.dataset.approved=String(active);
  }
@@ -116,10 +129,15 @@ export function sourceReview(sources,workflow,removeSource,setActive){
    if(!activeSource(g.source)||g.source.kind==='knowledge')continue;
    (async()=>{
     const {sha,tree}=await skillTree(g.source);
-    const w=workflow()||await definition([{...g.source,ref:sha}]).catch(()=>null);
-    const {skills}=await indexSkills(g.source,sha,tree,w,read);
+    const authenticated=Boolean(sourceGithubToken(g.source.name))
+    const load=authenticated?async(repo,revision,path)=>{
+     if(repo!==g.source.name||revision!==sha)throw Error('Source changed.')
+     return readTreeFile(repo,sha,tree,path)
+    }:read
+    const w=workflow()||(tree.tree.some(f=>f.path==='workflows/android-stories.json')?await definition([{...g.source,ref:sha}]).catch(()=>null):null);
+    const {skills}=await indexSkills(g.source,sha,tree,w,load,authenticated?async()=>null:undefined);
     const skipped=tree.tree.filter(f=>/^skills\/[^/]+\/SKILL\.md$/.test(f.path)).length-skills.length;
-    Object.assign(g,{sha,w,skills,skipped,note:''});
+    Object.assign(g,{sha,w,load,skills,skipped,note:''});
    })().catch(e=>{g.note=e.message||'Repository unavailable'}).finally(()=>{if(groups.includes(g))draw()});
   }
  }
@@ -128,5 +146,10 @@ export function sourceReview(sources,workflow,removeSource,setActive){
  window.addEventListener('hashchange',()=>{if(location.hash==='#sources')refresh()});
  window.addEventListener('skill-decisions-changed',draw);
  window.addEventListener('storage',draw);
+ document.getElementById('app-key')?.addEventListener('vaultchange',()=>{
+  expanded.clear()
+  if(location.hash==='#sources')refresh()
+  else {groups=[];list.replaceChildren()}
+ });
  if(location.hash==='#sources')refresh();
 }

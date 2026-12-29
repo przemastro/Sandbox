@@ -314,3 +314,77 @@ test('administration has no mission route, replay, task forms or manual dispatch
  assert.doesNotMatch(read('run-history.js'),/replayPanel|reviewControls/)
  assert.doesNotMatch(readAsset('main.cjs','utf8'),/#run/)
 })
+
+import {projectRepository,setUnlockedGithubToken} from './ui/source-config.js'
+import {sourceSelection} from './ui/source-gate.js'
+import {bundle,revision as radarRevision} from './ui/radar-bundle.js'
+import {readTreeFile} from './ui/runtime.js'
+import {sourceReview} from './ui/source-review.js'
+
+test('private Radar URL pins the reviewed commit and loads the catalogue through authenticated GitHub blobs',async t=>{
+ const name='przemastro/asqo-ai-radar-skills'
+ const source={name,ref:radarRevision,kind:'skills'}
+ for(const url of [name,'https://github.com/'+name,'https://github.com/'+name+'.git/']){
+  assert.deepEqual(sourceSelection(projectRepository(url),'','skills'),{name,ref:radarRevision})
+ }
+ assert.equal(sourceSelection(name,'feature/test','skills').ref,'feature/test')
+ assert.equal(sourceSelection('owner/other','','skills').ref,'HEAD')
+ assert.throws(()=>projectRepository('https://github.com.evil.example/'+name))
+ const original=globalThis.desktopHost
+ globalThis.desktopHost={connected:true}
+ t.after(()=>{globalThis.desktopHost=original;setUnlockedGithubToken('')})
+ const entries=Object.keys(bundle).map((path,i)=>({path,mode:'100644',type:'blob',sha:String(i+1).repeat(40)}))
+ const root='https://api.github.com/repos/'+name+'/git/'
+ const requests=[]
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  requests.push([url,options.headers.Authorization,options.redirect])
+  if(!options.headers.Authorization)return new Response('',{status:404})
+  if(url===root+'trees/'+radarRevision+'?recursive=1')return Response.json({tree:entries,truncated:false})
+  const file=entries.find(f=>url===root+'blobs/'+f.sha)
+  if(!file)throw Error('Unexpected request')
+  const bytes=Buffer.from(bundle[file.path])
+  return Response.json({sha:file.sha,encoding:'base64',size:bytes.length,content:bytes.toString('base64')})
+ })
+ await assert.rejects(skillTree(source,true),/404.*Vault/)
+ setUnlockedGithubToken('fixture')
+ const {tree,sha}=await skillTree(source,true)
+ const load=(repo,rev,path)=>readTreeFile(repo,rev,tree,path)
+ const {skills}=await indexSkills(source,sha,tree,null,load,async()=>null)
+ assert.equal(skills[0].id,name+'/ai-research-radar')
+ for(const path of Object.keys(bundle))assert.equal(await read(name,sha,path),bundle[path])
+ assert.ok(requests.slice(1).every(([url,auth,redirect])=>url.startsWith(root)&&auth==='Bearer fixture'&&redirect==='error'))
+ await assert.rejects(load(name,sha,'../private'))
+ setUnlockedGithubToken('')
+ await assert.rejects(load(name,sha,entries[0].path),/Vault/)
+})
+
+test('repository lists start closed and only the selected list stays open on refresh',async t=>{
+ class Node {
+  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.value=''}
+  append(...items){this.children.push(...items)}
+  replaceChildren(){this.children=[]}
+  addEventListener(){}
+  contains(n){return this.children.includes(n)}
+  createTHead(){return this}
+  createTBody(){this.rows=[];return this}
+  insertRow(){const row=new Node('row');this.rows?.push(row);return row}
+  insertCell(){return new Node('cell')}
+ }
+ const list=new Node('list'),events={}
+ const env={document:{createElement:tag=>new Node(tag),getElementById:id=>id==='sr-list'?list:new Node(id)},
+  window:{addEventListener:(key,handler)=>{events[key]=handler}},location:{hash:'#sources'},localStorage:{getItem:()=>null}}
+ for(const [key,value] of Object.entries(env)){
+  const old=Object.getOwnPropertyDescriptor(globalThis,key)
+  Object.defineProperty(globalThis,key,{value,configurable:true})
+  t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key])
+ }
+ const groups=()=>list.children.filter(n=>n.tag==='details')
+ sourceReview(()=>['a','b'].map(id=>({id,name:repo,ref:revision,kind:'skills'})),()=>null,()=>{})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(groups().map(n=>n.open),[false,false,false])
+ groups()[1].open=true
+ groups()[1].ontoggle()
+ events.hashchange()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(groups().map(n=>n.open),[false,true,false])
+})
