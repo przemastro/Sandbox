@@ -163,3 +163,19 @@ test('storage quota failures do not strand a mission',async()=>{
  assert.equal(errors,1)
  assert(!jobs.running('qa'))
 })
+
+test('JSON pilot validation rejects unrecognized, malformed and incorrect examples',async()=>{
+ const check=(name,sample,capabilities=[])=>{
+  const skill={id:'example/pilots/'+name,revision:'mock',version:'0.1.0',input:'asqo-json',output:'text',isolated:true}
+  const files={
+   'SKILL.md':'name: '+name+'\n```json\n'+sample+'\n```',
+   'runtime.json':JSON.stringify({...skill,id:name,runtime:'isolated-js-v1',entry:'run.js',capabilities}),
+   'run.js':'async function run(input){return "wrong"}'
+  }
+  return validate(skill,async(r,v,p)=>files[p.split('/').pop()],async()=> 'wrong')
+ }
+ assert.equal((await check('unknown','{}')).status,'INCOMPLETE')
+ assert.equal((await check('energy-balance','{')).status,'INCOMPLETE')
+ assert.equal((await check('energy-balance','{}')).status,'FAIL')
+ assert.equal((await check('energy-balance','{}',['network'])).status,'FAIL')
+})
