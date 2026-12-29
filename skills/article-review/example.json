@@ -1,0 +1,41 @@
+{
+  "title": "A test tool cuts failures in half across all projects",
+  "source": "Example News",
+  "url": "https://example.org/news",
+  "date": "2026-03-19",
+  "text": "The team reports fewer failures in a demo. Failures dropped from ten to five in one hundred runs. No other projects were tested.",
+  "claims": [
+    {
+      "text": "The demo failure rate fell by half.",
+      "evidence": [
+        {
+          "source": "Team A",
+          "url": "https://example.org/report",
+          "origin": "trial-a",
+          "relation": "supports",
+          "finding": "Ten failures before and five after, each in 100 runs.",
+          "limitations": "The team changed the test inputs."
+        }
+      ]
+    },
+    {
+      "text": "The result applies to all projects.",
+      "evidence": [
+        {
+          "source": "Team A",
+          "url": "https://example.org/report",
+          "origin": "trial-a",
+          "relation": "qualifies",
+          "finding": "Only one demo project was tested."
+        },
+        {
+          "source": "Example Wire",
+          "url": "https://example.org/wire",
+          "origin": "trial-a",
+          "relation": "supports",
+          "finding": "The story repeats the claim about all projects."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "article-review",
+  "version": "0.1.0",
+  "entry": "run.js",
+  "runtime": "isolated-js-v1",
+  "capabilities": [],
+  "input": "asqo-json",
+  "output": "text"
+}

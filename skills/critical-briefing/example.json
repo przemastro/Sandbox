@@ -1,0 +1,30 @@
+{
+  "articles": [
+    {
+      "title": "Library pilot records longer visits",
+      "text": "The city's pilot report says average visits lasted 20% longer in May.",
+      "source": "Town News",
+      "url": "https://example.org/news/library",
+      "date": "2026-06-02",
+      "origin": "city-pilot",
+      "limitations": "One branch, weekdays only."
+    },
+    {
+      "title": "Library visits up 20%",
+      "text": "Citing the same city report, the newsletter says visits increased by 20%.",
+      "source": "District Weekly",
+      "url": "https://example.com/weekly/library",
+      "date": "2026-06-04",
+      "origin": "city-pilot"
+    },
+    {
+      "title": "Library entry counts for May",
+      "text": "Our counter data show 3% more entries than in April. We dispute the claim of 20% more visitors.",
+      "source": "Civic Lab",
+      "url": "https://example.net/data/entries",
+      "date": "2026-06-05",
+      "origin": "door-counters",
+      "limitations": "Entries include repeat visitors."
+    }
+  ]
+}

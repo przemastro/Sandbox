@@ -1,0 +1,19 @@
+catalog_version: 1
+repository: przemastro/Sandbox
+skills:
+  - id: article-review
+    version: 0.1.0
+    maturity: PILOT
+    mode: isolated-js-v1
+    capabilities: []
+    inputs: [asqo-json]
+    outputs: [text]
+    path: skills/article-review/SKILL.md
+  - id: critical-briefing
+    version: 0.1.0
+    maturity: PILOT
+    mode: isolated-js-v1
+    capabilities: []
+    inputs: [asqo-json]
+    outputs: [text]
+    path: skills/critical-briefing/SKILL.md
