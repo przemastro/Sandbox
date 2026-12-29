@@ -1,4 +1,4 @@
-import {roadmap} from './assistant-plan.js'
+import {roadmap,catalogue} from './assistant-plan.js'
 import {profiles,authorize,manager,auditSummary,qaSummary} from './assistant-core.js'
 import {readAuditEntries} from './device-store.js'
 import {flushAudit,retained} from './security-audit.js'
@@ -36,14 +36,16 @@ function restore(id){
 }
 export function installManager(qa){
  const root=el('assistants')
- root.innerHTML='<div class="am-bar"><strong>Asystenci · 2027</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong>Zadania i historia</strong><span>Sesja lokalna · RC8.11</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
+ root.innerHTML='<div class="am-bar"><strong>Asystenci · 2027</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong>Zadania i historia</strong><span>Sesja lokalna · RC8.12</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
  for(const item of roadmap){
   const live=Object.hasOwn(profiles,item.id)
   const tile=document.createElement('article')
   tile.className='am-tile'+(live?' am-live':'')
   tile.innerHTML=`<div class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Dostępny':'W planie'}</span></div>
    <h3>${item.name}</h3><p>${item.goal}</p>
-   <details><summary>Propozycje skilli</summary><div>${item.skills.map(skill=>'<code>'+skill+'</code>').join('')}</div></details>`
+   <div class="am-owner">Właściciel · ${item.owner}</div>
+   <div class="am-scope">${live?'Zakres':'Brak dostępu · plan'} · ${item.scope}</div>
+   <details><summary>Skille · ${item.skills.length}</summary><div>${item.skills.map(skill=>'<code>'+skill+'</code><small>'+(catalogue[skill]?'Katalog · '+catalogue[skill]:'Planowany')+'</small>').join('')}</div></details>`
   if(live){
    const button=document.createElement('button')
    button.type='button'

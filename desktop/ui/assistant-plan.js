@@ -1,9 +1,16 @@
-// Display-only proposals. Entries do not register skills or grant permissions.
-export const roadmap = [
- {id:'qa',icon:'QA',name:'QA Assistant',goal:'Mapowanie aplikacji, testy i analiza wyników regresji.',skills:['app-inspector','regression-review']},
- {id:'security',icon:'SA',name:'Security Assistant',goal:'Dziś odczyt dziennika ASQO. W planie audyt zabezpieczeń urządzeń.',skills:['audit-log-review','device-baseline']},
- {id:'intelligence',icon:'IA',name:'Intelligence Assistant',goal:'Radar AI, badania i giełdy. Tygodniowy raport dla Horyzontu 365.',skills:['ai-research-radar','market-brief']},
- {id:'career',icon:'CA',name:'Career Assistant',goal:'Oferty QA, wymagane kompetencje i nowe źródła zleceń.',skills:['qa-job-monitor','skill-gap-review']},
- {id:'independence',icon:'SS',name:'Self-Sufficiency Assistant',goal:'Domek w górach, bilans energii z fotowoltaiki i zapasy na zimę.',skills:['energy-balance','supply-check']},
- {id:'personal',icon:'PA',name:'Personal Assistant',goal:'Plan tygodnia, codzienne zadania i przegląd postępów w Horyzoncie 365.',skills:['weekly-planner','goal-review']}
-]
+// Display metadata only. Catalogue presence never grants execution permission.
+export const catalogue=Object.freeze({
+ 'app-inspector':'asqo-action-skills',
+ 'gherkin-to-appium':'asqo-action-skills',
+ 'test-plan-designer':'asqo-skills'
+})
+export const roadmap=[
+ ['qa','QA','QA Assistant','Testy, Playwright, Appium i raporty.','Misje QA według zgód i adapterów',['app-inspector','test-plan-designer','gherkin-to-appium']],
+ ['security','SA','Security Assistant','Dziennik ASQO. W planie audyt urządzeń.','Odczyt dziennika ASQO',['audit-log-review','device-baseline']],
+ ['intelligence','AI','AI Radar','Badania AI, giełdy i sygnały dla Horyzontu 365.','Odczyt źródeł, propozycje zmian',['ai-research-radar','market-brief']],
+ ['career','CA','Career Assistant','Oferty QA, rozwój kompetencji, CV i portfolio.','Odczyt ofert i wskazanych dokumentów',['qa-job-monitor','skill-gap-review']],
+ ['builder','BA','Builder Assistant','Rozwój ASQO, Trails i Aestilibrum.','Podgląd kodu, zmiany po akceptacji',['project-review','change-proposal']],
+ ['privacy','PA','Privacy Assistant','Ślad cyfrowy i przegląd dostępu aplikacji.','Odczyt ustawień, zmiany po zgodzie',['permission-review','footprint-review']],
+ ['home','HA','Home Assistant','Domek, fotowoltaika, monitoring i prace sezonowe.','Odczyt pomiarów i planu prac',['energy-balance','seasonal-check']],
+ ['health','HT','Health Assistant','Nawyki, ruch, odpoczynek i przypomnienia.','Wybrane wpisy i przypomnienia',['habit-review','activity-reminder']]
+].map(([id,icon,name,goal,scope,skills])=>({id,icon,name,goal,scope,skills,owner:'Przemek'}))

@@ -42,13 +42,13 @@ test('storage failure terminates monitoring',async()=>{
 })
 import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
-test('2027 overview lists two runnable and four planned assistants',()=>{
- assert.equal(new Set(roadmap.map(a=>a.id)).size,6)
+test('2027 overview lists two runnable and six planned assistants',()=>{
+ assert.equal(new Set(roadmap.map(a=>a.id)).size,8)
  assert.deepEqual(roadmap.filter(a=>Object.hasOwn(profiles,a.id)).map(a=>a.id),['qa','security'])
  const planned=roadmap.filter(a=>!Object.hasOwn(profiles,a.id))
- assert.equal(planned.length,4)
+ assert.equal(planned.length,6)
  for(const item of planned){
-  assert.ok(item.name && item.goal && item.skills.length)
+  assert.ok(item.owner && item.scope && item.name && item.goal && item.skills.length)
   for(const skill of [...item.skills,'watch'])assert.throws(()=>authorize(item.id,skill,true,false))
  }
 })

@@ -7,7 +7,7 @@ import {projectRepository,readConfig,saveConfig,validRepo,validRef,validPath,has
 import {read} from './runtime.js';
 const $=id=>document.getElementById(id);
 import {installManager,qaEnabled} from './assistants.js';
-const APP_BUILD=216;
+const APP_BUILD=217;
 if($('app-build'))$('app-build').textContent='Build '+APP_BUILD;
 import {workflow} from './workflow.js';
 renderRuns();

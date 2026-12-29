@@ -47,3 +47,12 @@
 .am-grid article:focus{outline:2px solid #86e1cc;outline-offset:2px}
 @media(max-width:1050px){.am-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.am-overview{grid-template-columns:1fr}.am-bar{flex-wrap:wrap}}
+#assistants .am-overview{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#assistants .am-tile{padding:14px}
+#assistants .am-tile h3{margin-top:8px;font-size:16px}
+#assistants .am-tile p{line-height:1.35;margin:5px 0 10px}
+.am-owner,.am-scope,.am-tile small{color:#b4c1d9;font:13px/1.35 system-ui}
+.am-scope{min-height:36px;margin:3px 0 6px}
+.am-tile small{display:block;color:#9daed0;margin-bottom:5px}
+.am-tile details[open] summary{margin-bottom:8px}
+@media(max-width:980px){#assistants .am-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
