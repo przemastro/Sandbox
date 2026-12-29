@@ -7,36 +7,71 @@ export function authorize(id,task,enabled,halted){
  if(!Object.hasOwn(profiles,id)||!profiles[id].includes(task)||!enabled||halted)
   throw new Error('Zadanie niedostępne dla tego profilu.')
 }
-export function manager(readers,halted,notify,period=15000){
- const jobs=new Map()
+export function manager(readers,halted,notify,period=15000,concurrency=3){
+ if(!Number.isInteger(concurrency)||concurrency<1)throw Error('Invalid concurrency')
+ const jobs=new Map(), history=[]
+ let sequence=0, active=0
+ const snapshot=j=>({id:j.id,profile:j.profile,task:j.task,priority:j.priority,status:j.status,createdAt:j.createdAt,startedAt:j.startedAt,finishedAt:j.finishedAt})
+ function finish(j,status,label,result=''){
+  clearTimeout(j.timer)
+  j.status=status;j.finishedAt=Date.now()
+  jobs.delete(j.profile)
+  history.push(snapshot(j));if(history.length>1000)history.shift()
+  j.resolve()
+  notify(j.profile,j.task,label,result)
+ }
  function stop(id){
-  const job=jobs.get(id)
-  if(job){clearTimeout(job.timer);job.abort.abort();jobs.delete(id);notify(id,job.task,'Zatrzymano','')}
- }
- async function start(id,task,enabled){
-  authorize(id,task,enabled,halted())
-  if(jobs.has(id)||!['audit','summary','denied','watch','ai-research-radar'].includes(task))throw Error('Zadanie niedostępne.')
-  const job={task,abort:new AbortController()}
-  jobs.set(id,job)
-  async function tick(){
-   if(jobs.get(id)!==job)return
-   if(halted())return stop(id)
-   try{
-    const result=await readers[id](task,job.abort.signal)
-    if(jobs.get(id)!==job)return
-    if(halted())return stop(id)
-    if(task==='watch')job.timer=setTimeout(tick,period)
-    else jobs.delete(id)
-    notify(id,task,task==='watch'?'Monitoruje':'Gotowe',result)
-   }catch{
-    if(jobs.get(id)!==job)return
-    jobs.delete(id);notify(id,task,'Błąd',id==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
-   }
+  const j=jobs.get(id)
+  if(!j||j.status==='cancelling')return
+  clearTimeout(j.timer)
+  if(j.status==='running'){
+   j.status='cancelling';j.abort.abort()
+   notify(id,j.task,'Zatrzymywanie','')
+  }else{
+   j.abort.abort();finish(j,'cancelled','Zatrzymano')
   }
-  notify(id,task,'W toku','')
-  await tick()
+  pump()
  }
- return {start,stop,running:id=>jobs.has(id)}
+ function pump(){
+  if(halted())return
+  while(active<concurrency){
+   const j=[...jobs.values()].filter(j=>j.status==='queued').sort((a,b)=>b.priority-a.priority||a.order-b.order)[0]
+   if(!j)return
+   j.status='running';j.startedAt??=Date.now();active++
+   void tick(j)
+  }
+ }
+ async function tick(j){
+  try{
+   notify(j.profile,j.task,'W toku','')
+   const result=await readers[j.profile](j.task,j.abort.signal)
+   if(j.abort.signal.aborted||halted())finish(j,'cancelled','Zatrzymano')
+   else if(j.task==='watch'){
+    j.status='waiting'
+    j.timer=setTimeout(()=>{if(jobs.get(j.profile)!==j)return;if(halted())return stop(j.profile);j.status='queued';pump()},period)
+    j.resolve()
+    notify(j.profile,j.task,'Monitoruje',result)
+   }else finish(j,'completed','Gotowe',result)
+  }catch{
+   if(jobs.get(j.profile)===j){
+    if(j.abort.signal.aborted||halted())finish(j,'cancelled','Zatrzymano')
+    else finish(j,'failed','Błąd',j.profile==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
+   }
+  }finally{active--;pump()}
+ }
+ async function start(id,task,enabled,priority=0){
+  authorize(id,task,enabled,halted())
+  if(jobs.has(id)||!['audit','summary','denied','watch','ai-research-radar'].includes(task)||!Number.isFinite(priority))throw Error('Zadanie niedostępne.')
+  const order=++sequence
+  let resolve
+  const done=new Promise(r=>{resolve=r})
+  const j={id:globalThis.crypto?.randomUUID?.()??Date.now()+'-'+order,profile:id,task,priority,order,status:'queued',createdAt:Date.now(),startedAt:null,finishedAt:null,abort:new AbortController(),resolve}
+  jobs.set(id,j)
+  notify(id,task,'W kolejce','')
+  pump()
+  await done
+ }
+ return {start,stop,running:id=>jobs.has(id),tasks:()=>[...jobs.values()].map(snapshot),history:()=>history.map(j=>({...j}))}
 }
 export function auditSummary(rows,task){
  const denied=rows.filter(r=>r.decision==='DENY')
