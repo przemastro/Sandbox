@@ -17,7 +17,7 @@ function exportJSON(run){
 import {missionController,stopped,withPhone} from './safety-stop.js'
 
 export function localMap(target,redraw,open,decide,resolveInspector,generate){
- let started,pkgAtStart,warning='',drafting=false,draftError='',drafts=new Map()
+ let draftController,started,pkgAtStart,warning='',drafting=false,draftError='',drafts=new Map()
  function record(status){
   if(!id)return
   try{
@@ -29,7 +29,7 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate){
    warning=''
   }catch{warning='History unavailable. Save or export the map separately.'}
  }
- window.addEventListener('pagehide',()=>{if(pending)record('Stopped')})
+ if(typeof window!=='undefined')window.addEventListener('pagehide',()=>{if(pending)record('Stopped')})
  let path=[],steps=[],calls=[],pending=false,error='',finished=false,controller,id,detail
  let pin,ref,report,notice=""
  const limit=20
@@ -232,13 +232,14 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate){
       const examples=mapExamples(row)
       if(!examples.length){draftError='No navigation labels to test.';redraw();return}
       const job=crypto.randomUUID(),time=Date.now(),usage=[],abort=missionController()
-      drafting=true;draftError='';redraw()
+      draftController=abort;drafting=true;draftError='';redraw()
       try{
        const result=await generate(examples,usage,AbortSignal.any([abort.signal,AbortSignal.timeout(90000)]),job)
+       abort.signal.throwIfAborted()
        drafts.set(row.runId,result)
       }catch(e){draftError=e.message}
       finally{
-       drafting=false
+       draftController=null;drafting=false
        saveRun(job,'Prepare sanity',time,Date.now()-time,drafts.has(row.runId)?'Completed':'Blocked',usage,{target:row.packageName,mapId:row.runId})
        redraw()
       }
@@ -260,6 +261,7 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate){
    for(const [i,r] of path.entries())make(list,'li','View '+r.view+' · '+r.nodes+' nodes · '+r.controls+' controls'+(report?.screens[i]?.labels?.length?' · '+report.screens[i].labels.join(', '):'')+(steps[i]?' → '+(steps[i].label||steps[i].action):''))
   }
  }
+ render.cancel=()=>{controller?.abort();draftController?.abort()}
  render.running=()=>pending||drafting
  return render
 }

@@ -1,0 +1,31 @@
+#assistants{--am:#86e1cc;color:#edf1ff;max-width:1180px;margin:18px auto;padding:0 6px;font:15px/1.5 system-ui}
+#assistants [hidden]{display:none!important}
+.am-bar,.am-top,.am-actions{display:flex;align-items:center;gap:14px}
+.am-bar{justify-content:space-between;color:#abb7d1;margin-bottom:16px;font-size:14px}
+#am-count{color:var(--am)}
+.am-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.am-grid article{padding:24px;border:1px solid #343e56;border-radius:16px;background:linear-gradient(145deg,#20293e,#171d2d 68%);min-width:0}
+.am-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:14px;background:#323d66;color:#c4caff;font:600 19px monospace}
+#security-card .am-icon{color:var(--am);background:#193f43}
+#assistants h2{color:#f3f5ff;font-size:20px;margin:0}
+.am-status{color:var(--am);font-size:14px}
+[data-status=off] .am-status{color:#abb2c4}
+[data-status=busy] .am-status{color:#ffd286}
+#assistants .am-toggle{margin:0 0 0 auto;cursor:pointer;position:relative;display:block;width:46px;height:26px}
+.am-toggle input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.am-toggle span{display:block;background:#586279;border-radius:24px;padding:4px;pointer-events:none}
+.am-toggle span:after{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.am-toggle input:checked+span{background:#45c8ae}
+.am-toggle input:checked+span:after{transform:translateX(20px);background:#0d2b31}
+.am-toggle input:focus-visible+span{outline:2px solid white}
+.am-toggle input:disabled+span{opacity:.55}
+#assistants p{color:#bfc9dc;line-height:1.55;margin:18px 0;min-height:48px}
+#assistants select{width:100%;padding:10px;font-size:15px;margin-top:8px}
+#assistants .am-hint,#assistants .am-foot{font-size:14px;margin:10px 0;min-height:26px}
+#assistants .am-actions button{min-height:40px;padding:8px 14px;font-size:14px}
+#assistants output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;min-height:96px;background:#101624;color:#d1ddf8;margin:20px 0;padding:14px;border-radius:8px;font:14px/1.6 system-ui}
+#assistants summary,#assistants a{cursor:pointer;color:#bbc6ff;font-size:15px}
+#assistants details{margin-bottom:14px}
+#assistants ol{font-size:14px;max-height:180px;overflow:auto;color:#cdd5e1}
+#assistants #am-msg:empty{display:none}
+@media(max-width:940px){.am-grid{grid-template-columns:1fr}}

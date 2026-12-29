@@ -6,7 +6,8 @@ import {renderRuns,confirmDeletion} from './run-history.js';
 import {projectRepository,readConfig,saveConfig,validRepo,validRef,validPath,hasSources} from './source-config.js';
 import {read} from './runtime.js';
 const $=id=>document.getElementById(id);
-const APP_BUILD=214;
+import {installManager,qaEnabled} from './assistants.js';
+const APP_BUILD=215;
 if($('app-build'))$('app-build').textContent='Build '+APP_BUILD;
 import {workflow} from './workflow.js';
 renderRuns();
@@ -37,11 +38,11 @@ async function checkPublicSource(source){
 }
 function navigate(){
   const routes={sources:'repos-panel',models:'models-panel',vault:'credentials-panel'}
-  const ids=['sources','models','vault','run','connections','history','maintenance','audit'];
-  const requested=location.hash.slice(1);const section=ids.includes(requested)?requested:'run';
+  const ids=['assistants','sources','models','vault','run','connections','history','maintenance','audit'];
+  const requested=location.hash.slice(1);const section=ids.includes(requested)&&(requested!=='run'||qaEnabled())?requested:'assistants';
   if(section!==requested)history.replaceState(null,'','#'+section);
   for(const idName of ids)$(routes[idName]||idName).hidden=idName!==section;
-  const titles={sources:['Sources',''],models:['Models',''],vault:['Vault',''],audit:["Security audit","Local decisions"],maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
+  const titles={assistants:['Asystenci','Zarządzaj profilami i zadaniami na tym urządzeniu.'],sources:['Sources',''],models:['Models',''],vault:['Vault',''],audit:["Security audit","Local decisions"],maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
   $('page-title').textContent=titles[section][0];$('page-subtitle').textContent=titles[section][1];
   for(const link of document.querySelectorAll('nav a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
 }
@@ -75,9 +76,11 @@ renderSources()
 navigate()
 installStop(async()=>{})
 const unavailable=async()=>{throw Error('Desktop adapter not installed')}
-workflow({
+const qaTools=workflow({qaEnabled,
  removeSource:source=>confirmDeletion('Remove repository?',source.name+' · Remove this source from the local list?',()=>setSources(state.sources.filter(s=>s!==source))),
  desktop:true,sources:()=>state.sources,connected:()=>Boolean($('android-native-app').dataset.serial&&$('android-native-app').value),command:unavailable,
  target:$('android-native-app'),feedback:$('android-exploration-feedback'),
  report:()=>null,start:unavailable,stop:unavailable,download:unavailable
 })
+
+installManager(qaTools)

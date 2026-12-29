@@ -1,4 +1,22 @@
-# QA Assistant Desktop 1.0 RC 8.3
+# ASQO Assistant Manager · RC8.10
+
+Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.10. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
+
+W folderze zawierającym package.json użyj Node 22 lub nowszego i zatwierdzonego Electron. Jeśli Electron jest już w node_modules, nie trzeba instalować zależności. W świeżym katalogu użyj npm install (pakiet Electron ma odziedziczoną wersję latest, instalacja pobiera go z sieci). Następnie npm test oraz npm run connected. Tryb lokalny uruchamia npm start. npm run classic otwiera widok misji, jeśli QA jest włączony.
+
+### Próba w 2 minuty
+
+1. Wybierz w Security zadanie „Monitoruj co 15 sekund” i kliknij „Zleć zadanie”. Pusty dziennik to prawidłowy wynik.
+2. Wyłącz QA. Monitoring Security powinien działać nadal, a Missions pozostaje zablokowane.
+3. Zatrzymaj monitoring. Włącz QA, wybierz „Podsumuj przebiegi QA” i zleć zadanie.
+4. Wybierz Mission Chat i otwórz misję. O wykonaniu decydujesz w dotychczasowym widoku QA. Wróć przez Asystenci.
+5. Sprawdź historie obu profili. Zachowujemy ostatnie 30 wpisów menedżera na profil oraz ostatni wybór zadania. Wyniki pełnych misji są w History. Po ponownym uruchomieniu profile pamiętają stan włączenia. Monitoring wymaga ponownego zlecenia.
+
+### Granice prototypu
+
+Profile są wbudowane. Security przetwarza lokalne kategorie i decyzje z dziennika ASQO. Nie skanuje systemu. Profile współdzielą proces interfejsu i ustawienia. Rozdział zadań w kodzie nie stanowi izolacji systemowej. Wyłącznik blokuje uruchamianie misji przez panel i widok Missions, nie wyłącza konfiguracji adapterów ani wspólnych usług RC8.9. Stop dotyczy wskazanego zadania, Stop all wszystkich misji. Zatrzymanie nie cofa wykonanych operacji. Po anulowaniu sprawdź stan urządzenia. Testowano interfejs w przeglądarce i testy Node, bez natywnego Electron na Macu i bez połączenia z telefonem.
+
+## Poprzednie instrukcje desktopowe
 
 W katalogu desktop uruchom npm test i npm start. Użyj zatwierdzonego środowiska Electron. Jeżeli masz już node_modules z poprzedniej wersji, kod nie wymaga nowych zależności. Start.command weryfikuje sumy i uruchamia lokalny Electron.app w trybie offline. Wersja RC wymaga sprawdzenia na macOS i urządzeniu testowym. Używaj danych syntetycznych.
 

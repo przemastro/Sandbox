@@ -304,7 +304,7 @@ export function renderRuns(){
  }
  search.oninput=filter.onchange=apply;apply();
 }
-window.addEventListener('storage',renderRuns);
+if(typeof window!=='undefined')window.addEventListener('storage',renderRuns);
 
 function comparison(current,choices){
  const panel=document.createElement('div'),label=document.createElement('label');

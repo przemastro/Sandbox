@@ -409,5 +409,5 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
   }catch(error){el('chat-status').textContent=error.message;if(!preview)saveRun(crypto.randomUUID(),'Mission Chat',start,Date.now()-start,'Failed',calls,{target,error:error.message,evidence:{prompt}})}
   finally{controller=null;el('chat-clear').disabled=el('chat-send').disabled=false;input.readOnly=false;input.focus()}
  };
- return {restore(data){if(data.prompt){addMessage("You",data.prompt);addMessage(data.status,data.text);return}el("results").textContent=data.text;el("suite").value=data.scope;if(data.batch)suiteReview(data.batch)},running:()=>!!controller,show(mode){if(mode==="plan"&&!controller)refreshOffer?.();if(mode==="gherkin")refresh();host.hidden=!['gherkin','plan'].includes(mode);for(const section of host.children)section.hidden=section.dataset.page!==mode}};
+ return {cancel:()=>controller?.abort(),restore(data){if(data.prompt){addMessage("You",data.prompt);addMessage(data.status,data.text);return}el("results").textContent=data.text;el("suite").value=data.scope;if(data.batch)suiteReview(data.batch)},running:()=>!!controller,show(mode){if(mode==="plan"&&!controller)refreshOffer?.();if(mode==="gherkin")refresh();host.hidden=!['gherkin','plan'].includes(mode);for(const section of host.children)section.hidden=section.dataset.page!==mode}};
 }

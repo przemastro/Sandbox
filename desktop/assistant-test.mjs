@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {manager,authorize,auditSummary,qaSummary} from './ui/assistant-core.js'
+test('profile allowlists, disabled and emergency',()=>{
+ for(const args of [['qa','audit'],['security','map'],['security','custom'],['security','plan'],['missing','watch'],['__proto__','watch']])assert.throws(()=>authorize(...args,true,false))
+ assert.throws(()=>authorize('qa','plan',false,false))
+ assert.throws(()=>authorize('qa','plan',true,true))
+ authorize('security','audit',true,false)
+})
+test('stop does not cancel the other profile',async()=>{
+ const m=manager({security:()=>1,qa:()=>2},()=>false,()=>{})
+ try{
+ await m.start('security','watch',true);await m.start('qa','watch',true)
+ await assert.rejects(m.start('qa','watch',true))
+ m.stop('qa');assert(m.running('security'));assert(!m.running('qa'))
+ }finally{m.stop('security');m.stop('qa')}
+})
+test('discard stale response after cancel and restart',async()=>{
+ let resolve,events=[]
+ const m=manager({security:t=>t==='audit'?new Promise(r=>resolve=r):'fresh'},()=>false,(...e)=>events.push(e))
+ const first=m.start('security','audit',true);m.stop('security')
+ await m.start('security','denied',true);resolve('old');await first
+ assert.equal(events.at(-1)[3],'fresh')
+})
+test('fail closed when emergency stop changes during read',async()=>{
+ let halted=false,result
+ const m=manager({qa:()=>{halted=true;return 'discard'}},()=>halted,(_,t,status)=>result=status)
+ await m.start('qa','summary',true);assert.equal(result,'Zatrzymano')
+})
+test('audit exposes counts only',()=>{
+ const s=auditSummary([{area:'vault',decision:'DENY',missionId:'hidden'},{area:'network',decision:'ALLOW'}],'denied')
+ assert.match(s,/vault: 1/);assert.doesNotMatch(s,/hidden|network/)
+})
+test('QA summary reads only QA history',()=>{
+ const storage={'qa-run-history:1':1,'qa-run-history:2':1,secret:1,getItem(k){assert(k.startsWith('qa-run-history:'));return k.endsWith('1')?'{"status":"Failed"}':'bad'}}
+ assert.match(qaSummary(storage),/sprawdzenia: 1 · pominięte rekordy: 1/)
+})
+test('storage failure terminates monitoring',async()=>{
+ let status
+ const m=manager({security:()=>{throw Error('private')}},()=>false,(_,t,s)=>status=s)
+ await m.start('security','watch',true);assert.equal(status,'Błąd');assert(!m.running('security'))
+})

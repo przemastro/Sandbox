@@ -31,3 +31,18 @@ export function checkpoint(row,body){
  row.payload=body.payload;row.revision=body.revision+1;
  return {revision:row.revision};
 }
+
+// No write access for the assistant's journal query.
+export async function readAuditEntries(){
+ const db=await new Promise((ok,no)=>{
+  const req=indexedDB.open('qa-device-v1',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('records')
+  req.onerror=()=>no(req.error)
+  req.onsuccess=()=>ok(req.result)
+ })
+ try{return await new Promise((ok,no)=>{
+  const req=db.transaction('records','readonly').objectStore('records').get('security-audit-v1')
+  req.onsuccess=()=>ok(req.result?.entries||[])
+  req.onerror=()=>no(req.error)
+ })}finally{db.close()}
+}

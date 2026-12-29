@@ -408,5 +408,5 @@ export function customMission(root,bridge,workflow,settings,phone,openStories){
   el('[data-memory]').checked=false;el('[data-info]').textContent='Replay · '+mode+' · '+snapshot.id;state.textContent='Review step 1';preview.textContent='';machine.reset();draw();
   return true;
  }
- return {replay,restore(data){progress.attach(data.id,data.checkpointVersion);blocks=data.blocks;states=data.states;nextIndex=data.done?0:data.nextIndex;resumed=data.done?null:data;state.textContent=data.status;preview.textContent=JSON.stringify(data.value,null,2);draw()},running:()=>!!controller,show(active){host.hidden=!active;if(active)checkPlan();if(active&&!controller&&sourceKey!==JSON.stringify(bridge.sources().filter(s=>s.kind!=='knowledge')))void refresh()}};
+ return {cancel:()=>el('[data-stop]').click(),replay,restore(data){progress.attach(data.id,data.checkpointVersion);blocks=data.blocks;states=data.states;nextIndex=data.done?0:data.nextIndex;resumed=data.done?null:data;state.textContent=data.status;preview.textContent=JSON.stringify(data.value,null,2);draw()},running:()=>!!controller,show(active){host.hidden=!active;if(active)checkPlan();if(active&&!controller&&sourceKey!==JSON.stringify(bridge.sources().filter(s=>s.kind!=='knowledge')))void refresh()}};
 }

@@ -838,7 +838,7 @@ export function workflow(bridge){
     bridge.target.value='';launchTicket=null;
     return fail('App no longer detected. Open it, then use Refresh Apps in Connections → Android.');
    }
-   if(epoch!==mapEpoch||mapGate()){draw();return}
+   if((bridge.qaEnabled&&!bridge.qaEnabled())||epoch!==mapEpoch||mapGate()){draw();return}
    if(launchTicket?.value!==ticket||bridge.target.value!==chosen||mode!=='map'||document.hidden||!$('mission-model-key').value.trim())return fail('Setup changed. Check the target and credentials and retry.');
   }catch(e){return fail(e.message)}finally{preparing=false}
   try{sessionStorage.removeItem(savedMapKey);localStorage.removeItem(savedMapKey)}catch{}
@@ -1209,6 +1209,7 @@ export function workflow(bridge){
  }
  window.addEventListener('qa-replay',async({detail})=>{
   try{
+   if(bridge.qaEnabled && !bridge.qaEnabled())return detail.done('QA Assistant disabled.');
    if(detail.record.name==='Test User Stories')return detail.done('Use Workflow builder for new runs.');
    if(!await custom.replay(detail,()=>!busy&&!step&&!extra.running()&&!starting&&!machine.locked))return detail.done('Replay cancelled.');
    mode='custom';location.hash='run';draw();detail.done('Loaded into Custom.');window.scrollTo(0,0);
@@ -1240,6 +1241,17 @@ export function workflow(bridge){
  }
  check();
  if(!bridge.desktop&&!hasSources(bridge.sources())&&location.hash==='#run')openConnection('repos-panel',false);
+ return {
+  active:()=>!!desktopMap?.running()||starting||preparing||!!busy||extra.running()||custom.running()||savingMap,
+  label:()=>desktopMap?.running()?'Mapa / sanity':starting?'Mapowanie':preparing?'Przygotowanie':savingMap?'Zapis mapy':busy||(extra.running()?'Mission Chat':custom.running()?'Workflow':''),
+  cancellable:()=>!!desktopMap?.running()||!!controller||(starting&&!!mapController)||extra.running()||custom.running(),
+  cancel(){if(desktopMap?.running())desktopMap.cancel();if(starting)mapController?.abort();controller?.abort();extra.cancel();if(custom.running())custom.cancel()},
+  select(next){
+   if(!['map','plan','custom'].includes(next)||this.active()||bridge.qaEnabled&&!bridge.qaEnabled())return false
+   mode=next;draw();if(mode==='map')void refreshMapGate()
+   return true
+  }
+ }
 }
 
 export function bridgeFinishStatus(data){
