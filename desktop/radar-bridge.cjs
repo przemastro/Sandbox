@@ -44,6 +44,16 @@ function createBridge({send,directory=defaultDirectory(),ackMs=5000,runMs=300000
   if(pending){
    if(closing||!await registered(directory)||closing||requests.get(id)!==pending)return false
    const {assistant,finish}=pending
+   if(assistant.profiles===true){
+    if(next!=='profiles'){finish(unavailable);return false}
+    finish({status:'profiles',profiles:require('./assistant-diagnostics.cjs').profiles(text)})
+    return true
+   }
+   if(Object.hasOwn(assistant,'diagnose')){
+    if(next!=='diagnostic'){finish(unavailable);return false}
+    finish({status:'diagnostic',checks:require('./assistant-diagnostics.cjs').sanitize(text)})
+    return true
+   }
    if(!['running','busy','unavailable','completed','cancelled','failed'].includes(next)){
     finish(unavailable);return false
    }

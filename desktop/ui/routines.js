@@ -1,3 +1,4 @@
+import {sourceAllowed} from './source-gate.js'
 import {pins} from './skill-pins.js'
 import {titles,prepareSkill} from './profile-skills.js'
 import {roadmap,skillSource} from './assistant-plan.js'
@@ -46,6 +47,7 @@ export async function collectTask({id,name,online,signal,enabled,skill,readInput
   requireRunning()
   authorize(id,name,enabled(),false)
   if(skill.skill.id!==skillSource(id,name).repository+'/'+name||skill.skill.revision!==pins[name].revision)throw Error('The skill version has changed')
+  if(!sourceAllowed(id,name,skill.skill))throw Error('Source unavailable')
   verify([skill.skill])
  }
  guard()
@@ -76,6 +78,8 @@ export function installRoutines(root,{enabled,jobs,storage=localStorage}){
  root.querySelector('.am-overview').after(box)
  const title=add(box,'summary')
  add(box,'div','Once approved, the Hub checks sources daily while the app is open. It retries after an hour if a check fails or data is missing. Disabling a profile pauses its tasks. Results are available only in this session.','am-hint')
+ const scheduleControls=document.createElement('div')
+ document.getElementById('repos-panel')?.append(scheduleControls)
  const records=add(box,'div'),hint=add(box,'div')
  hint.setAttribute('role','status')
  const cache=new Map(),reports=new Map(),loading=new Map()
@@ -86,6 +90,7 @@ export function installRoutines(root,{enabled,jobs,storage=localStorage}){
  box.ontoggle=()=>{if(box.open){unread=0;count()}}
  function list(){
   records.replaceChildren()
+  scheduleControls.replaceChildren()
   active=0
   for(const {id,name} of tasks){
    const row=read(storage,id,name)
@@ -93,14 +98,14 @@ export function installRoutines(root,{enabled,jobs,storage=localStorage}){
    active++
    const line=add(records,'div','','am-routine')
    add(line,'strong',titles[name])
-   add(line,'small',(!enabled(id)?'Paused':!row.next?'Queued':routineStatus(row.status)+'Next check · '+new Date(row.next).toLocaleString('en-GB')))
-   const stop=add(line,'button','Revoke approval','secondary')
+   add(line,'small',(!enabled(id)||!sourceAllowed(id,name)?'Paused':!row.next?'Queued':routineStatus(row.status)+'Next check · '+new Date(row.next).toLocaleString('en-GB')))
+   const stop=add(scheduleControls,'button','Revoke schedule · '+titles[name],'secondary')
    stop.onclick=()=>{
     storage.removeItem(key(id,name))
     if(loading.get(id)===name)jobs.stop(id)
     cache.delete(name);reports.delete(name);list()
    }
-   if(reports.has(name)){
+   if(sourceAllowed(id,name)&&reports.has(name)){
     const d=add(line,'details')
     const result=reports.get(name)
     add(d,'summary',(result.text.includes('URGENT')?'Urgent · ':'')+'Show results')
@@ -119,7 +124,7 @@ export function installRoutines(root,{enabled,jobs,storage=localStorage}){
  }
  function still(id,name,item){
   const row=read(storage,id,name)
-  return enabled(id)&&!stopped()&&row?.token===item.token&&row.online===item.online
+  return sourceAllowed(id,name)&&enabled(id)&&!stopped()&&row?.token===item.token&&row.online===item.online
  }
  async function start(item){
   const {id,name,online}=item
@@ -130,7 +135,7 @@ export function installRoutines(root,{enabled,jobs,storage=localStorage}){
     const allowed=()=>still(id,name,item)
     try{
      if(!allowed())throw Error()
-     const record=cache.get(name)??await prepareSkill(id,name,null,signal,()=>enabled(id))
+     const record=cache.get(name)??await prepareSkill(id,name,null,signal,allowed)
      if(!savedApprovals([record.skill]).length||!allowed())throw Error()
      cache.set(name,record)
      result=await collectTask({id,name,online,signal,enabled:allowed,skill:record})
@@ -156,18 +161,20 @@ export function installRoutines(root,{enabled,jobs,storage=localStorage}){
   const state=[stopped(),...roadmap.map(x=>enabled(x.id))].join()
   if(lastState!==state){lastState=state;list()}
   for(const item of due(storage,Date.now(),enabled,id=>loading.has(id)||jobs.running(id),stopped)){
+   if(!sourceAllowed(item.id,item.name))continue
    if(!globalThis.desktopHost?.connected&&!cache.has(item.name))continue
    void start(item)
   }
  }
- window.addEventListener('skill-decisions-changed',()=>{
-  for(const [name,rec] of cache)if(!savedApprovals([rec.skill]).length){
+ function refreshPermissions(){
+  for(const [name,rec] of cache)if(!savedApprovals([rec.skill]).length||!sourceAllowed(tasks.find(t=>t.name===name).id,name,rec.skill)){
    const id=tasks.find(t=>t.name===name).id
    storage.removeItem(key(id,name));cache.delete(name);reports.delete(name)
    if(loading.get(id)===name)jobs.stop(id)
   }
   list()
- })
+ }
+ for(const event of ['skill-decisions-changed','mission-sources-changed','storage'])window.addEventListener(event,refreshPermissions)
  list()
  setInterval(tick,15000)
  tick()

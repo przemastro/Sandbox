@@ -5,6 +5,10 @@ const stoppedError=()=>new DOMException('Emergency stop active. Check the phone 
 function stored(){
  try{return !!globalThis.localStorage?.getItem(key)}catch{return true}
 }
+export function stopState(){
+ if(latch.signal.aborted)return 'active'
+ try{return localStorage.getItem(key)?'active':'clear'}catch{return 'unknown'}
+}
 export function stopped(){
  if(stored()&&!latch.signal.aborted)latch.abort(stoppedError());
  return latch.signal.aborted;

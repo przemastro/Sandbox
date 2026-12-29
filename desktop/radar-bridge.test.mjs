@@ -53,11 +53,16 @@ test('disabled by default, safe if configuration is revoked or a channel path is
  assert.equal((await call('result')).status,'unavailable')
 })
 
-test('in-flight requests join the same job; follow-ups read without relaunching, including after app exit',{skip:!unix},async t=>{
+const radarChecks={connection:'connected',profile:'enabled',emergencyStop:'clear',repository:'configured',revision:'matched',approval:'approved',verification:'passed'}
+test('in-flight requests join the same job; cached reports require live permission without relaunching',{skip:!unix},async t=>{
  const {call,make,directory,optIn}=await fixture(t)
  await optIn()
  let count=0
- const hub=make(({runId})=>{count++;void hub.reply(runId,'running')})
+ let approval='approved'
+ const hub=make(({runId,assistant})=>{
+  if(assistant?.diagnose==='ai-research-radar')return void hub.reply(runId,'diagnostic',{...radarChecks,approval})
+  count++;void hub.reply(runId,'running')
+ })
  assert.equal(await hub.start(),true)
  assert.equal((await stat(instancePath(directory))).mode&0o777,0o600)
  assert.equal((await call('result')).status,'empty')
@@ -69,13 +74,16 @@ test('in-flight requests join the same job; follow-ups read without relaunching,
  assert.equal(await hub.reply(randomUUID(),'completed',report),false)
  assert.equal(await hub.reply(a.runId,'completed',report),true)
  assert.equal((await call('result',a.runId)).report,report)
+ approval='held'
+ assert.equal((await call('result',a.runId)).status,'unavailable')
+ approval='approved'
  const c=await call('run')
  assert.notEqual(a.runId,c.runId)
  assert.deepEqual(await call('result',a.runId),{status:'superseded'})
  assert.equal((await call('result')).report,undefined)
  await hub.reply(c.runId,'completed',report+' New')
  await hub.close()
- assert.equal((await call('result',c.runId)).report,report+' New')
+ assert.equal((await call('result',c.runId)).status,'unavailable')
  assert.equal(count,2)
 })
 
@@ -124,7 +132,7 @@ test('real stdio server + private mailbox + renderer queue link a command to its
   await new Promise(resolve=>{release=resolve})
   return report
  }}
- listenForRadar(host,radar,{enabled:()=>true,busy:()=>jobs.running('intelligence'),start(fn){
+ listenForRadar(host,radar,{assistant:({runId},reply)=>reply(runId,'diagnostic',radarChecks),enabled:()=>true,busy:()=>jobs.running('intelligence'),start(fn){
   execute=fn
   return jobs.start('intelligence','ai-research-radar',true)
  }})
@@ -142,7 +150,7 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  }
  await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'asqo-test',version:'1'}})
  child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n')
- assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','get_assistant_result'])
+ assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result'])
  const command=async(name,args={})=>(await rpc('tools/call',{name,arguments:args})).structuredContent
  const started=await command('run_ai_radar')
  assert.equal(started.status,'running')
@@ -164,9 +172,21 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  child.stdin.end()
 })
 
+import {validateAll,passed} from './ui/skill-validator.js'
+import {sourceAllowed} from './ui/source-gate.js'
+
+// Validate an isolated synthetic contract in memory. No remote code or model.
+async function verifyFixture(meta){
+ const name=meta.id.split('/').pop()
+ const skill={...meta,input:'context',output:'plan'}
+ const files={'SKILL.md':'name: '+name,'run.js':'async function run(input){return "Synthetic QA"}',
+  'runtime.json':JSON.stringify({...skill,id:name,entry:'run.js',runtime:'isolated-js-v1',capabilities:[]})}
+ await validateAll([skill],async(r,v,path)=>files[path.split('/').pop()],async()=> 'Synthetic QA',null,true)
+ assert.equal(passed(skill),true)
+}
 import {assistantHandler,catalog,resolveRequest} from './ui/assistant-dispatch.js'
 
-test('Polish requests through stdio, mailbox and renderer enforce consent, scope and result identity',{skip:!unix,timeout:30000},async t=>{
+test('Polish requests through stdio, mailbox and renderer enforce consent, scope and result identity',{skip:!unix,timeout:60000},async t=>{
  const {home,make,optIn}=await fixture(t)
  await optIn()
  let grant=false,on=true,receive,prepared=0
@@ -207,6 +227,61 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  assert.deepEqual(skills,catalog)
  assert.equal(new Set(skills.map(s=>s.profile)).size,8)
  assert.equal(skills.find(s=>s.skill==='app-inspector').mode,'unsupported')
+ // Diagnostics travel through the real stdio server and private mailbox.
+ const career=skills.find(c=>c.skill==='qa-market-trends')
+ const diagnose=()=>call('diagnose_assistant',{skill:career.skill})
+ let inputs=0,snapshot={}
+ globalThis.desktopHost={assistantInput:async(op,id)=>{
+  inputs++
+  assert.equal(op,'local')
+  assert.equal(id,'career')
+  return snapshot
+ }}
+ t.after(()=>delete globalThis.desktopHost)
+ const profiles=async()=> (await call('list_assistant_profiles')).profiles
+ assert.equal((await profiles()).career,'Ready')
+ on=false
+ assert.equal((await profiles()).career,'Disabled')
+ on=true
+ const initial=await diagnose()
+ assert.equal(initial.checks.connection,'connected')
+ assert.deepEqual(initial.blockers,['sessionConsent','repository','approval','verification'])
+ assert.equal(initial.checks.input,'unknown')
+ const source=ref=>JSON.stringify([{name:career.repository,kind:'skills',ref}])
+ storage['qa-public-sources-v1']=source('HEAD')
+ assert.equal((await diagnose()).checks.revision,'mismatch')
+ storage['qa-public-sources-v1']=source(career.revision)
+ const key=career.repository+'/'+career.skill
+ const decision=status=>JSON.stringify([[key,{status,revision:JSON.stringify([key,career.revision,'0.1.0',true])}]])
+ storage['qa.chat.quarantine.v1']=decision('held')
+ assert.equal((await diagnose()).checks.approval,'held')
+ storage['qa.chat.quarantine.v1']=decision('approved')
+ grant=true
+ assert.equal((await diagnose()).checks.verification,'required')
+ await verifyFixture({id:key,revision:career.revision,version:'0.1.0',isolated:true})
+ storage['qa-safety-stop-v1']='stopped'
+ assert.equal((await profiles()).career,'STOP')
+ assert.equal((await diagnose()).checks.emergencyStop,'active')
+ delete storage['qa-safety-stop-v1']
+ assert.equal(inputs,0)
+ assert.equal((await diagnose()).checks.input,'missing_or_invalid')
+ const configured=storage['qa-public-sources-v1']
+ storage['qa-public-sources-v1']=JSON.stringify([{...JSON.parse(configured)[0],active:false}])
+ assert.equal((await diagnose()).checks.repository,'inactive')
+ assert.equal(sourceAllowed('career','qa-market-trends'),false)
+ storage['qa-public-sources-v1']=configured
+ snapshot={before:[{id:'one',title:'Private QA'}],after:[{id:'two',title:'Private QA'}]}
+ const ready=await diagnose()
+ assert.equal(ready.status,'checks_passed')
+ assert.equal(ready.checks.input,'available')
+ assert.doesNotMatch(JSON.stringify(ready),/Private QA|one"|two"/)
+ assert.equal(inputs,2)
+ assert.equal(prepared,0)
+ assert.equal(jobs.history().length,0)
+ assert.equal(jobs.tasks().length,0)
+ grant=false
+ delete storage['qa.chat.quarantine.v1']
+ delete storage['qa-public-sources-v1']
  const query='Podsumuj wyniki testów'
  assert.equal((await request(query)).status,'unavailable')
  grant=true
@@ -226,6 +301,11 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  assert.equal(answer.status,'completed')
  assert.match(answer.report,/Saved runs: 0/)
  assert.equal((await result(randomUUID())).status,'unavailable')
+ storage['asqo.native.v1.summary']='held'
+ router.revoke()
+ assert.equal((await result(run.runId)).status,'unavailable')
+ assert.equal((await request(query)).status,'unavailable')
+ delete storage['asqo.native.v1.summary']
  on=false
  assert.equal((await result(run.runId)).status,'unavailable')
  assert.equal((await request(query)).status,'unavailable')
@@ -236,10 +316,30 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  assert.equal((await balance()).status,'unavailable')
  assert.equal(prepared,0)
  storage['qa.chat.quarantine.v1']=JSON.stringify([[meta.id,{status:'approved',revision:JSON.stringify([meta.id,meta.revision,meta.version,true])}]])
+ assert.equal((await balance()).status,'unavailable')
+ await verifyFixture(meta)
+ assert.equal(sourceAllowed('home','energy-balance',meta),true)
+ assert.equal(sourceAllowed('career','energy-balance',meta),false)
+ assert.equal(sourceAllowed('home','energy-balance',{...meta,id:key}),false)
+ const forged=assistant=>router.handle({runId:randomUUID(),assistant},(_,status)=>status)
+ assert.equal(await forged({profile:'career',skill:'energy-balance'}),'unavailable')
+ await assert.rejects(router.readers.career('energy-balance',new AbortController().signal))
+ assert.equal(prepared,0)
  const homeRun=await balance()
  assert.equal(homeRun.status,'running')
  assert.equal((await result(homeRun.runId)).report,'Synthetic balance 2 kWh')
  assert.equal(prepared,1)
+ assert.equal(await forged({lookup:homeRun.runId,profile:'career'}),'unavailable')
+ assert.equal(await forged({lookup:homeRun.runId,skill:'qa-market-trends'}),'unavailable')
+
+ await assert.rejects(router.readers.home('energy-balance',new AbortController().signal))
+ const approved=storage['qa.chat.quarantine.v1']
+ storage['qa.chat.quarantine.v1']=approved.replace('approved','held')
+ router.revoke()
+ assert.equal((await result(homeRun.runId)).status,'unavailable')
+ assert.equal((await balance()).status,'unavailable')
+ storage['qa.chat.quarantine.v1']=approved
+ assert.equal((await result(homeRun.runId)).status,'unavailable')
  storage['qa-public-sources-v1']='[]'
  router.revoke()
  assert.equal((await result(homeRun.runId)).status,'unavailable')

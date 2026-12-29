@@ -110,6 +110,10 @@ test('Astra failure does not retry for free or disclose error details',async()=>
  assert.deepEqual(reads,[['astra','astra']])
 })
 
+import {bundle,revision} from './ui/radar-bundle.js'
+import {validateAll,passed} from './ui/skill-validator.js'
+import {identity} from './ui/skill-trust.js'
+import {runInNewContext} from 'node:vm'
 import {installManager} from './ui/assistants.js'
 
 test('voice starts the real free manager queue without opening the Radar tile or billing',async t=>{
@@ -155,6 +159,21 @@ test('voice starts the real free manager queue without opening the Radar tile or
  t.mock.method(globalThis,'setInterval',()=>0)
  const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('Network disabled')})
  installManager()
+ await send({runId:randomUUID()})
+ assert.equal(replies.pop()[1],'unavailable')
+ const repo='przemastro/asqo-ai-radar-skills'
+ const skill={id:repo+'/ai-research-radar',revision,version:'0.2.0',input:'radar-sources',output:'text',isolated:true}
+ storage.set('qa-public-sources-v1',JSON.stringify([{name:repo,ref:revision,kind:'skills'}]))
+ const setState=status=>storage.set('qa.chat.quarantine.v1',JSON.stringify([[skill.id,{status,revision:identity(skill)}]]))
+ setState('approved')
+ await send({runId:randomUUID()})
+ assert.equal(replies.pop()[1],'unavailable')
+ await validateAll([skill],async(r,v,path)=>bundle[path],async(code,input)=>runInNewContext(code+';run(input)',{input,URL},{timeout:2000}))
+ assert.ok(passed(skill))
+ setState('held')
+ await send({runId:randomUUID()})
+ assert.equal(replies.pop()[1],'unavailable')
+ setState('approved')
  assert.deepEqual(reads,[])
  const runId=randomUUID()
  await send({runId,model:'astra',manual:true,input:'injected'})

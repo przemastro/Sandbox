@@ -17,11 +17,12 @@ export function projectRepository(input){
 }
 export const validRef=s=>typeof s==='string'&&/^[a-z0-9_][a-z0-9_./-]{0,180}$/i.test(s)&&!s.split('/').some(v=>!v||v==='.'||v==='..');
 export const validPath=s=>typeof s==='string'&&s.length<=512&&s.split('/').every(v=>v&&v!=='.'&&v!=='..'&&/^[\w. -]+$/u.test(v));
-export function readConfig(){
+export const activeSource=s=>s.active===undefined||s.active===true
+export function readConfig(fallback=[]){
  try{
   const items=JSON.parse(localStorage.getItem(key)||'[]');
   return items.filter(s=>validRepo(s.name)&&validRef(s.ref)&&['skills','knowledge','both'].includes(s.kind)&&(s.kind==='skills'||validPath(s.path)));
- }catch{return []}
+ }catch{return fallback}
 }
 export function saveConfig(sources){localStorage.setItem(key,JSON.stringify(sources));}
 export const hasSources=s=>s.some(r=>r.kind==='skills'||r.kind==='both');

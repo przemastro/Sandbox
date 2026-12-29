@@ -1,0 +1,31 @@
+import {profiles} from './assistant-core.js'
+import {skillSource} from './assistant-plan.js'
+import {pins} from './skill-pins.js'
+import {revision as radarRevision} from './radar-bundle.js'
+import {readConfig,activeSource} from './source-config.js'
+import {revisionDecision,verifiedRevision} from './quarantine.js'
+
+// Fixed native handlers have no repository code, editable inputs or dynamic dispatch.
+export const native=Object.freeze({summary:'qa',audit:'security',denied:'security','activity-reminder':'health'})
+export function nativeState(name){
+ try{
+  const state=localStorage.getItem('asqo.native.v1.'+name)
+  return state===null||state==='approved'?'approved':['inactive','held'].includes(state)?state:'unknown'
+ }catch{return 'unknown'}
+}
+export function binding(id,name){
+ if(!Object.hasOwn(profiles,id)||!profiles[id].includes(name))return null
+ if(Object.hasOwn(native,name))return native[name]===id?{native:true}:null
+ const ref=skillSource(id,name)
+ const revision=name==='ai-research-radar'?radarRevision:pins[name]?.revision
+ if(!ref||!revision)return null
+ return {repository:ref.repository,revision,key:ref.repository+'/'+name}
+}
+export function sourceAllowed(id,name,meta){
+ const b=binding(id,name)
+ if(!b)return false
+ if(b.native)return !meta&&nativeState(name)==='approved'
+ if(meta&&(meta.id!==b.key||meta.revision!==b.revision||meta.isolated!==true))return false
+ return readConfig().some(s=>activeSource(s)&&s.kind!=='knowledge'&&s.name===b.repository&&s.ref===b.revision)&&
+  revisionDecision(b.key,b.revision)==='approved'&&verifiedRevision(b.key,b.revision,meta)
+}

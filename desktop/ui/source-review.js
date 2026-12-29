@@ -1,3 +1,6 @@
+import {activeSource} from './source-config.js'
+import {roadmap} from './assistant-plan.js'
+import {binding,native,nativeState} from './source-gate.js';
 import {validateAll,passed,result} from './skill-validator.js';
 import {skillTree,read,invoke,definition} from './runtime.js';
 import {indexSkills} from './skill-registry.js';
@@ -20,7 +23,7 @@ function inspect(s){
  };
  return details;
 }
-export function sourceReview(sources,workflow,removeSource){
+export function sourceReview(sources,workflow,removeSource,setActive){
  const $=id=>document.getElementById('sr-'+id);
  const list=$('list'),message=$('message'),search=$('search'),filter=$('filter');
  let groups=[];
@@ -28,18 +31,40 @@ export function sourceReview(sources,workflow,removeSource){
  function draw(){
   list.replaceChildren();
   let active=0;
+  const local=make('details')
+  local.append(make('summary','Built-in functions · fixed local handlers'))
+  for(const [name,id] of Object.entries(native)){
+   const state=nativeState(name)
+   const row=make('div',id+' · '+name+' · '+state+' ')
+   function change(label,next){
+    row.append(button(label,()=>{
+     localStorage.setItem('asqo.native.v1.'+name,next)
+     window.dispatchEvent(new Event('skill-decisions-changed'))
+    }))
+   }
+   if(state==='approved'){active++;change('Deactivate','inactive')}
+   else change('Activate','approved')
+   if(state!=='held')change('Quarantine','held')
+   local.append(row)
+  }
+  list.append(local)
   if(!groups.length)list.append(make('p','Add a repository to list its skills.'));
   for(const g of groups){
    const {source,sha,skills}=g;
    const bar=make('div');bar.className='repo-bar';
    bar.append(make('strong',source.name),make('code',source.ref+' · '+(sha?.slice(0,9)||source.path||'')),button('Remove',()=>removeSource(source)));
+   if(setActive&&source.kind!=='knowledge')bar.append(button(activeSource(source)?'Disable source':'Enable source',()=>setActive(source,!activeSource(source))))
    list.append(bar);
    if(g.note){list.append(make('p',g.note));continue}
    const table=make('table'),head=table.createTHead().insertRow(),body=table.createTBody();
    for(const h of ['Skill','Version','Revision','Verification','State','Actions'])head.append(make('th',h));
    for(const {skill:s,status} of reviewStates(skills)){
-    const state={approved:'Active',held:'Quarantined',inactive:'Inactive',rejected:'Rejected'}[status];
-    if(status==='approved')active++;
+    const name=s.id.split('/').pop()
+    const owner=roadmap.find(p=>p.skills.includes(name))
+    const expected=owner&&binding(owner.id,name)
+    const assigned=expected?.key===s.id&&expected?.revision===source.ref&&s.revision===source.ref&&s.isolated===true
+    const state=!assigned?'Unassigned':{approved:'Active',held:'Quarantined',inactive:'Inactive',rejected:'Rejected'}[status];
+    if(assigned&&status==='approved')active++;
     const verified=passed(s),report=result(s);
     if(filter.value&&![state,verified?'Verified':'Needs review'].includes(filter.value))continue;
     if(!(s.id+' '+s.revision).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
@@ -66,10 +91,16 @@ export function sourceReview(sources,workflow,removeSource){
      });
      b.disabled=busy.has(s);actions.append(b);
     }
+    if(!assigned){
+     actions.textContent=expected?.key===s.id?'Requires pinned revision '+expected.revision:'No assistant assignment'
+     if(status==='approved')action('Deactivate','inactive')
+     if(status!=='held'||!verified)action('Quarantine','held')
+     continue
+    }
     if(!verified)action(busy.has(s)?'Checking…':'Verify');
     else if(status==='approved')action('Deactivate','inactive');
     else action('Activate','approved');
-    if(status!=='held')action('Quarantine','held');
+    if(status!=='held'||!verified)action('Quarantine','held');
     if(status==='held')action('Reject','rejected');
    }
    list.append(body.rows.length?table:make('p',skills.length?'No matching skills':'No compatible skills'));
@@ -79,10 +110,10 @@ export function sourceReview(sources,workflow,removeSource){
  }
  function refresh(){
   message.textContent='';
-  groups=sources().map(source=>({source,note:source.kind==='knowledge'?'Knowledge · '+source.path:'Loading…'}));
+  groups=sources().map(source=>({source,note:!activeSource(source)?'Source disabled':source.kind==='knowledge'?'Knowledge · '+source.path:'Loading…'}));
   draw();
   for(const g of groups){
-   if(g.source.kind==='knowledge')continue;
+   if(!activeSource(g.source)||g.source.kind==='knowledge')continue;
    (async()=>{
     const {sha,tree}=await skillTree(g.source);
     const w=workflow()||await definition([{...g.source,ref:sha}]).catch(()=>null);

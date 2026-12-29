@@ -48,18 +48,29 @@ function createClient({directory=defaultDirectory(),open=launch}={}){
  return async function callRadar(op,runId,signal){
   try{
    if(!await registered(directory)||signal?.aborted)return unavailable()
-   if(op==='assistant'&&runId&&typeof runId==='object')return await sendRun(directory,signal,runId)||unavailable()
+   if(op==='assistant'&&runId&&typeof runId==='object')return await sendRun(directory,signal,runId)||(runId.diagnose?{status:'unreachable'}:unavailable())
    if(op==='result'){
+    // A cached public report must not bypass a live profile or source revocation.
+    async function authorized(state){
+     if(state.status!=='completed')return state
+     const response=await sendRun(directory,signal,{diagnose:'ai-research-radar'})
+     const c=response?.checks
+     if(response?.status!=='diagnostic'||c?.connection!=='connected'||c.profile!=='enabled'||
+        c.emergencyStop!=='clear'||c.repository!=='configured'||c.revision!=='matched'||
+        c.approval!=='approved'||c.verification!=='passed'||!await registered(directory))return unavailable()
+     const latest=await store.read()
+     return latest.runId===state.runId&&latest.status==='completed'?latest:{status:'superseded'}
+    }
     if(runId!==undefined&&!validId(runId))return unavailable()
     const state=await store.read()
     if(runId&&runId!==state.runId)return {status:'superseded'}
-    if(state.status!=='running')return state
+    if(state.status!=='running')return await authorized(state)
     const instance=await live(directory)
     if(instance&&Date.now()-Date.parse(state.startedAt)<300000)return state
     // A report may have completed while the app was closing.
     const final=await store.read()
     if(final.runId!==state.runId)return {status:'superseded'}
-    return final.status==='running'?unavailable():final
+    return final.status==='running'?unavailable():await authorized(final)
    }
    if(op!=='run'||runId!==undefined)return unavailable()
    let result=await sendRun(directory,signal)

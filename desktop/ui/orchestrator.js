@@ -78,6 +78,7 @@ renderSources()
 navigate()
 installStop(async()=>{})
 workflow({administration:true,
+ setSourceActive:(source,active)=>setSources(state.sources.map(s=>s===source?{...s,active}:s)),
  removeSource:source=>confirmDeletion('Remove repository?',source.name+' · Remove this source from the local list?',()=>setSources(state.sources.filter(s=>s!==source))),
  sources:()=>state.sources,target:$('android-native-app')
 })

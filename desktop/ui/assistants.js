@@ -1,4 +1,5 @@
-import {assistantHandler} from './assistant-dispatch.js'
+import {sourceAllowed,native} from './source-gate.js'
+import {assistantHandler,profileStatus} from './assistant-dispatch.js'
 import {installRoutines} from './routines.js'
 import {titles} from './profile-skills.js'
 import {mountRadar,listenForRadar} from './radar.js'
@@ -10,9 +11,9 @@ import {stopped} from './safety-stop.js'
 const el=id=>document.getElementById(id)
 let remindersEnabled=false
 const key=id=>'asqo.manager.v1.'+id
-function enabled(id){
+function enabled(id,unknown=false){
  if(id==='health')return remindersEnabled
- try{return localStorage.getItem(key(id)+'.active')!=='off'}catch{return false}
+ try{return localStorage.getItem(key(id)+'.active')!=='off'}catch{return unknown}
 }
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
 const radarTask='ai-research-radar'
@@ -78,8 +79,11 @@ export function installManager(){
   })
  }
  const radarReader=(task,signal)=>{
-  if(task!==radarTask||!readRadar)throw Error('Missing Radar request')
-  return readRadar(signal)
+  if(task!==radarTask||!readRadar||!sourceAllowed('intelligence',task))throw Error('Missing Radar request')
+  return readRadar(signal).then(report=>{
+   if(!sourceAllowed('intelligence',task))throw Error()
+   return report
+  })
  }
  function showHistory(id){
   const list=el(id+'-log')
@@ -104,24 +108,27 @@ export function installManager(){
   get storage(){return localStorage},
   storageError(){el('am-msg').textContent='Activity history is available only for this session.'}
  })
- const assistant=assistantHandler({jobs,enabled,shared:id=>grants.has(id),connected:()=>globalThis.desktopHost?.connected,remind})
+ const assistant=assistantHandler({jobs,enabled,modelReady:()=>Boolean(radar.voiceModel),shared:id=>grants.has(id),connected:()=>globalThis.desktopHost?.connected,remind})
  Object.assign(readers,assistant.readers)
  readers.intelligence=(task,signal)=>task===radarTask?radarReader(task,signal):assistant.readers.intelligence(task,signal)
- window.addEventListener('mission-sources-changed',assistant.revoke)
- window.addEventListener('skill-decisions-changed',assistant.revoke)
+ function revoke(){
+  assistant.revoke()
+  for(const job of jobs.tasks())if(!sourceAllowed(job.profile,job.task))jobs.stop(job.profile)
+ }
+ for(const event of ['mission-sources-changed','skill-decisions-changed','storage'])window.addEventListener(event,revoke)
  let last=''
  function render(){
   const blocked=stopped()
   const state=JSON.stringify([blocked,...ids.flatMap(id=>[enabled(id),jobs.running(id)])])
   if(last===state)return
   last=state
-  el('am-count').textContent=blocked?'Emergency stop':'Enabled: '+ids.filter(enabled).length+' / '+ids.length+'   ·   Skills: '+roadmap.flatMap(a=>a.skills).length
+  el('am-count').textContent=blocked?'Emergency stop':'Enabled: '+ids.filter(id=>enabled(id)).length+' / '+ids.length+'   ·   Skills: '+roadmap.flatMap(a=>a.skills).length
   for(const id of ids){
    const on=enabled(id),busy=jobs.running(id)
    const sw=el(id+'-switch')
    if(id==='intelligence')radar.update(blocked||!on||busy)
    sw.checked=on;sw.disabled=busy
-   el(id+'-state').textContent=blocked?'STOP':!on?'Disabled':busy?'Running':'Ready'
+   el(id+'-state').textContent=profileStatus(id,enabled,jobs)
    el('road-'+id).textContent=el(id+'-state').textContent
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
    el(id+'-tile').dataset.status=el(id+'-card').dataset.status
@@ -166,6 +173,7 @@ export function installManager(){
   info.innerHTML=`<div class="am-owner">Owner · ${item.owner}</div>
    <div class="am-scope">${live?'Scope':'Planned · no access'} · ${item.scope}</div>
    <details><summary>Skills · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
+    if(Object.hasOwn(native,skill))return '<code>'+skill+'</code><small>Built-in · managed in Sources</small>'
     const ref=skillSource(item.id,skill)
     return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · local':ref.draft?'DRAFT · description only':'Catalogue')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planned')+'</small>'
    }).join('')}</div></details>`
@@ -185,7 +193,7 @@ export function installManager(){
  sync()
  listenForRadar(globalThis.desktopHost,radar,{
   assistant:assistant.handle,
-  enabled:()=>enabled('intelligence'),
+  enabled:()=>enabled('intelligence')&&sourceAllowed('intelligence',radarTask),
   busy:()=>jobs.running('intelligence')||!!readRadar,
   async start(execute){
    readRadar=execute

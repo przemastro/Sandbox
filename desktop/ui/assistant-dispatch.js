@@ -1,10 +1,10 @@
+import {inspect} from './assistant-diagnostics.js'
 import {roadmap,skillSource} from './assistant-plan.js'
 import {pins} from './skill-pins.js'
 import {titles,prepareSkill} from './profile-skills.js'
-import {readConfig} from './source-config.js'
+import {binding,sourceAllowed} from './source-gate.js'
 import {collectTask} from './routines.js'
-import {approvedRevision,savedApprovals} from './quarantine.js'
-import {stopped} from './safety-stop.js'
+import {stopped,stopState} from './safety-stop.js'
 import {qaSummary,auditSummary} from './assistant-core.js'
 import {readAuditEntries} from './device-store.js'
 import {flushAudit,retained} from './security-audit.js'
@@ -15,7 +15,7 @@ export const catalog=roadmap.flatMap(({id,skills})=>[
 ].map(skill=>{
  const base={profile:id,skill,description:local[skill]||titles[skill]||skill}
  if(Object.hasOwn(local,skill))return {...base,mode:'local'}
- if(skill==='ai-research-radar')return {...base,mode:'run_ai_radar'}
+ if(skill==='ai-research-radar')return {...base,mode:'run_ai_radar',repository:binding(id,skill).repository,revision:binding(id,skill).revision}
  if(!Object.hasOwn(pins,skill))return {...base,mode:'unsupported'}
  return {...base,mode:'approved-input',repository:skillSource(id,skill).repository,revision:pins[skill].revision}
 }))
@@ -38,6 +38,8 @@ const intents={
  'research-monitor':/przeglad badan/,
  'ai-news-collector':/wiadomosci .*ai|nowosci .*ai/
 }
+for(const entry of catalog)Object.freeze(entry)
+Object.freeze(catalog)
 export function resolveRequest(request,minutes){
  if(typeof request!=='string'||!request.trim()||request.length>300)return null
  const text=request.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ł','l')
@@ -56,15 +58,19 @@ export function resolveRequest(request,minutes){
  return [15,30,45,60,90].includes(minutes)?{skill,minutes}:null
 }
 
-export function assistantHandler({jobs,enabled,shared,connected,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind}){
+export function profileStatus(id,enabled,jobs,connected=true){
+ const stop=stopState()
+ return !connected||stop==='unknown'||enabled(id,null)===null?'Unknown':stop==='active'?'STOP':!enabled(id)?'Disabled':jobs.running(id)?'Running':'Ready'
+}
+
+export function assistantHandler({jobs,enabled,shared,connected,modelReady,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind}){
  const latest=new Map()
- function allowed(item){
+ function allowed(item,meta){
   if(!connected()||stopped()||!enabled(item.profile)||!shared(item.profile))return false
-  if(!item.repository)return true
-  return approvedRevision(item.repository+'/'+item.skill,item.revision)&&readConfig().some(s=>s.kind!=='knowledge'&&s.name===item.repository&&s.ref===item.revision)
+  return sourceAllowed(item.profile,item.skill,meta)
  }
  function permitted(job){
-  return latest.get(job.item.profile)===job&&allowed(job.item)&&(!job.meta||savedApprovals([job.meta]).length===1)
+  return catalog.includes(job.item)&&latest.get(job.item.profile)===job&&allowed(job.item,job.meta)
  }
  async function execute(job,signal){
   const {item,minutes}=job,{profile:id,skill:name}=item
@@ -79,6 +85,7 @@ export function assistantHandler({jobs,enabled,shared,connected,storage=localSto
   }
   if(name==='activity-reminder')return remind(minutes,signal,guard)
   const record=await prepare(id,name,null,signal,guard)
+  if(!record?.skill)throw Error()
   job.meta=record.skill
   if(!guard())throw Error()
   const result=await collect({id,name,online:false,signal,enabled:guard,skill:record})
@@ -87,7 +94,8 @@ export function assistantHandler({jobs,enabled,shared,connected,storage=localSto
  }
  const readers=Object.fromEntries(roadmap.map(({id})=>[id,async(name,signal)=>{
   const job=latest.get(id)
-  if(!job||job.item.skill!==name)throw Error()
+  if(!job||job.item.profile!==id||job.item.skill!==name||job.status!=='running'||job.claimed)throw Error()
+  job.claimed=true
   const text=await execute(job,signal)
   if(!permitted(job)||signal.aborted||typeof text!=='string'||!text.trim())throw Error()
   job.report=text
@@ -102,14 +110,27 @@ export function assistantHandler({jobs,enabled,shared,connected,storage=localSto
  async function handle({runId,assistant},reply){
   const deny=()=>reply(runId,'unavailable')
   try{
+   if(!assistant||typeof assistant!=='object')return deny()
+   if(assistant.profiles===true&&Object.keys(assistant).length===1){
+    const states=Object.fromEntries(roadmap.map(({id})=>[id,profileStatus(id,enabled,jobs,connected())]))
+    return reply(runId,'profiles',states)
+   }
+   if(Object.hasOwn(assistant,'diagnose')){
+    const item=catalog.find(c=>c.skill===assistant.diagnose)
+    if(!item||Object.keys(assistant).length!==1)return deny()
+    const checks=await inspect(item,{jobs,enabled,shared,connected,storage,modelReady})
+    return reply(runId,'diagnostic',checks)
+   }
    if(assistant.lookup){
+    if(Object.keys(assistant).length!==1)return deny()
     const job=[...latest.values()].find(j=>j.id===assistant.lookup)
     if(!job||!permitted(job))return deny()
     return reply(runId,job.status,job.status==='completed'?job.report:undefined)
    }
+   if(Object.keys(assistant).some(k=>!['skill','minutes','profile'].includes(k)))return deny()
    const command=resolveRequest(assistant.skill,assistant.minutes)
    const item=command&&catalog.find(c=>c.skill===command.skill)
-   if(!item||assistant.skill!==item.skill||!allowed(item))return deny()
+   if(!item||assistant.skill!==item.skill||assistant.profile!==undefined&&assistant.profile!==item.profile||!allowed(item))return deny()
    const id=item.profile
    if(jobs.running(id))return reply(runId,'busy')
    const job={id:runId,item,status:'running',minutes:command.minutes}

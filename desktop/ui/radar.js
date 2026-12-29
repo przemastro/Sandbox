@@ -1,3 +1,4 @@
+import {sourceAllowed} from './source-gate.js'
 import {bundle,revision} from './radar-bundle.js'
 import {validate} from './skill-validator.js'
 import {invoke} from './runtime.js'
@@ -47,6 +48,7 @@ export function listenForRadar(host,radar,{enabled,busy,start,assistant}){
 }
 
 export async function makeDraft(rows,signal,execute=invoke){
+ if(globalThis.desktopHost&&!sourceAllowed('intelligence',name))throw Error('Radar unavailable in Sources')
  requireRunning()
  signal.throwIfAborted()
  const contract={id:repo+'/'+name,revision,isolated:true,input:'radar-sources',output:'text',version:'0.2.0'}

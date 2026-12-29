@@ -8,13 +8,17 @@ function load(){
  return new Map(rows);
 }
 // Preflight only. Execution still requires the complete validated identity.
-export function approvedRevision(id,revision){
+export function revisionDecision(id,revision){
  try{
   const row=load().get(id)
-  if(row?.status!=='approved')return false
+  if(!row)return 'missing'
   const [name,sha,,isolated]=JSON.parse(row.revision)
-  return name===id&&sha===revision&&isolated===true
- }catch{return false}
+  if(name!==id||sha!==revision||isolated!==true)return 'mismatch'
+  return ['approved','inactive','held','rejected'].includes(row.status)?row.status:'unknown'
+ }catch{return 'unknown'}
+}
+export function approvedRevision(id,revision){
+ return revisionDecision(id,revision)==='approved'
 }
 export function savedApprovals(skills){
  const state=load();
@@ -91,4 +95,14 @@ export function reviewStates(skills){
   const reviewed=(row?.status!=='approved'||passed(s))&&row?.revision===identity(s)&&['approved','rejected','held','inactive'].includes(row.status);
   return {skill:s,reviewed,status:reviewed?row.status:'held',updated:!reviewed&&!!row};
  });
+}
+
+// A stored decision alone cannot substitute for a current validator PASS.
+export function verifiedRevision(id,revision,meta){
+ try{
+  const row=load().get(id)
+  const [name,sha,version,isolated]=JSON.parse(row.revision)
+  return name===id&&sha===revision&&isolated===true&&(!meta||identity(meta)===row.revision)&&
+   passed({id,revision,version,isolated})
+ }catch{return false}
 }
