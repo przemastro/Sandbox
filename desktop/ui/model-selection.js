@@ -7,12 +7,17 @@ function branchingStory(text) {
 export function selectModel(input,itemCount,characterCount){
  const mode=input.mode??'manual',mini='gpt-4.1-mini',full='gpt-4.1';
  const blocked=error=>({error,reason:error});
+ if(input.provider==='ollama'){
+  if(mode!=='manual'||!input.model||/cloud/i.test(input.model))return blocked('Choose an installed local model.')
+  if(['execute-android','inspect-app'].includes(input.task)||input.modelCapabilities?.some?.(c=>!['text','structured_output','structured_outputs','json_schema'].includes(c)))return blocked('Local pilot supports text and JSON only.')
+  return {model:input.model,reason:'Ollama · local only'}
+ }
  if(input.provider!=='openai'||!['auto','resilient','economy','quality','manual'].includes(mode))return blocked('Unsupported provider or routing mode.');
  const capabilities=input.modelCapabilities??[];
  if(!Array.isArray(capabilities)||capabilities.some(c=>!['text','structured_output','structured_outputs','json_schema','tool_use','function_calling'].includes(c)))
   return blocked('Required capability unavailable in this text and tool runtime. Check requirements.model_capabilities.');
  if(mode==='manual'){
-  if(![mini,full].includes(input.model))return blocked('Choose an available OpenAI model.');
+  if(![mini,full,'gpt-5.4-mini'].includes(input.model))return blocked('Choose an available OpenAI model.');
   return {model:input.model,reason:'Manual · pinned by user'};
  }
  if(mode==='economy')return {model:mini,reason:'Economy · mini only'};

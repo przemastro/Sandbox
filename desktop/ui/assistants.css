@@ -67,3 +67,8 @@
 #intelligence-card [role=alert]{color:#ffb5ab;min-height:0}
 #intelligence-card [role=alert]:empty{display:none}
 #intelligence-card .am-actions{flex-wrap:wrap}
+#qa-pages,.qa-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+#qa-pages[hidden],#qa-pages a[hidden]{display:none!important}
+#qa-pages strong{margin:0 12px;color:#e3eaf9}
+#qa-pages a,#assistants .qa-links a{border:1px solid #435471;border-radius:9px;color:#d9e3fd;padding:7px 14px;text-decoration:none;background:#1a253c;font:500 14px/1.4 system-ui}
+#qa-pages a:hover,#assistants .qa-links a:hover,#qa-pages a[aria-current=page]{background:#214743;border-color:#76d6c3;color:#b9ffec}

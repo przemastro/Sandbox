@@ -135,7 +135,7 @@ export function saveRun(id, name, start, elapsed, status, calls=[],context){
  for(const {model,usage} of calls){
   if(!usage){tokens=null;usd=null;continue}
   if(tokens!==null)tokens+=usage.total;
-  const rates=/^gpt-4\.1-mini(?:-2025-04-14)?$/.test(model)?[.4,.1,1.6]:
+  const rates=/^gpt-5\.4-mini(?:-\d{4}-\d{2}-\d{2})?$/.test(model)?[.75,.075,4.5]:/^gpt-4\.1-mini(?:-2025-04-14)?$/.test(model)?[.4,.1,1.6]:
    /^gpt-4\.1(?:-2025-04-14)?$/.test(model)?[2,.5,8]:null;
   if(!rates){usd=null;continue}
   const cached=usage.cached||0;

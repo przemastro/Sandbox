@@ -25,6 +25,7 @@ export function rememberUsage(input,response){
  }catch{}
 }
 export function cost(model,input,output){
+ if(model==='gpt-5.4-mini')return (.75*input+4.5*output)/1e6;
  const factor=model==='gpt-4.1-mini'?4:20;
  return factor*(input+4*output)/1e7;
 }
@@ -41,6 +42,10 @@ export function projectCost(jobs,policy,history={}){
   const bytes=new TextEncoder().encode(JSON.stringify({records,skill:input.skill,context:skill.context,map})).length+extra;
   const samples=history[task+'@'+route.model]||[];
   const output=Math.min(3000,count*(samples.length>=3?[...samples].sort((a,b)=>a-b)[Math.floor(samples.length/2)]:typical));
+  if(policy.provider==='ollama'){
+   lines.push({label,adaptive:false,model:route.model,repeat,count,min:0,max:0,samples:0,output});
+   continue;
+  }
   const adaptive=['auto','resilient'].includes(policy.mode)&&input.routeHints?.cost_tier!=='low'&&input.routeHints?.preferred_model!=='gpt-4.1'&&input.skillComplexity!=='high'&&!task.startsWith('maintenance-');
   const upper=adaptive?'gpt-4.1':route.model;
   const min=cost(adaptive?'gpt-4.1-mini':route.model,overhead+Math.ceil(bytes/4),Math.ceil(output*.5));

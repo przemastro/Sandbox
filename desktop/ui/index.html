@@ -19,16 +19,13 @@
 <body>
 <div class="layout">
   <aside class="sidebar">
-    <a class="brand" href="#run"><span class="logo" aria-hidden="true"></span><span>QA Orchestrator</span><small id="app-build"></small></a>
+    <a class="brand" href="#assistants"><span class="logo" aria-hidden="true"></span><span>ASQO Hub</span><small id="app-build"></small></a>
     <nav class="desktop-nav" aria-label="Main navigation">
       <a href="#assistants"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17h7m-3.5-3v7"/></svg><span class="nav-label">Asystenci</span></a>
-      <a href="#run"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h16v16H4z M9 8l6 4-6 4z"/></svg><span class="nav-label">Missions</span></a>
       <a href="#connections"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 10v3 M6 16v-3h12v3"/></svg><span class="nav-label">Adapters</span></a>
       <a href="#sources"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3z M3 11h18"/></svg><span class="nav-label">Sources</span></a>
 <a href="#models"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 2 8l10 6 10-6z M2 13l10 6 10-6"/></svg><span class="nav-label">Models</span></a>
 <a href="#vault"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/></svg><span class="nav-label">Vault</span></a>
-<a href="#history"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2"/></svg><span class="nav-label">History</span></a>
-      <a href="#maintenance"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-8 3v4"/></svg><span class="nav-label">Maintain</span></a>
     <a href="#audit"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg><span class="nav-label">Audit</span></a></nav>
   </aside>
   <main>
@@ -51,6 +48,10 @@
  <details><summary>Try a local workflow</summary>Sources → Verify → Activate normalize-text. In Workflow add Load JSON with <code>"  Test   QA  "</code>, Human decision, then normalize-text. Expected result: Test QA. Use synthetic data only.</details></aside><div id="qa-safety" role="group" aria-label="Emergency controls">
       <span id="qa-stop-state" role="status">Mission controls</span>
       <button id="qa-stop-all" type="button" disabled>Stop all</button>
+    </div>
+    <div role="navigation" aria-label="QA Assistant" id="qa-pages" hidden>
+      <a href="#assistants">← Asystenci</a><strong>QA Assistant</strong>
+      <a href="#run">Missions</a><a href="#history">History</a><a href="#maintenance">Maintain</a>
     </div>
     <section id="assistants" lang="pl" class="shell-page" hidden></section><section id="run" class="shell-page">
       <div id="workflow"></div>
@@ -89,19 +90,24 @@
         <header class="console-heading"><button type="button" class="secondary" id="manage-model-key">Open Vault</button></header>
         <div class="routing-fields">
           <label class="routing-field">Provider
-            <select id="model-engine"><option value="openai">OpenAI</option></select>
+            <select id="model-engine"><option value="openai">OpenAI</option><option value="ollama">Ollama · local</option></select>
           </label>
           <div id="routing-settings" hidden>
             <label class="routing-field">Model selection
               <select id="model-route" aria-describedby="routing-help"><option value="auto">Auto · Balanced</option><option value="economy">Economy · Mini only</option><option value="quality">Quality · Full only</option><option value="resilient">Auto + fallback</option><option value="manual">Manual</option></select>
             </label>
-            <label class="routing-field" id="model-choice" hidden>OpenAI model
-              <select id="model-id"><option>gpt-4.1-mini</option><option>gpt-4.1</option></select>
+            <label class="routing-field" id="model-choice" hidden>Model
+              <select id="model-id"><option>gpt-4.1-mini</option><option>gpt-4.1</option><option>gpt-5.4-mini</option></select>
             </label>
           </div>
         </div>
         
-        <p id="routing-help" role="status"></p>
+        <div id="local-panel" hidden>
+          <button type="button" class="secondary" id="local-refresh">Refresh local models</button>
+          <button type="button" class="secondary" id="local-check">Test local QA</button>
+          <p role="status" id="local-status"></p>
+        </div>
+        <p id="routing-help"  role="status"></p>
         <details class="panel"><summary>Preview routing · no API calls</summary>
           <label>Example input<textarea id="route-example" rows="3" maxlength="12000" placeholder="Paste an example story"></textarea></label>
           <label><input id="route-complex" type="checkbox" style="width:auto"> High skill complexity</label>

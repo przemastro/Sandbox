@@ -8,6 +8,7 @@ function warsawDay(date=new Date()){
  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 }
 function budgetCost(model,input,cached,output){
+ if(model==='gpt-5.4-mini')return Math.ceil((input-cached)*7.5+cached*.75+output*45);
  const [normal,hit,completion]=model==='gpt-4.1-mini'?[4,1,16]:[20,5,80];
  return (input-cached)*normal+cached*hit+output*completion;
 }
@@ -200,14 +201,15 @@ async function runModelTask(request, rememberProfile, correction) {
     'execute-android':'Use the approved meaning even when wording differs from UI labels. Map navigation to actual controls, including opening dropdowns and selecting options. Never infer a pass from the map. Separate values joined by a middle dot may be checked individually. Preserve every expected number, unit and ordered step. Split distinct assertions into separate checks, never skip a check. Interpret the runner skill for the supplied human-approved scenarios. Use the Android Bridge tool to run their original text in order. Do not invent actions or results. If the scenario is outside scope, return a short blocking reason as plain text.',
     'execution-report':'Write one concise evidence-based assessment per execution record, in the language of that scenario. Preserve the observed verdict and distinguish missing evidence. Return plain-text assessments in items, in input order.'
   };
-  if(!input||input.provider!=='openai'||!Object.hasOwn(tasks,input.task))return reply({error:'Unknown skill task.'},400);
+  const local=input?.provider==='ollama';
+  if(!input||(!local&&input.provider!=='openai')||!Object.hasOwn(tasks,input.task))return reply({error:'Unknown skill task.'},400);
   const stories=input.stories;
   if(!Array.isArray(stories)||!stories.length||stories.length>30||stories.some(x=>typeof x!=='string'||!x.trim())||stories.join('').length>96000)return reply({error:'Send 1–30 nonempty records totalling at most 96,000 characters.'},400);
   if(typeof input.skill!=='string'||!input.skill.trim()||input.skill.length>32000)return reply({error:'Missing or oversized skill instructions.'},400);
   const selected=selectModel(input,stories.length,stories.join('').length);
   if(selected.error)return reply({error:selected.error},422);
-  const key=request.headers.get('x-project-openai-key');
-  if(!key)return reply({error:'Enter your existing OpenAI project key in Connections → Credentials.'},503);
+  const key=local?null:request.headers.get('x-project-openai-key');
+  if(!local&&!key)return reply({error:'Enter your existing OpenAI project key in Connections → Credentials.'},503);
   const map=['prepare-gherkin','execute-android'].includes(input.task)?input.applicationMap:null;
   if(map&&(!Array.isArray(map.screens)||JSON.stringify(map).length>96000))return reply({error:'Invalid application map.'},400);
   const context=input.qaContext;
@@ -276,6 +278,12 @@ async function runModelTask(request, rememberProfile, correction) {
   try{
     let hold;
     async function attempt(model){
+      if(local){
+       await verifyLessonContext(context);
+       const response=await sendModelRequest(route,args,controller.signal);
+       routing.attempts.push({model,status:response.status});
+       return response;
+      }
       if(globalThis.desktopHost&&!desktopHost.connected)throw Error('Desktop offline. Use npm run connected.')
       args.body.model=model;
       try{hold=await reserveBudget(mission,args.body)}catch(e){
@@ -311,9 +319,9 @@ async function runModelTask(request, rememberProfile, correction) {
     routing.actual=data?.model;
     const meta={routing,reason:routing.reason,provider:input.provider,model:data?.model,elapsedMs:Date.now()-start};
     const usage=data?.usage;
-    await settleBudget(hold,usage);
+    if(!local)await settleBudget(hold,usage);
     try{await verifyLessonContext(context)}catch{return reply({error:'Lesson approval changed. Create a new plan.'},409)}
-    if(usage && ['prompt_tokens','completion_tokens','total_tokens'].every(k=>Number.isSafeInteger(usage[k])&&usage[k]>=0)){
+    if(!local&&usage && ['prompt_tokens','completion_tokens','total_tokens'].every(k=>Number.isSafeInteger(usage[k])&&usage[k]>=0)){
       if(globalThis.desktopHost)window.dispatchEvent(new CustomEvent('qa-usage',{detail:{model:hold.model,total:usage.total_tokens}}))
       meta.usage={cached:usage.prompt_tokens_details?.cached_tokens||0,input:usage.prompt_tokens,output:usage.completion_tokens,total:usage.total_tokens};
     }
@@ -333,7 +341,7 @@ async function runModelTask(request, rememberProfile, correction) {
       return reply({...meta,tool:call.name,plans:params.plans});
     }
     let payload;
-    try{payload=JSON.parse(message.content)}catch{return reply({...meta,error:'OpenAI returned unreadable JSON for '+input.task+'.'},422)}
+    try{payload=JSON.parse(message.content)}catch{return reply({...meta,error:'Model returned unreadable JSON for '+input.task+'.'},422)}
     if(input.task==='semantic-review'){
       if(!validateFindings(stories,payload?.checks))return reply({...meta,error:'Review incomplete or evidence could not be verified against source text.'},422);
       return reply({...meta,checks:includeUnchecked(stories,payload.checks)});
@@ -370,6 +378,7 @@ async function runModelTask(request, rememberProfile, correction) {
     if(items.length!==stories.length)return reply({...meta,error:'Expected '+stories.length+' items, received '+items.length+'.'},422);
     return reply({...meta,items});
   }catch(error){
+    if(local)return reply({routing,error:request.signal.aborted?'Cancelled':timedOut?'Ollama timed out.':'Local model unavailable or incompatible. Check Ollama and refresh the model list.'},503);
     if(error.lessonChanged)return reply({error:error.message},409);
     if(error.budget)return reply({routing,error:error.message,budget:error.state},error.state?409:503);
     const type=['TypeError','RangeError','AbortError'].includes(error?.name)?error.name:'transport error';

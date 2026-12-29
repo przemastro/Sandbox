@@ -89,7 +89,7 @@ function skillControls(run,refresh){
    try{
     const [agent,baseline]=await Promise.all([instructions(),read(skill.repo,skill.revision,'skills/'+skill.name+'/SKILL.md')]);
     const field=id=>document.getElementById(id).value;
-    const headers={'Content-Type':'application/json'},key=field('mission-model-key').trim();if(key)headers['x-project-openai-key']=key;
+    const headers={'Content-Type':'application/json'},key=field('model-engine')==='ollama'?'':field('mission-model-key').trim();if(key)headers['x-project-openai-key']=key;
     const context=run.context;
     const evidence=JSON.stringify({runId:run.key,workflow:run.name,status:run.status,target:context.target,build:context.build,skill,instructions:baseline,steps:context.steps.filter(s=>s.repo===skill.repo&&s.name===skill.name&&s.revision===skill.revision),evidence:context.evidence,error:context.error},(k,v)=>k==='image'||k==='screenshot'?undefined:v);
     const res=await modelFetch('/api/model-task',{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(70000),body:JSON.stringify({missionId:run.key.replace(/^qa-run-history:/,''),provider:field('model-engine'),mode:field('model-route'),model:field('model-id'),task:'skill-maintenance',skill:agent.text,stories:[evidence]})});
@@ -116,7 +116,7 @@ export function reviewControls(run,refresh){
   pending.add(run.key);button.disabled=true;button.textContent='Analyzing…';
   try{
    const agent=await instructions(),field=id=>document.getElementById(id).value;
-   const headers={'Content-Type':'application/json'},key=field('mission-model-key').trim();
+   const headers={'Content-Type':'application/json'},key=field('model-engine')==='ollama'?'':field('mission-model-key').trim();
    if(key){if(!/^[!-~]+$/.test(key))throw Error('Invalid project key in Connections.');headers['x-project-openai-key']=key}
    const input=JSON.stringify({name:run.name,status:run.status,context:run.context});
    if(input.length>95000)throw Error('Run evidence exceeds the analysis input limit.');

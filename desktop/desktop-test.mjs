@@ -299,3 +299,8 @@ test('unresolved launch preserves Android error and offers manual Start',async()
  }
  await assert.rejects(android.adapter('launch','x',adb,'com.test'),/unable to resolve Intent.*manually/)
 })
+test('sidebar contains only shared routes and QA keeps its own links',()=>{
+ const links=part=>[...part.matchAll(/href="#([a-z]+)"/g)].map(m=>m[1])
+ assert.deepEqual(links(html.split('<nav class="desktop-nav"')[1].split('</nav>')[0]),['assistants','connections','sources','models','vault','audit'])
+ assert.deepEqual(links(html.split('id="qa-pages"')[1].split('</div>')[0]),['assistants','run','history','maintenance'])
+})

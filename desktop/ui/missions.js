@@ -32,7 +32,7 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
  <button class="primary" id="execute">Run on Android</button> <button class="secondary" id="cancel-suite" hidden>Stop</button>
  <div id="results" role="status"></div></section>
  <section data-page="plan"><div class="chat-policy"><span>Approved skills only</span><small>Review before execution</small></div><div id="chat-log" role="log" aria-live="polite"></div>
- <div id="chat-actions"></div><div id="trust-review" aria-live="polite"></div><form id="chat-form"><label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" id="qa-context">Use QA knowledge</label><small>Share QA excerpts, skill lessons and matching run summaries with selected skills and OpenAI. Up to 6,000 characters per step.</small><label>Message<textarea id="chat-input" required maxlength="8000" rows="3" placeholder="Describe a test…   Enter to send · Shift + Enter for a new line"></textarea></label>
+ <div id="chat-actions"></div><div id="trust-review" aria-live="polite"></div><form id="chat-form"><label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" id="qa-context">Use QA knowledge</label><small>Share QA excerpts, skill lessons and matching run summaries with selected skills and the selected model. Up to 6,000 characters per step.</small><label>Message<textarea id="chat-input" required maxlength="8000" rows="3" placeholder="Describe a test…   Enter to send · Shift + Enter for a new line"></textarea></label>
  <a href="#sources">Review skills in Sources</a><button class="primary" type="submit" id="chat-send">Send</button>  <button class="secondary" type="submit" id="plan-estimate">Estimate cost</button><button class="secondary" type="button" id="chat-clear">Clear</button><button type="button" class="secondary" id="trust-reset">Reset planning approvals</button></form><div id="planning-cost"></div><p id="chat-status" role="status"></p></section>`;
  const el=id=>host.querySelector('#'+id);
  let controller,refreshOffer,estimateSeq=0;
@@ -393,7 +393,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
     el('chat-status').textContent=registryInfo+' · No model called. Send to create a plan and estimate execution.';return;
    }
    const field=id=>document.getElementById(id).value;
-   const headers={'Content-Type':'application/json'},key=field('mission-model-key').trim();
+   const headers={'Content-Type':'application/json'},key=field('model-engine')==='ollama'?'':field('mission-model-key').trim();
    if(key)headers['x-project-openai-key']=key;
    el('chat-status').textContent='Preparing a test approach…';
    quarantine.check(skills);

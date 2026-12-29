@@ -37,7 +37,7 @@ function restore(id){
 }
 export function installManager(qa){
  const root=el('assistants')
- root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Asystenci</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Zadania i historia</strong><span>Sesja lokalna · RC8.15</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
+ root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Asystenci</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Zadania i historia</strong><span>Sesja lokalna · RC8.16</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
  // Keep each form mounted so navigation never cancels a job or resets a draft.
  function selectProfile(id){
   const next=roadmap.find(item=>item.id===id)||roadmap[0]
@@ -96,6 +96,7 @@ export function installManager(qa){
    const on=enabled(id),actual=id==='qa'&&qa.active(),running=jobs.running(id),busy=actual||running
    const task=el(id+'-task').value,sw=el(id+'-switch')
    sw.checked=on;sw.disabled=busy
+   if(id==='qa')el('qa-open-missions').hidden=!on||blocked
    el(id+'-state').textContent=blocked?'STOP':!on?'Wyłączony':actual?qa.label():running?'W toku':'Gotowy'
    el('road-'+id).textContent=el(id+'-state').textContent
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
@@ -120,6 +121,11 @@ export function installManager(qa){
   <details><summary>Historia profilu</summary><ol id="${id}-log"></ol></details>
   <a href="${id==='qa'?'#history':'#audit'}">${id==='qa'?'Pełna historia QA':'Dziennik ASQO'} →</a>`
   if(id==='intelligence'){card.querySelector('a').remove();runRadar=mountRadar(card)}
+  if(id==='qa'){
+   card.querySelector('a').remove()
+   card.querySelector('.am-top').insertAdjacentHTML('afterend',
+    '<div class="qa-links" role="navigation" aria-label="QA Assistant"><a href="#run" id="qa-open-missions">Missions</a><a href="#history">History</a><a href="#maintenance">Maintain</a></div>')
+  }
   restore(id)
   el(id+'-switch').onchange=e=>{
    if(jobs.running(id)||(id==='qa'&&qa.active())){e.target.checked=enabled(id);return}

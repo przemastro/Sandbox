@@ -1,3 +1,4 @@
+import {localSettings} from './local-settings.js';
 import {localMap} from './local-map.js'
 import {audit} from './security-audit.js';
 import {githubRequest,listRepos} from './network-policy.js';
@@ -88,7 +89,7 @@ export function workflow(bridge){
     requireApproval(meta,id)
    }
    guard()
-   if(!confirm(meta.name+' @'+meta.revision.slice(0,10)+' · Send '+records.length+' navigation examples (labels and actions) to OpenAI for sanity drafts?'))throw Error('Permission declined')
+   if(!confirm(meta.name+' @'+meta.revision.slice(0,10)+' · Send '+records.length+' navigation examples (labels and actions) to the selected model for sanity drafts?'))throw Error('Permission declined')
    guard()
    const {items}=await phone.decision('prepare-gherkin',meta,records,calls,signal,id)
    guard()
@@ -170,7 +171,7 @@ export function workflow(bridge){
  };
  $('remember-project-token').onclick=()=>configureToken('remember');
  $('restore-project-token').onclick=()=>configureToken('restore');
- const routing=()=>({headers:modelHeaders($('mission-model-key').value),provider:$('model-engine').value,mode:$('model-route').value,model:$('model-id').value});
+ const routing=()=>({headers:modelHeaders($('model-engine').value==='ollama'?'':$('mission-model-key').value),provider:$('model-engine').value,mode:$('model-route').value,model:$('model-id').value});
  const phone={
   routing,
   prepare(){if(bridge.connected()&&bridge.target.value)prepareLaunch(bridge.target.value)},
@@ -189,7 +190,7 @@ export function workflow(bridge){
   },
   async decision(task,skill,records,calls,signal,missionId){
    const {headers,...settings}=routing();
-   if(task==='inspect-app'&&mapGrant?.id===missionId&&Date.now()<mapGrant.until&&!signal.aborted)
+   if(settings.provider==='openai'&&task==='inspect-app'&&mapGrant?.id===missionId&&Date.now()<mapGrant.until&&!signal.aborted)
     headers['x-project-openai-key']=mapGrant.key;
    const call={requested:true};calls.push(call);
    const response=await modelFetch('/api/model-task',{method:'POST',headers,signal,redirect:'error',cache:'no-store',body:JSON.stringify({...settings,missionId,task,qaContext:skill.context,skill:skill.instructions,modelCapabilities:skill.modelCapabilities??skill.requirements?.model_capabilities,routeHints:skill.routeHints??skill.routing,skillComplexity:skill.requirements?.complexity??skill.complexity,stories:records})});
@@ -312,7 +313,7 @@ export function workflow(bridge){
  const targetOK=()=>bridge.connected()&&Boolean(bridge.target.value);
  const route=$('model-route'), engine=$('model-engine');
  const journal=maintenance({root,settings:$('skill-settings'),project,write:app,modelSettings:()=>{
-  const headers=modelHeaders($('mission-model-key').value);
+  const headers=modelHeaders($('model-engine').value==='ollama'?'':$('mission-model-key').value);
   return {headers,body:{provider:engine.value,mode:route.value,model:$('model-id').value}};
  }});
  let executionPlan;
@@ -547,7 +548,7 @@ export function workflow(bridge){
     loaded=i===0?await invoke(code,data,device,signal,memory?.context):null;
     if(i===0 && (!Array.isArray(loaded)||!loaded.length||loaded.some(f=>typeof f?.text!=='string'||!f.text.trim())))throw Error('No readable stories returned by the skill.');
     const skillTask={0:'load-stories',1:'prepare-gherkin',3:'execute-android',4:'execution-report'}[i];
-    const headers=modelHeaders($('mission-model-key').value);
+    const headers=modelHeaders($('model-engine').value==='ollama'?'':$('mission-model-key').value);
     context=memory?.context;
     if(i&&progress.version(runId))await saveProgress(false,true);
     signal.throwIfAborted();
@@ -599,7 +600,7 @@ export function workflow(bridge){
  function updateRouting(){
   $('routing-settings').hidden=!engine.value;
   $('model-choice').hidden=route.value!=='manual';
-  $('routing-help').textContent=({
+  $('routing-help').textContent=engine.value==='ollama'?'Local QA text and JSON only · No OpenAI fallback. GitHub access depends on launch mode. Use npm start for offline work.':({
    auto:'Uses skill complexity and recent response validity, failures and cost per valid response. Needs 5 attempts per model for comparable inputs (last 20 each, 30 days). See Model routing in run history. No automatic retry.',
    economy:'Uses GPT-4.1 mini only. No fallback or automatic upgrade.',
    quality:'Uses GPT-4.1 for every model request. Higher cost, no fallback.',
@@ -614,12 +615,10 @@ export function workflow(bridge){
    route.value=saved.mode;$('model-id').value=saved.model;
   }
  }catch{}
- updateRouting();
  $('route-example').oninput=$('route-complex').onchange=previewRoute;
- engine.onchange=route.onchange=$('model-id').onchange=()=>{
-  try{localStorage.setItem('qa-routing-v1',JSON.stringify({mode:route.value,model:$('model-id').value}))}catch{}
-  updateRouting();draw();
- };
+ let restoring=true;
+ localSettings(engine,route,$('model-id'),()=>{updateRouting();if(!restoring)draw()});
+ restoring=false;
  function advance(){selected=++step}
  let catalog=null;
  function loadFiles(getFiles,selection=null){
@@ -819,6 +818,7 @@ export function workflow(bridge){
   const chosen=bridge.target.value;
   const fail=message=>{startError=message;draw()};
   if(!chosen||launchTicket.target!==chosen)return fail('Select the app again in Connections.');
+  if(engine.value==='ollama')return fail('Local mode supports text only. Android mapping is unavailable.');
   if(!$('mission-model-key').value.trim())return fail('AI key unavailable. Unlock the vault or enter a key in Vault.');
   if(preparing)return;
   preparing=true;
@@ -938,7 +938,7 @@ export function workflow(bridge){
    const toggle=document.createElement('input');toggle.type='checkbox';toggle.style.width='auto';toggle.checked=useMemory;toggle.disabled=!!busy;
    toggle.onchange=()=>{useMemory=toggle.checked;draw()};
    const caption=document.createElement('span'),hint=document.createElement('small');
-   caption.textContent='Use QA knowledge';hint.textContent='Share documents, lessons and matching run summaries with skills and OpenAI.';
+   caption.textContent='Use QA knowledge';hint.textContent='Share documents, lessons and matching run summaries with skills and the selected model.';
    caption.append(hint);label.append(toggle,caption);
    root.querySelector('.wf-top').after(label,progress.panel);machine.refresh();
    const detail=events.findLast(e=>e.index===index)?.memoryLabel;

@@ -1,8 +1,8 @@
-# ASQO Hub · RC8.15
+# ASQO Hub · RC8.16
 
 Kliknij kafelek, aby wyświetlić jeden profil. Przełącznik na kafelku działa niezależnie od wyboru. Zmiana widoku zachowuje uruchomione zadania i formularz Radaru w bieżącej sesji. Po ponownym otwarciu aplikacja przywraca wybór profilu. Karty planowane pokazują tylko opis i skille.
 
-Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.15. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
+Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.16. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
 
 W folderze zawierającym package.json użyj Node 22 lub nowszego i zatwierdzonego Electron. Jeśli Electron jest już w node_modules, nie trzeba instalować zależności. W świeżym katalogu użyj npm install (pakiet Electron ma odziedziczoną wersję latest, instalacja pobiera go z sieci). Następnie npm test oraz npm run connected. Tryb lokalny uruchamia npm start. npm run classic otwiera widok misji, jeśli QA jest włączony.
 
@@ -43,3 +43,12 @@ W katalogu desktop uruchom npm test i npm start. Użyj zatwierdzonego środowisk
 4. Mission Chat i Workflow builder korzystają ze wspólnej logiki webowej. Sprawdź bramki, Stop all, Resume i historię. Maintenance i historia zawierają przegląd wyników, snapshoty, audyt, ocenę skilli oraz przegląd Lessons Learned.
 
 Nie instaluj PWA. Sejf korzysta z hasła. Integracja z Keychain i biometria nie są częścią tej wersji.
+
+## RC8.16 · ASQO Hub
+
+Lewe menu zawiera wspólne widoki. Wybierz Asystenci → QA Assistant, aby otworzyć Missions, History lub Maintain.
+
+- OpenAI w trybie connected — Models → OpenAI → Manual → gpt-5.4-mini. Auto zachowuje modele GPT-4.1. Stawki orientacyjne GPT-5.4 mini (USD za milion tokenów) wynoszą 0,75 za wejście, 0,075 za wejście z pamięci podręcznej i 4,50 za wyjście.
+- Lokalnie — uruchom Ollamę na tym samym komputerze i przygotuj lokalny model GGUF obsługujący JSON. W Electronie wybierz Models → Ollama · local → Refresh local models, wskaż model i kliknij Test local QA. Test wysyła fikcyjną historyjkę i sprawdza strukturę odpowiedzi. Nie instaluje modeli.
+- ASQO łączy się wyłącznie z lokalnym serwerem Ollamy na 127.0.0.1:11434 przez proces główny. Używaj zaufanej instancji z wyłączoną chmurą (OLLAMA_NO_CLOUD=1). Brak automatycznego przełączenia do OpenAI. Limit odpowiedzi wynosi 60 sekund. Pilot obejmuje tekst i JSON, bez mapowania i sterowania Androidem.
+- Wybór dostawcy dotyczy żądań modelu. Połączenia z GitHubem w trybie connected są niezależne. Do pracy bez dostępu do zewnętrznych usług uruchom npm start. Funkcje wymagające pobrania źródeł z GitHuba będą niedostępne.

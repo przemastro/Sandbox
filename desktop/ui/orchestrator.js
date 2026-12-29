@@ -44,7 +44,10 @@ function navigate(){
   for(const idName of ids)$(routes[idName]||idName).hidden=idName!==section;
   const titles={assistants:['Asystenci','Zarządzaj profilami i zadaniami na tym urządzeniu.'],sources:['Sources',''],models:['Models',''],vault:['Vault',''],audit:["Security audit","Local decisions"],maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
   $('page-title').textContent=titles[section][0];$('page-subtitle').textContent=titles[section][1];
-  for(const link of document.querySelectorAll('nav a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
+  const qaPage=['run','history','maintenance'].includes(section);
+  $('qa-pages').hidden=!qaPage;
+  $('qa-pages').querySelector('[href="#run"]').hidden=!qaEnabled();
+  for(const link of document.querySelectorAll('nav a, #qa-pages a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
 }
 
 $('source-kind').onchange=()=>{$('knowledge-field').hidden=$('source-kind').value==='skills'};
