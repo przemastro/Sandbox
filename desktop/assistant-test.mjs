@@ -19,7 +19,8 @@ test('discard stale response after cancel and restart',async()=>{
  let resolve,events=[]
  const m=manager({security:t=>t==='audit'?new Promise(r=>resolve=r):'fresh'},()=>false,(...e)=>events.push(e))
  const first=m.start('security','audit',true);m.stop('security')
- await m.start('security','denied',true);resolve('old');await first
+ await assert.rejects(m.start('security','denied',true));resolve('old');await first
+ await m.start('security','denied',true)
  assert.equal(events.at(-1)[3],'fresh')
 })
 test('fail closed when emergency stop changes during read',async()=>{
@@ -90,4 +91,24 @@ test('radar cancellation aborts pending reader',async()=>{
  const m=manager({intelligence:(_,s)=>new Promise(resolve=>{signal=s;s.addEventListener('abort',resolve)})},()=>false,()=>{})
  const pending=m.start('intelligence','ai-research-radar',true)
  m.stop('intelligence');await pending;assert(signal.aborted)
+})
+
+test('shared queue respects priority and concurrency',async()=>{
+ let release;const order=[]
+ const m=manager({qa:()=>new Promise(r=>release=r),security:()=>order.push('security'),intelligence:()=>order.push('intelligence')},()=>false,()=>{},15000,1)
+ const a=m.start('qa','summary',true)
+ const b=m.start('security','audit',true,1)
+ const c=m.start('intelligence','ai-research-radar',true,5)
+ assert.equal(m.tasks().filter(t=>t.status==='queued').length,2)
+ release();await Promise.all([a,b,c])
+ assert.deepEqual(order,['intelligence','security'])
+ assert.equal(new Set(m.history().map(t=>t.id)).size,3)
+ assert(m.history().every(t=>t.status==='completed'))
+})
+test('queued cancellation never invokes reader',async()=>{
+ let release
+ const m=manager({qa:()=>new Promise(r=>release=r),security:()=>assert.fail('cancelled reader invoked')},()=>false,()=>{},15000,1)
+ const a=m.start('qa','summary',true),b=m.start('security','audit',true)
+ m.stop('security');await b;release();await a
+ assert.equal(m.history().find(t=>t.profile==='security').status,'cancelled')
 })
