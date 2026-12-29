@@ -37,33 +37,36 @@ function restore(id){
 }
 export function installManager(qa){
  const root=el('assistants')
- root.innerHTML='<div class="am-bar"><strong>Asystenci · 2027</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong>Zadania i historia</strong><span>Sesja lokalna · RC8.14</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
+ root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Asystenci</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Zadania i historia</strong><span>Sesja lokalna · RC8.15</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
+ // Keep each form mounted so navigation never cancels a job or resets a draft.
+ function selectProfile(id){
+  const next=roadmap.find(item=>item.id===id)||roadmap[0]
+  for(const item of roadmap){
+   const selected=item===next
+   el(item.id+'-card').hidden=!selected
+   el(item.id+'-pick').setAttribute('aria-pressed',String(selected))
+   el(item.id+'-tile').classList.toggle('am-selected',selected)
+  }
+  el('am-heading').textContent=Object.hasOwn(profiles,next.id)?'Zadania i historia':'Plan profilu'
+  try{localStorage.setItem(key('selected'),next.id)}catch{}
+ }
  for(const item of roadmap){
   const live=Object.hasOwn(profiles,item.id)
   const tile=document.createElement('article')
+  tile.id=item.id+'-tile'
   tile.className='am-tile'+(live?' am-live':'')
-  tile.innerHTML=`<div class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Dostępny':'W planie'}</span></div>
-   <h3>${item.name}</h3><p>${item.goal}</p>
-   <div class="am-owner">Właściciel · ${item.owner}</div>
-   <div class="am-scope">${live?'Zakres':'Brak dostępu · plan'} · ${item.scope}</div>
-   <details><summary>Skille · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
-    const ref=skillSource(item.id,skill)
-    return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · lokalnie':ref.draft?'DRAFT · tylko opis':'Katalog')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planowany')+'</small>'
-   }).join('')}</div></details>`
-  if(live){
-   const button=document.createElement('button')
-   button.type='button'
-   button.textContent='Przejdź do zadań →'
-   button.setAttribute('aria-label','Zadania · '+item.name)
-   button.onclick=()=>{
-    const target=el(item.id+'-card')
-    target.tabIndex=-1
-    target.focus({preventScroll:true})
-    target.scrollIntoView({block:'center'})
-   }
-   tile.append(button)
-  }
+  tile.innerHTML=`<button type="button" class="am-pick" id="${item.id}-pick" aria-controls="${item.id}-card" aria-label="${item.name}">
+   <span class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Dostępny':'W planie'}</span></span>
+   <strong>${item.name}</strong><span class="am-goal">${item.goal}</span></button>
+   ${live?`<label class="am-toggle"><input role="switch" aria-label="${item.name}" type="checkbox" id="${item.id}-switch"><span></span></label>`:''}`
+  tile.querySelector('button').onclick=()=>selectProfile(item.id)
   root.querySelector('.am-overview').append(tile)
+  const card=document.createElement('article')
+  card.id=item.id+'-card'
+  card.hidden=true
+  card.setAttribute('aria-label',item.name)
+  if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} Ten profil nie ma jeszcze dostępu do zadań.</p>`
+  root.querySelector('.am-grid').append(card)
  }
  let runRadar
  const jobs=manager({
@@ -96,6 +99,7 @@ export function installManager(qa){
    el(id+'-state').textContent=blocked?'STOP':!on?'Wyłączony':actual?qa.label():running?'W toku':'Gotowy'
    el('road-'+id).textContent=el(id+'-state').textContent
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
+   el(id+'-tile').dataset.status=el(id+'-card').dataset.status
    el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
    el(id+'-start').textContent=remote(task)?'Otwórz misję':id==='intelligence'?'Utwórz szkic':'Zleć zadanie'
    el(id+'-stop').disabled=!running
@@ -106,17 +110,15 @@ export function installManager(qa){
   }
  }
  for(const id of ids){
-  const card=document.createElement('article')
-  card.id=id+'-card'
+  const card=el(id+'-card')
   card.innerHTML=`<div class="am-top"><span class="am-icon">${id==='qa'?'QA':id==='intelligence'?'AI':'SA'}</span><div><h2>${names[id]}</h2><span class="am-status" id="${id}-state"></span></div>
-  <label class="am-toggle"><input role="switch" aria-label="${names[id]}" type="checkbox" id="${id}-switch"><span></span></label></div>
+  </div>
   <p>${id==='qa'?'Misje QA, testy i historia przebiegów. Dostęp zgodny z regułami QA.':id==='intelligence'?'Wklej datowane materiały. Radar grupuje je według Twoich oznaczeń. Nie pobiera stron i nie zmienia punktacji Horyzontu. Pobierz szkic przed zamknięciem. Historia zapisuje tylko czas, zadanie i status.':'Tylko dziennik decyzji ASQO · do 30 dni i 1000 wpisów. Bez skanowania komputera.'}</p>
   <label for="${id}-task">Zadanie</label><select id="${id}-task">${profiles[id].map(t=>'<option value="'+t+'">'+tasks[t]+'</option>').join('')}</select>
   <p class="am-hint" id="${id}-hint"></p><div class="am-actions"><button class="primary" id="${id}-start"></button><button class="secondary" id="${id}-stop">Zatrzymaj</button><button class="secondary" id="${id}-stopqa" hidden>Zatrzymaj misję QA</button></div>
   <output id="${id}-result">Brak wyników w tej sesji.</output>
   <details><summary>Historia profilu</summary><ol id="${id}-log"></ol></details>
   <a href="${id==='qa'?'#history':'#audit'}">${id==='qa'?'Pełna historia QA':'Dziennik ASQO'} →</a>`
-  root.querySelector('.am-grid').append(card)
   if(id==='intelligence'){card.querySelector('a').remove();runRadar=mountRadar(card)}
   restore(id)
   el(id+'-switch').onchange=e=>{
@@ -145,6 +147,21 @@ export function installManager(qa){
   el(id+'-stop').onclick=()=>jobs.stop(id)
   el(id+'-stopqa').onclick=()=>{qa.cancel();remember(id,'Wysłano żądanie zatrzymania misji QA')}
  }
+ for(const item of roadmap){
+  const live=Object.hasOwn(profiles,item.id)
+  const info=document.createElement('div')
+  info.className='am-info'
+  info.innerHTML=`<div class="am-owner">Właściciel · ${item.owner}</div>
+   <div class="am-scope">${live?'Zakres':'Brak dostępu · plan'} · ${item.scope}</div>
+   <details><summary>Skille · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
+    const ref=skillSource(item.id,skill)
+    return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · lokalnie':ref.draft?'DRAFT · tylko opis':'Katalog')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planowany')+'</small>'
+   }).join('')}</div></details>`
+  el(item.id+'-card').append(info)
+ }
+ let initial='qa'
+ try{initial=localStorage.getItem(key('selected'))}catch{}
+ selectProfile(initial)
  const sync=()=>{
   if(stopped())for(const id of ids)jobs.stop(id)
   render()
