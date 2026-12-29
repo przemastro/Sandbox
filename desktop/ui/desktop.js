@@ -6,14 +6,19 @@ document.body.prepend(header)
 header.append(el('qa-safety'))
 el('logs').title='Security Audit Log · retained DENY events'
 const usage=document.createElement('button')
-usage.textContent='AI · —'
-usage.title='Last model and reported tokens in this session'
+usage.id='ai-selected-model'
+const selectedModel=()=>el('model-id')?.value||'—'
+const renderModel=()=>{usage.textContent=selectedModel()}
+renderModel()
+el('model-id')?.addEventListener('change',renderModel)
+usage.title='Selected OpenAI model'
 usage.onclick=()=>go('models',null,'models-panel')
 header.insertBefore(usage,el('cost'))
 let total=0
 window.addEventListener('qa-usage',({detail})=>{
  total+=detail.total
- usage.textContent=detail.model+' · '+total+' tok'
+ usage.title='Selected OpenAI model · Last response: '+detail.model+' · '+total+' tok'
+ renderModel()
 })
 const go=(page,tab,target)=>{
  location.hash=page
