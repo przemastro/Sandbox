@@ -56,9 +56,9 @@ export function installStop(onStop){
  function render(){
   const blocked=latch.signal.aborted;
   button.disabled=false;
-  if(blocked)for(const page of document.querySelectorAll('#run,#maintenance'))page.inert=true;
+  if(blocked)for(const page of document.querySelectorAll('#maintenance'))page.inert=true;
   button.textContent=blocked?'Unlock & reload':'Stop all';
-  text.textContent=blocked?'Stopped here. Verify the phone before unlocking. Other stopped tabs need a reload.':'Mission controls';
+  text.textContent=blocked?'Stopped here. Verify the phone before unlocking. Other stopped tabs need a reload.':'Safety controls';
   document.getElementById('qa-safety').classList.toggle('halted',blocked);
  }
  latch.signal.addEventListener('abort',()=>{
@@ -72,7 +72,7 @@ export function installStop(onStop){
  window.addEventListener('pageshow',stopped);
  button.onclick=async()=>{
   if(!stopped()){stopAll();return}
-  if(!confirm('Unlock new missions and reload? Verify that the phone has stopped first.'))return;
+  if(!confirm('Allow new requests and reload? Verify that the phone has stopped first.'))return;
   try{localStorage.setItem('qa-last-unlock',String(Date.now()));localStorage.removeItem(key);audit('safety','unlock','UNLOCK','user');await Promise.race([flushAudit(),new Promise(resolve=>setTimeout(resolve,1000))]);location.reload()}catch{text.textContent='Cannot unlock. Check browser storage.'}
  };
  stopped();render();

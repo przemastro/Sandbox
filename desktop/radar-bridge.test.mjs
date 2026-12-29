@@ -118,8 +118,8 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  const hub=make(command=>void incoming(command))
  const host={connected:true,onRadarCommand(fn){incoming=fn},radarReply:(...args)=>hub.reply(...args)}
  const jobs=manager({intelligence:(_,signal)=>execute(signal)},()=>false,()=>{})
- const radar={voiceModel:'free',capture:manual=>async()=>{
-  assert.equal(manual,false)
+ const radar={voiceModel:'free',capture:model=>async()=>{
+  assert.equal(model,'free')
   invocations++
   await new Promise(resolve=>{release=resolve})
   return report

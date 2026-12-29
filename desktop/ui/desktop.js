@@ -9,7 +9,7 @@ const usage=document.createElement('button')
 usage.id='ai-selected-model'
 const selectedModel=()=>{
  const radar=el('radar-model')
- const active=location.hash==='#assistants'&&document.querySelector('#intelligence-card:not([hidden]) #intelligence-task')?.value==='ai-research-radar'
+ const active=location.hash==='#assistants'&&document.querySelector('#intelligence-card:not([hidden])')
  if(radar&&active)return radar.value==='astra'?'Radar · GPT-6.3 Astra':'Radar · Free'
  return 'QA · '+(el('model-id')?.value||'—')
 }
@@ -18,7 +18,6 @@ renderModel()
 el('model-id')?.addEventListener('change',renderModel)
 el('radar-model')?.addEventListener('change',renderModel)
 window.addEventListener('hashchange',renderModel)
-document.addEventListener('change',e=>{if(e.target.id==='intelligence-task')renderModel()})
 if(el('assistants'))new MutationObserver(renderModel).observe(el('assistants'),{subtree:true,attributes:true,attributeFilter:['hidden','aria-pressed']})
 usage.title='Models'
 usage.onclick=()=>go('models',null,'models-panel')

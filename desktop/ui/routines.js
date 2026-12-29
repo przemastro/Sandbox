@@ -2,9 +2,9 @@ import {pins} from './skill-pins.js'
 import {titles,prepareSkill} from './profile-skills.js'
 import {roadmap,skillSource} from './assistant-plan.js'
 import {authorize} from './assistant-core.js'
-import {requireRunning,missionController,stopped} from './safety-stop.js'
-import {decideMany,savedApprovals,check} from './quarantine.js'
-import {approvedInput,feedsFor,hostInput} from './approved-input.js'
+import {requireRunning,stopped} from './safety-stop.js'
+import {savedApprovals,check} from './quarantine.js'
+import {approvedInput,feedsFor} from './approved-input.js'
 
 const token=(name)=>pins[name].revision+'/'+pins[name].digest
 const key=(id,name)=>'asqo.routine.v1.'+id+'.'+name
@@ -70,8 +70,7 @@ function add(root,tag,text='',cls=''){
  if(tag==='button')e.type='button'
  root.append(e);return e
 }
-const sourceLabels={jobs:'Remotive · QA (up to 50 jobs)',news:'OpenAI RSS',papers:'arXiv cs.AI',market:'FRED NASDAQCOM'}
-export function installRoutines(root,{enabled,jobs,qaBusy,storage=localStorage}){
+export function installRoutines(root,{enabled,jobs,storage=localStorage}){
  const box=document.createElement('details')
  box.className='am-routines'
  root.querySelector('.am-overview').after(box)
@@ -80,7 +79,6 @@ export function installRoutines(root,{enabled,jobs,qaBusy,storage=localStorage})
  const records=add(box,'div'),hint=add(box,'div')
  hint.setAttribute('role','status')
  const cache=new Map(),reports=new Map(),loading=new Map()
- const cards={}
  let active=0,unread=0
  function count(){
   title.textContent='Automations · '+active+' active'+(unread?' · '+unread+(unread===1?' new report':' new reports'):'')
@@ -96,13 +94,7 @@ export function installRoutines(root,{enabled,jobs,qaBusy,storage=localStorage})
    const line=add(records,'div','','am-routine')
    add(line,'strong',titles[name])
    add(line,'small',(!enabled(id)?'Paused':!row.next?'Queued':routineStatus(row.status)+'Next check · '+new Date(row.next).toLocaleString('en-GB')))
-   const again=add(line,'button','Check now','secondary')
    const stop=add(line,'button','Revoke approval','secondary')
-   again.onclick=()=>{
-    if(stopped()||!enabled(id)||jobs.running(id))return
-    const item=read(storage,id,name)
-    if(item){schedule(storage,id,name,item.online);tick()}
-   }
    stop.onclick=()=>{
     storage.removeItem(key(id,name))
     if(loading.get(id)===name)jobs.stop(id)
@@ -163,81 +155,10 @@ export function installRoutines(root,{enabled,jobs,qaBusy,storage=localStorage})
  const tick=()=>{
   const state=[stopped(),...roadmap.map(x=>enabled(x.id))].join()
   if(lastState!==state){lastState=state;list()}
-  for(const item of due(storage,Date.now(),enabled,id=>loading.has(id)||jobs.running(id)||(id==='qa'&&qaBusy()),stopped)){
+  for(const item of due(storage,Date.now(),enabled,id=>loading.has(id)||jobs.running(id),stopped)){
    if(!globalThis.desktopHost?.connected&&!cache.has(item.name))continue
    void start(item)
   }
- }
- for(const {id,skills} of roadmap){
-  if(id==='health')continue
-  const card=document.getElementById(id+'-card')
-  const panel=document.createElement('details')
-  panel.className='am-routines'
-  card.querySelector('.am-top').after(panel)
-  add(panel,'summary','Automate analysis')
-  const selectable=skills.filter(name=>Object.hasOwn(pins,name))
-  const options=add(panel,'select')
-  options.setAttribute('aria-label','Automated analysis')
-  for(const name of selectable)add(options,'option',titles[name]).value=name
-  const note=add(panel,'div')
-  const remote=add(panel,'label')
-  const useOnline=add(remote,'input');useOnline.type='checkbox'
-  const source=add(remote,'span')
-  const row=add(panel,'div','','am-actions')
-  const propose=add(row,'button','Prepare for approval','secondary')
-  const show=add(row,'button','Show source location','secondary')
-  const msg=add(panel,'div')
-  msg.setAttribute('role','status')
-  const preview=add(panel,'details')
-  add(preview,'summary','Review version and code')
-  const code=add(preview,'pre')
-  const actions=add(panel,'div','','am-actions')
-  const yes=add(actions,'button','Approve','primary')
-  const no=add(actions,'button','Reject','secondary')
-  let controller,record
-  const reset=()=>{
-   controller?.abort();controller=record=null
-   actions.hidden=preview.hidden=true;msg.textContent=code.textContent=''
-   propose.disabled=false
-   const feeds=feedsFor(id,options.value)
-   remote.hidden=!feeds.length
-   source.textContent=' Also fetch data from '+feeds.map(x=>sourceLabels[x]).join(', ')
-   note.textContent='Local source · approved-inputs/'+id+'.json. '+(id==='security'?'Reviews may use the ASQO log. ':id==='qa'?'Stability analysis may read the QA history. ':'')+'Nothing is published or changed externally. In Connected mode, the Hub uses Vault to fetch reviewed code from GitHub.'
-  }
-  show.onclick=async()=>{try{msg.textContent=await hostInput('folder',id,missionController().signal)}catch{msg.textContent='The desktop app is required.'}}
-  options.onchange=()=>{useOnline.checked=false;reset()}
-  useOnline.onchange=reset
-  no.onclick=()=>{reset();msg.textContent='Proposal rejected. Existing approvals are unchanged.'}
-  propose.onclick=async()=>{
-   reset()
-   const name=options.value
-   if(!enabled(id)||stopped()){msg.textContent='Enable the profile and check the Hub status.';return}
-   const c=controller=missionController()
-   propose.disabled=true
-   msg.textContent='Checking the code and running a test with synthetic data…'
-   try{
-    const loaded=await prepareSkill(id,name,null,AbortSignal.any([c.signal,AbortSignal.timeout(35000)]),()=>enabled(id))
-    if(controller!==c||c.signal.aborted)return
-    record=loaded;code.textContent=record.review
-    preview.hidden=actions.hidden=false
-    msg.textContent='Test passed · '+name+' @ '+record.skill.revision.slice(0,8)+' · Approval starts daily checks for these sources.'
-   }catch{if(controller===c)msg.textContent='Could not verify the skill. Check Connected mode, the skill version and Vault access.'}
-   finally{if(controller===c)propose.disabled=false}
-  }
-  yes.onclick=()=>{
-   const name=options.value
-   try{
-    requireRunning()
-    if(!record||!enabled(id)||record.skill.revision!==pins[name].revision||record.skill.id!==skillSource(id,name).repository+'/'+name||jobs.running(id))throw Error()
-    decideMany([record.skill],'approved')
-    schedule(storage,id,name,useOnline.checked)
-    cache.set(name,record)
-    reset();msg.textContent='Approved. Find your reports under Automations.'
-    list();tick()
-   }catch{msg.textContent='Approval unavailable. Check the profile, active tasks and Hub status.'}
-  }
-  reset()
-  cards[id]=()=>{if(!enabled(id)||stopped())reset()}
  }
  window.addEventListener('skill-decisions-changed',()=>{
   for(const [name,rec] of cache)if(!savedApprovals([rec.skill]).length){
@@ -248,8 +169,7 @@ export function installRoutines(root,{enabled,jobs,qaBusy,storage=localStorage})
   list()
  })
  list()
- const sync=()=>{for(const guard of Object.values(cards))guard();tick()}
- setInterval(sync,15000)
- sync()
- return sync
+ setInterval(tick,15000)
+ tick()
+ return tick
 }

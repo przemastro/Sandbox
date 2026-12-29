@@ -1,14 +1,10 @@
-import {githubRequest} from './network-policy.js';
 import {resultView} from './result-view.js';
 
 import {historyLabel} from './run-display.js';
 import {coverageText} from './coverage.js';
-import {replayPanel} from './replay.js';
 import {capture,comparable,snapshotPanel} from './execution-snapshot.js';
 import {storedMap,showMap,exportMapPDF} from './application-map.js';
-import {applicationRepo,projectToken,validRepo} from './source-config.js';
-import {reviewControls} from './history-review.js';
-import {iconButton} from './ui-icons.js';
+import {applicationRepo} from './source-config.js';
 const prefix='qa-run-history:';
 // A newly opened desktop session has no live Android exploration from a previous window.
 if(globalThis.window?.desktopHost){
@@ -35,42 +31,6 @@ export function confirmDeletion(title, description, onDelete){
   if(dialog.returnValue==='delete')onDelete();
  },{once:true});
  dialog.showModal();
-}
-const pendingWrites=new Map();
-async function archive(key){
- if(pendingWrites.has(key))return;
- pendingWrites.set(key,true);
- let last='';
- try{
-  while(true){
-   const record=JSON.parse(localStorage.getItem(key));
-   if(!record)return;
-   const {archiveStatus,review,skillReviews,replay,...data}=record;
-   const repo=data.context?.project||data.context?.applicationRepository;
-   const token=validRepo(repo)&&projectToken(repo);
-   if(!token)return;
-   const body=JSON.stringify(data,null,2);
-   if(body===last)return;
-   last=body;
-   const id=key.slice(prefix.length);
-   const url='https://api.github.com/repos/'+repo+'/contents/qa/runs/'+encodeURIComponent(id)+'.json';
-   const request={};
-   const before=await githubRequest(repo,token,url,request);
-   if(!before.ok&&before.status!==404)throw Error('GitHub HTTP '+before.status);
-   const sha=before.ok?(await before.json()).sha:undefined;
-   const content=btoa(Array.from(new TextEncoder().encode(body),b=>String.fromCharCode(b)).join(''));
-   const res=await githubRequest(repo,token,url,{...request,method:'PUT',body:JSON.stringify({message:'Record QA run '+id,content,sha})});
-   if(!res.ok)throw Error('GitHub HTTP '+res.status);
-   const current=JSON.parse(localStorage.getItem(key));
-   if(!current)return;
-   const {archiveStatus:_,review:r,skillReviews:sr,replay:localReplay,...rest}=current;
-   if(JSON.stringify(rest,null,2)!==body)continue;
-   current.archiveStatus='Saved to '+repo+'/qa/runs';localStorage.setItem(key,JSON.stringify(current));return;
-  }
- }catch(e){
-  const current=JSON.parse(localStorage.getItem(key));
-  if(current){current.archiveStatus='Pending · '+e.message;localStorage.setItem(key,JSON.stringify(current))}
- }finally{pendingWrites.delete(key);renderRuns()}
 }
 function outcomes(row){
  const data=row.context;
@@ -158,32 +118,8 @@ export function renderRuns(){
  }}catch{stats.textContent='Local history storage unavailable.';return}
  const openGroups=new Set([...list.querySelectorAll('details[data-group][open]')].map(e=>e.dataset.group));
  const expanded=new Set([...list.querySelectorAll("details[open]")].map(row=>row.dataset.key));
- const clear=document.getElementById("clear-runs");
- clear.disabled=!runs.length;
- clear.onclick=()=>{
-  confirmDeletion('Clear run history?', 'Delete all recorded runs on this device?',()=>{
-   for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix)))localStorage.removeItem(key);
-   renderRuns();
-  });
- };
  document.getElementById('testing-usage').replaceChildren(metrics(runs));
  runs.sort((a,b)=>b.start-a.start);
- const scan=document.createElement('button'),notice=document.createElement('p');
- scan.className='secondary';scan.textContent='Scan for recurring skill errors';scan.disabled=!runs.length;
- notice.setAttribute('role','status');
- scan.onclick=()=>{
-  scan.disabled=true;notice.textContent='Checking up to 50 recent runs on this device…';
-  let worker,timer;
-  const finish=text=>{clearTimeout(timer);worker?.terminate();scan.disabled=false;notice.textContent=text};
-  try{
-   worker=new Worker(new URL('./maintenance-scan.js',import.meta.url),{type:'module'});
-   timer=setTimeout(()=>finish('Scan timed out.'),5000);
-   worker.onerror=()=>finish('Local scan unavailable.');
-   worker.onmessage=({data})=>finish(data.length?'Review these revisions with a passing control before changing a skill. '+data.map(s=>s.repo+' / '+s.name+' @ '+String(s.revision).slice(0,8)+' · '+(s.target||'no target')+' · '+(s.build||'unknown build')+' · '+s.count+' runs').join(' | '):'No repeated step errors with a recorded revision in the last '+Math.min(50,runs.length)+' runs.');
-   worker.postMessage(runs.slice(0,50).map(({context:c})=>({target:c?.target,build:c?.build,steps:(Array.isArray(c?.steps)?c.steps:[]).filter(s=>s?.error).map(s=>({repo:s.repo,name:s.name,revision:s.revision,error:true}))})));
-  }catch{finish('Local scan unavailable.')}
- };
- document.getElementById('testing-usage').append(scan,notice);
  for(const r of runs){
   r.snapshot??=capture(r,r.key.slice(prefix.length),true);
   const c=r.context?.evidence?.coverage;
@@ -230,34 +166,16 @@ export function renderRuns(){
    const metric=document.createElement('span'),caption=document.createElement('small');
    caption.textContent=label;metric.append(caption,value);meta.append(metric);
   }
-  const remove=document.createElement('button');
-  remove.type='button';remove.className='secondary';remove.classList.add('wf-icon');iconButton(remove,'trash','Delete run · '+r.name);
-  remove.append('Delete run');remove.classList.remove('wf-icon');remove.classList.add('delete-run');
-  remove.onclick=()=>{
-   const started=new Date(r.start).toLocaleString('en-GB');
-   confirmDeletion('Delete run?',r.name+' · '+started,()=>{
-    localStorage.removeItem(r.key);
-    renderRuns();
-   });
-  };
   const sync=document.createElement('div'),state=document.createElement('strong'),destination=document.createElement('small');
   sync.className='run-archive';sync.setAttribute('role','status');
   const repo=r.context?.project||r.context?.applicationRepository,saved=r.archiveStatus?.startsWith('Saved to ');
-  state.textContent=saved?'Run report saved':pendingWrites.has(r.key)?'Saving run report…':'Run report on this device';
+  state.textContent=saved?'Run report saved':'Run report on this device';
   destination.textContent=saved?r.archiveStatus.slice(9):repo?repo+'/qa/runs':'No application repository linked';
   sync.append(state,destination);
-  if(!saved&&repo){
-   if(projectToken(repo)){
-    const action=document.createElement('button');action.className='secondary';action.textContent='Send report to GitHub';action.disabled=pendingWrites.has(r.key);
-    action.onclick=()=>{if(!confirm('Upload run details and evidence to '+repo+'?'))return;action.disabled=true;state.textContent='Saving run report…';void archive(r.key)};sync.append(action);
-   }else destination.append(' · Connect write access to save');
-   if(r.archiveStatus){const error=document.createElement('small');error.textContent=r.archiveStatus;sync.append(error)}
-  }
-  row.append(title,meta,comparison(r.snapshot,runs.map(p=>p.snapshot).filter(p=>comparable(r.snapshot,p))),reviewControls(r,renderRuns));
+  row.append(title,meta,comparison(r.snapshot,runs.map(p=>p.snapshot).filter(p=>comparable(r.snapshot,p))));
   wrapper.dataset.status=label;
   wrapper.dataset.search=[r.name,r.context?.target,r.context?.build,r.context?.project,...r.models,r.status,label].join(' ').toLowerCase();
   wrapper.dataset.tone=label==='Partial Coverage'?'partial':/^completed$/i.test(r.status)?'good':/^(failed|blocked)$/i.test(r.status)?'bad':'other';
-  if(r.replay?.blocks?.length&&r.name==='Custom workflow')row.append(replayPanel(r));
   const verified=outcomes(r);
   if(verified.length){
    const evidence=document.createElement('details'),label=document.createElement('summary');
@@ -290,7 +208,7 @@ export function renderRuns(){
    pdf.onclick=async()=>exportMapPDF(await load(),pdf);
    const tools=document.createElement('div');tools.className='map-tools';tools.append(b,pdf);row.append(tools);
   }
-  for(const group of row.querySelectorAll('details[data-group]'))group.open=openGroups.has(group.dataset.group);row.append(sync,remove);wrapper.append(row);list.append(wrapper);
+  for(const group of row.querySelectorAll('details[data-group]'))group.open=openGroups.has(group.dataset.group);row.append(sync);wrapper.append(row);list.append(wrapper);
  }
  const search=document.getElementById('find-run'),filter=document.getElementById('filter-run');
  const empty=document.createElement('p');list.append(empty);

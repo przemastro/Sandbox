@@ -193,5 +193,6 @@ test('the only Radar model chooser is in Models and paid mode is opt-in',()=>{
  assert.doesNotMatch(radar,/id="radar-model"|<option value="astra"/)
  assert.match(radar,/getElementById\('radar-model'\)/)
  assert.match(radar,/href="#models"/)
- assert.match(radar,/!manual&&model.value==='astra'/)
+ assert.doesNotMatch(radar,/submitManual|Run AI Radar|Create draft|<textarea|<button/)
+ assert.match(radar,/model==='astra'\?await runRadar/)
 })

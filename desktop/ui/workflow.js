@@ -68,39 +68,7 @@ export function modelHeaders(value){
 }
 export function workflow(bridge){
  const $=id=>document.getElementById(id),root=$('workflow');
- const desktopMap=bridge.desktop&&localMap(bridge.target,()=>draw(),()=>openConnection('android-card'),
-  async(record,calls,signal,id,skill)=>{
-   const result=await phone.decision('inspect-app',skill,[JSON.stringify(record)],calls,signal,id);
-   return result.items[0];
-  },async()=>{
-   const sources=structuredClone(bridge.sources()),key=JSON.stringify(sources);
-   const {meta,code}=await inspectSource(sources);
-   return {meta,guard:id=>{
-    if(key!==JSON.stringify(bridge.sources()))throw Error('Sources changed · verify App Inspector');
-    requireApproval(meta,id);
-   },execute:(pkg,device,signal)=>invoke(code,{packageName:pkg},device,signal)};
-  },async(records,calls,signal,id)=>{
-   const sources=structuredClone(bridge.sources()), plan=await definition(sources)
-   let meta
-   const code=await moduleFor(plan,1,m=>meta=m)
-   await restoreChecks([meta],readSkillSource,invoke,plan)
-   function guard(){
-    signal.throwIfAborted()
-    if(JSON.stringify(sources)!==JSON.stringify(bridge.sources()))throw Error('Sources changed. Retry.')
-    requireApproval(meta,id)
-   }
-   guard()
-   if(!confirm(meta.name+' @'+meta.revision.slice(0,10)+' · Send '+records.length+' navigation examples (labels and actions) to the selected model for sanity drafts?'))throw Error('Permission declined')
-   guard()
-   const {items}=await phone.decision('prepare-gherkin',meta,records,calls,signal,id)
-   guard()
-   const valid=list=>Array.isArray(list)&&list.length===records.length&&list.every(validDraft)
-   if(!valid(items))throw Error('Invalid Gherkin response')
-   const drafts=await invoke(code,items.map((text,i)=>({text,name:text.match(/^Scenario:\s*(.+)/m)?.[1],file:'map-'+i+'.feature'})),undefined,signal,meta.context)
-   guard()
-   if(!valid(drafts))throw Error('Invalid Gherkin output')
-   return drafts
-  },runQA);
+ let appOK=false;
  $('openai-connection').insertAdjacentHTML('beforebegin',`<details id="skill-settings" class="panel source-editor"><summary>GitHub · application repository</summary>
  <div class="repo-settings-body">
  <label>Project repository URL<input type="text" inputmode="url" autocapitalize="none" spellcheck="false" id="app-url" placeholder="https://github.com/owner/project"></label>
@@ -115,10 +83,6 @@ export function workflow(bridge){
   const repo=projectRepository($('app-url').value);
   return {repo,token:$('app-key').value.trim()};
  }
- recoveryPanel(root,bridge,(run,report)=>{
-  const failed=report.status==='failed'||report.rows?.some(r=>r.result==='Fail');
-  saveRun(run.id,'Recovered Android run',run.started,Date.now()-run.started,run.stop&&report.error==='Stopped by user.'?'Stopped':failed?'Failed':suiteVerdict(report.rows),[],{target:run.target,project:run.project,build:run.build,missionId:run.missionId,deviceRunId:run.id,skillDigest:run.skillDigest,error:report.error,evidence:report.rows?.map((row,i)=>({...row,scenario:run.scenarios[i]}))});
- });
  const saved=localStorage.getItem('qa-project-repo');
  if(validRepo(saved))$('app-url').value='https://github.com/'+saved;
  credentialVault(project,setProjectToken);
@@ -172,6 +136,97 @@ export function workflow(bridge){
  };
  $('remember-project-token').onclick=()=>configureToken('remember');
  $('restore-project-token').onclick=()=>configureToken('restore');
+ let w;
+ sourceReview(bridge.sources,()=>w,bridge.removeSource);
+ const route=$('model-route'), engine=$('model-engine');
+ function expandAdapter(button,open=true){
+  $(button.getAttribute('aria-controls')).hidden=!open
+  button.setAttribute('aria-expanded',String(open))
+  button.textContent=open?'Collapse':button.id==='tab-android-card'?'Configure':'Details'
+ }
+ for(const row of document.querySelectorAll('#adapter-list [data-adapter]')){
+  const button=row.querySelector('button')
+  row.onclick=()=>expandAdapter(button,button.getAttribute('aria-expanded')!=='true')
+ }
+ function openConnection(panel,scroll=true){
+  const route={'repos-panel':'sources','models-panel':'models','credentials-panel':'vault'}[panel]
+  if(route){location.hash=route;return}
+  const tab=$('tab-'+panel);
+  expandAdapter(tab);
+  if(scroll)location.hash='connections';
+  else {history.replaceState(null,'','#connections');window.dispatchEvent(new Event('hashchange'))}
+  if(scroll)requestAnimationFrame(()=>tab.scrollIntoView({block:'start'}));
+ }
+ $('manage-model-key').onclick=()=>{openConnection('credentials-panel');$($('mission-model-key').disabled?'vault-password':'mission-model-key').focus();};
+ $('manage-mission-sources').onclick=()=>openConnection('repos-panel');
+ $('app-key').oninput=()=>{listVersion++;repositories=[];destinationRepo='';$('account-repos').innerHTML=options('');appOK=false;$('app-state').textContent='Check access before importing.';draw()};
+ $('app-url').oninput=()=>{appOK=false;destinationRepo='';$('account-repos').value='';localStorage.removeItem('qa-project-repo');draw()};
+ $('forget').onclick=()=>{try{setProjectToken(project().repo,'')}catch{};$('app-url').value='';$('app-url').oninput();$('app-state').textContent='Repository disconnected.'};
+ $('verify-app').onclick=async()=>{
+  const input=$('app-url').value.trim();
+  if(!input||/^https:\/\/github\.com\/[a-z0-9-]+\/?$/i.test(input)){await loadRepositories();return;}
+  const selectedPackage=bridge.target.value;
+  $('app-state').textContent='Checking…';
+  try{
+   const key=project();
+   await app('',key);
+   if(key.repo!==project().repo||key.token!==project().token)return;
+   localStorage.setItem('qa-project-repo',key.repo);setProjectToken(key.repo,key.token);
+   if(selectedPackage&&selectedPackage!=='pl.asqo.trails')localStorage.setItem('qa-app-repository:'+selectedPackage,key.repo);
+   appOK=true;
+   $('app-state').textContent='Connected · '+key.repo;
+  }catch(e){appOK=false;$('app-state').textContent=e.message}
+  draw();
+ };
+ try{
+  const saved=JSON.parse(localStorage.getItem('qa-routing-v1'));
+  if(saved&&[...route.options].some(o=>o.value===saved.mode)&&[...$('model-id').options].some(o=>o.value===saved.model)){
+   route.value=saved.mode;$('model-id').value=saved.model;
+  }
+ }catch{}
+ $('route-example').oninput=$('route-complex').onchange=previewRoute;
+ let restoring=true;
+ localSettings(engine,route,$('model-id'),()=>{updateRouting();if(!restoring)draw()});
+ restoring=false;
+ // The manager never mounts mission, chat, replay or recovery controls.
+ if(bridge.administration)return;
+ const desktopMap=bridge.desktop&&localMap(bridge.target,()=>draw(),()=>openConnection('android-card'),
+  async(record,calls,signal,id,skill)=>{
+   const result=await phone.decision('inspect-app',skill,[JSON.stringify(record)],calls,signal,id);
+   return result.items[0];
+  },async()=>{
+   const sources=structuredClone(bridge.sources()),key=JSON.stringify(sources);
+   const {meta,code}=await inspectSource(sources);
+   return {meta,guard:id=>{
+    if(key!==JSON.stringify(bridge.sources()))throw Error('Sources changed · verify App Inspector');
+    requireApproval(meta,id);
+   },execute:(pkg,device,signal)=>invoke(code,{packageName:pkg},device,signal)};
+  },async(records,calls,signal,id)=>{
+   const sources=structuredClone(bridge.sources()), plan=await definition(sources)
+   let meta
+   const code=await moduleFor(plan,1,m=>meta=m)
+   await restoreChecks([meta],readSkillSource,invoke,plan)
+   function guard(){
+    signal.throwIfAborted()
+    if(JSON.stringify(sources)!==JSON.stringify(bridge.sources()))throw Error('Sources changed. Retry.')
+    requireApproval(meta,id)
+   }
+   guard()
+   if(!confirm(meta.name+' @'+meta.revision.slice(0,10)+' · Send '+records.length+' navigation examples (labels and actions) to the selected model for sanity drafts?'))throw Error('Permission declined')
+   guard()
+   const {items}=await phone.decision('prepare-gherkin',meta,records,calls,signal,id)
+   guard()
+   const valid=list=>Array.isArray(list)&&list.length===records.length&&list.every(validDraft)
+   if(!valid(items))throw Error('Invalid Gherkin response')
+   const drafts=await invoke(code,items.map((text,i)=>({text,name:text.match(/^Scenario:\s*(.+)/m)?.[1],file:'map-'+i+'.feature'})),undefined,signal,meta.context)
+   guard()
+   if(!valid(drafts))throw Error('Invalid Gherkin output')
+   return drafts
+  },runQA);
+ recoveryPanel(root,bridge,(run,report)=>{
+  const failed=report.status==='failed'||report.rows?.some(r=>r.result==='Fail');
+  saveRun(run.id,'Recovered Android run',run.started,Date.now()-run.started,run.stop&&report.error==='Stopped by user.'?'Stopped':failed?'Failed':suiteVerdict(report.rows),[],{target:run.target,project:run.project,build:run.build,missionId:run.missionId,deviceRunId:run.id,skillDigest:run.skillDigest,error:report.error,evidence:report.rows?.map((row,i)=>({...row,scenario:run.scenarios[i]}))});
+ });
  const routing=()=>({headers:modelHeaders($('model-engine').value==='ollama'?'':$('mission-model-key').value),provider:$('model-engine').value,mode:$('model-route').value,model:$('model-id').value});
  const phone={
   routing,
@@ -226,8 +281,6 @@ export function workflow(bridge){
    return output;
   }
  };
- let w;
- sourceReview(bridge.sources,()=>w,bridge.removeSource);
  const custom=customMission(root,bridge,()=>w,routing,phone,()=>{throw Error('Legacy workflow is unavailable.')});
  const extra = extraMissions(root,bridge,()=>w,async()=>{
   const key=project();
@@ -310,9 +363,8 @@ export function workflow(bridge){
   ${e.revision&&e.repo?`<a href="https://github.com/${escape(e.repo)}/blob/${escape(e.revision)}/skills/${escape(e.name)}/run.js" target="_blank" rel="noopener noreferrer">${escape(e.repo)} @ ${escape(e.revision.slice(0,8))}</a>`:e.manual?'Human decision':'Model review'}</div>`).join('')}</details>`;
  }
  let useMemory=false;
- let checks=[],step=0,selected=0,rows=[],html='',busy='',error='',mode=bridge.desktop?'plan':'map',controller,appRev='',appOK=false,commit='',starting=false,startError='';
+ let checks=[],step=0,selected=0,rows=[],html='',busy='',error='',mode=bridge.desktop?'plan':'map',controller,appRev='',commit='',starting=false,startError='';
  const targetOK=()=>bridge.connected()&&Boolean(bridge.target.value);
- const route=$('model-route'), engine=$('model-engine');
  const journal=maintenance({root,settings:$('skill-settings'),project,write:app,modelSettings:()=>{
   const headers=modelHeaders($('model-engine').value==='ollama'?'':$('mission-model-key').value);
   return {headers,body:{provider:engine.value,mode:route.value,model:$('model-id').value}};
@@ -406,48 +458,9 @@ export function workflow(bridge){
  const safeScenario=validDraft;
  const review=()=>rows.map((r,i)=>`<article><strong>${escape(r.file)}</strong><details class="read-toggle"><summary>Source story</summary>${reading(r.text,"story")}</details>
  <details class="read-toggle editor" ${r.scenario?"":"open"}><summary>Edit Gherkin</summary><textarea spellcheck="false" data-i="${i}" aria-label="Scenario ${i+1}" rows="9" autocomplete="off">${escape(r.scenario)}</textarea></details><div class="draft-view">${reading(r.scenario)}</div><section class="skill-quality" id="criteria-${i}"></section></article>`).join('')+'<section id="quality-actions" class="skill-quality quality-report"></section>';
- function expandAdapter(button,open=true){
-  $(button.getAttribute('aria-controls')).hidden=!open
-  button.setAttribute('aria-expanded',String(open))
-  button.textContent=open?'Collapse':button.id==='tab-android-card'?'Configure':'Details'
- }
- for(const row of document.querySelectorAll('#adapter-list [data-adapter]')){
-  const button=row.querySelector('button')
-  row.onclick=()=>expandAdapter(button,button.getAttribute('aria-expanded')!=='true')
- }
- function openConnection(panel,scroll=true){
-  const route={'repos-panel':'sources','models-panel':'models','credentials-panel':'vault'}[panel]
-  if(route){location.hash=route;return}
-  const tab=$('tab-'+panel);
-  expandAdapter(tab);
-  if(scroll)location.hash='connections';
-  else {history.replaceState(null,'','#connections');window.dispatchEvent(new Event('hashchange'))}
-  if(scroll)requestAnimationFrame(()=>tab.scrollIntoView({block:'start'}));
- }
- $('manage-model-key').onclick=()=>{openConnection('credentials-panel');$($('mission-model-key').disabled?'vault-password':'mission-model-key').focus();};
- $('manage-mission-sources').onclick=()=>openConnection('repos-panel');
  function connections(){
   openConnection(step===3&&!targetOK()?'android-card':'repos-panel');
  }
- $('app-key').oninput=()=>{listVersion++;repositories=[];destinationRepo='';$('account-repos').innerHTML=options('');appOK=false;$('app-state').textContent='Check access before importing.';draw()};
- $('app-url').oninput=()=>{appOK=false;destinationRepo='';$('account-repos').value='';localStorage.removeItem('qa-project-repo');draw()};
- $('forget').onclick=()=>{try{setProjectToken(project().repo,'')}catch{};$('app-url').value='';$('app-url').oninput();$('app-state').textContent='Repository disconnected.'};
- $('verify-app').onclick=async()=>{
-  const input=$('app-url').value.trim();
-  if(!input||/^https:\/\/github\.com\/[a-z0-9-]+\/?$/i.test(input)){await loadRepositories();return;}
-  const selectedPackage=bridge.target.value;
-  $('app-state').textContent='Checking…';
-  try{
-   const key=project();
-   await app('',key);
-   if(key.repo!==project().repo||key.token!==project().token)return;
-   localStorage.setItem('qa-project-repo',key.repo);setProjectToken(key.repo,key.token);
-   if(selectedPackage&&selectedPackage!=='pl.asqo.trails')localStorage.setItem('qa-app-repository:'+selectedPackage,key.repo);
-   appOK=true;
-   $('app-state').textContent='Connected · '+key.repo;
-  }catch(e){appOK=false;$('app-state').textContent=e.message}
-  draw();
- };
  let mapMeta, mapIssue='', mapEpoch=0;
  const storyGate=i=>i===2?'':gateReason(verified[i]);
  const mapGate=()=>mapIssue||gateReason(mapMeta);
@@ -610,16 +623,6 @@ export function workflow(bridge){
   })[route.value];
   previewRoute();
  }
- try{
-  const saved=JSON.parse(localStorage.getItem('qa-routing-v1'));
-  if(saved&&[...route.options].some(o=>o.value===saved.mode)&&[...$('model-id').options].some(o=>o.value===saved.model)){
-   route.value=saved.mode;$('model-id').value=saved.model;
-  }
- }catch{}
- $('route-example').oninput=$('route-complex').onchange=previewRoute;
- let restoring=true;
- localSettings(engine,route,$('model-id'),()=>{updateRouting();if(!restoring)draw()});
- restoring=false;
  function advance(){selected=++step}
  let catalog=null;
  function loadFiles(getFiles,selection=null){
@@ -892,6 +895,7 @@ export function workflow(bridge){
   return tokenUsage({requested:true,usage})+(known.length<run.calls.length?' (partial)':'');
  }
  function draw(focus=false){
+  if(bridge.administration)return;
   const maps=mode==='map',connected=bridge.connected(),target=bridge.target.value;
   if((['plan','gherkin','custom'].includes(mode))&&connected&&target&&!extra.running()&&!custom.running())prepareLaunch(target);
   const run=maps?mapRun:bridge.report(),active=run?.status==='running',count=run?.screens?.length||0;

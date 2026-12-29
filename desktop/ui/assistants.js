@@ -1,13 +1,9 @@
-import {mountReminder} from './pause-reminder.js'
-import {mountReadiness} from './readiness.js'
 import {installRoutines} from './routines.js'
-import {mountSkills,titles} from './profile-skills.js'
+import {titles} from './profile-skills.js'
 import {mountRadar,listenForRadar} from './radar.js'
 import {runRadar} from './radar-run.js'
 import {roadmap,skillSource} from './assistant-plan.js'
-import {profiles,authorize,manager,auditSummary,qaSummary} from './assistant-core.js'
-import {readAuditEntries} from './device-store.js'
-import {flushAudit,retained} from './security-audit.js'
+import {profiles,manager} from './assistant-core.js'
 import {stopped} from './safety-stop.js'
 
 const el=id=>document.getElementById(id)
@@ -17,43 +13,22 @@ function enabled(id){
  if(id==='health')return remindersEnabled
  try{return localStorage.getItem(key(id)+'.active')!=='off'}catch{return false}
 }
-export const qaEnabled=()=>enabled('qa')
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
 const radarTask='ai-research-radar'
-const tasks={...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'Mission Chat',custom:'Workflow builder',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
-const remote=t=>['map','plan','custom'].includes(t)
-const time=()=>new Date().toLocaleTimeString('en-GB')
-function remember(id,text){
- if(id==='health')return
- const list=el(id+'-log')
- if(text){
-  const li=document.createElement('li')
-  li.textContent=new Date().toLocaleString('en-GB')+' · '+text
-  list.prepend(li)
-  if(list.children.length>30)list.lastChild.remove()
-  try{localStorage.setItem(key(id)+'.history',JSON.stringify([...list.children].map(n=>n.textContent)))}catch{el('am-msg').textContent='Could not save history.'}
- }
+const tasks={...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'QA plan',custom:'QA workflow',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
+// Only metadata survives a restart. Display the latest session result per profile.
+function activity(jobs,id){
+ return [...jobs.tasks(),...jobs.history().reverse()].filter(job=>job.profile===id)
 }
-function restore(id){
- if(id==='health')return
- try{
-  const log=JSON.parse(localStorage.getItem(key(id)+'.history')||'[]')
-  for(const entry of log.slice(0,30)){
-   const li=document.createElement('li');li.textContent=entry;el(id+'-log').append(li)
-  }
-  const task=localStorage.getItem(key(id)+'.last')
-  if(id!=='intelligence'&&profiles[id].includes(task))el(id+'-task').value=task
- }catch{el('am-msg').textContent='Could not restore settings.'}
-}
-let submitQA
-export function runQA(task,execute){
- if(!submitQA)throw Error('QA manager unavailable')
- return submitQA(task,execute)
-}
-export function installManager(qa){
+// Legacy workflow modules import this entry point. Desktop has no local mission dispatcher.
+export function runQA(){throw Error('Use the central orchestrator.')}
+export function installManager(){
  const root=el('assistants')
- root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Assistants</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Tasks</strong><span>Local session</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Disabling a profile blocks new tasks. Monitoring runs while the app is open. Stop all ends all missions. Profiles share app settings.</p>'
- // Keep each form mounted so navigation never cancels a job or resets a draft.
+ root.innerHTML=`<div class="am-bar"><strong>ASQO AI Manager</strong><span id="am-count"></span></div>
+ <div class="am-overview"></div>
+ <div class="am-bar am-work"><strong>Activity history</strong><span>Latest result available this session</span></div>
+ <div class="am-grid"></div><p role="status" id="am-msg"></p>
+ <p class="am-foot">Use Codex voice or chat to request work. Disabling an assistant blocks new requests. Stop all cancels work on this device.</p>`
  function selectProfile(id){
   const next=roadmap.find(item=>item.id===id)||roadmap[0]
   for(const item of roadmap){
@@ -61,11 +36,6 @@ export function installManager(qa){
    el(item.id+'-card').hidden=!selected
    el(item.id+'-pick').setAttribute('aria-pressed',String(selected))
    el(item.id+'-tile').classList.toggle('am-selected',selected)
-  }
-  el('am-heading').textContent=Object.hasOwn(profiles,next.id)?'Tasks':'Profile plan'
-  if(next.id==='intelligence'&&!jobs.running('intelligence')){
-   el('intelligence-task').value=radarTask
-   render()
   }
   try{localStorage.setItem(key('selected'),next.id)}catch{}
  }
@@ -78,10 +48,7 @@ export function installManager(qa){
    <span class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Available':'Planned'}</span></span>
    <strong>${item.name}</strong><span class="am-goal">${item.goal}</span></button>
    ${live?`<label class="am-toggle"><input role="switch" aria-label="${item.name}" type="checkbox" id="${item.id}-switch"><span></span></label>`:''}`
-  tile.querySelector('button').onclick=()=>{
-   selectProfile(item.id)
-   if(item.id==='intelligence')el('intelligence-start').scrollIntoView({block:'nearest'})
-  }
+  tile.querySelector('button').onclick=()=>selectProfile(item.id)
   root.querySelector('.am-overview').append(tile)
   const card=document.createElement('article')
   card.id=item.id+'-card'
@@ -90,129 +57,75 @@ export function installManager(qa){
   if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} This profile cannot run tasks yet.</p>`
   root.querySelector('.am-grid').append(card)
  }
- let radar,refreshBreak,refreshCoach,refreshRoutines
+ let radar,refreshRoutines,readRadar
  const ids=Object.keys(profiles)
- const forms=new Map(),pending=new Map()
- const readers=Object.fromEntries(ids.map(id=>[id,async(task,signal)=>{
-  if(Object.hasOwn(titles,task)||task===radarTask)return pending.get(id)(signal)
-  if(id==='qa')return qaSummary(localStorage)
-  if(id!=='security')throw Error('Unsupported task')
-  await flushAudit()
-  signal.throwIfAborted()
-  const rows=retained(await readAuditEntries()).map(({area,decision})=>({area,decision}))
-  return auditSummary(rows,task)
- }]))
+ const readers={intelligence:(task,signal)=>{
+  if(task!==radarTask||!readRadar)throw Error('Missing Radar request')
+  return readRadar(signal)
+ }}
+ function showHistory(id){
+  const list=el(id+'-log')
+  const rows=activity(jobs,id)
+  list.replaceChildren()
+  for(const job of rows){
+   const li=document.createElement('li')
+   li.textContent=new Date(job.createdAt).toLocaleString('en-GB')+' · '+(tasks[job.task]||job.task)+' · '+job.status
+   list.append(li)
+  }
+  if(!rows.length)list.textContent=id==='health'?'No history stored for this profile.':'No activity recorded.'
+ }
  const jobs=manager(readers,stopped,(id,task,status,result)=>{
   const out=el(id+'-result')
-  if(id==='intelligence')result=radar.display(task,status,result)
-  const title=task===radarTask?tasks[task]+' · '+radar.mode:tasks[task]
-  out.textContent=time()+' · '+status+' · '+title+(result?'\n'+result:'')
-  if(status!=='Monitoring')remember(id,title+' · '+status)
+  if(task===radarTask&&status==='Stopped'&&radar.mode==='astra')result='Check Models for pending charges if an API request had already started.'
+  out.textContent=new Date().toLocaleString('en-GB')+' · '+status+' · '+(tasks[task]||task)+(task===radarTask?' · '+radar.mode:'')+(result?'\n'+result:'')
+  out.hidden=false
+  showHistory(id)
   render()
  },15000,3,{
   enabled,
   get storage(){return localStorage},
-  storageError(){el('am-msg').textContent='Task history is available only for this session.'}
+  storageError(){el('am-msg').textContent='Activity history is available only for this session.'}
  })
- async function queueSkill(id,task,execute){
-  pending.set(id,execute)
-  try{return await jobs.start(id,task,enabled(id))}finally{pending.delete(id)}
- }
- submitQA=async(task,execute)=>{
-  try{
-   return await jobs.mission(task,qaEnabled(),async signal=>{
-    const cancel=()=>qa.cancel()
-    signal.addEventListener('abort',cancel,{once:true})
-    try{return await execute()}finally{signal.removeEventListener('abort',cancel)}
-   })
-  }catch(e){el('am-msg').textContent=e.message;alert(e.message)}
- }
  let last=''
  function render(){
   const blocked=stopped()
-  const state=JSON.stringify([blocked,qa.label(),qa.cancellable(),...ids.flatMap(id=>[enabled(id),jobs.running(id),el(id+'-task').value])])
+  const state=JSON.stringify([blocked,...ids.flatMap(id=>[enabled(id),jobs.running(id)])])
   if(last===state)return
   last=state
   el('am-count').textContent=blocked?'Emergency stop':'Enabled: '+ids.filter(enabled).length+' / '+ids.length+'   ·   Skills: '+roadmap.flatMap(a=>a.skills).length
-  el('run').inert=blocked||!qaEnabled()
   for(const id of ids){
-   const on=enabled(id),actual=id==='qa'&&qa.active(),running=jobs.running(id),busy=actual||running
-   const task=el(id+'-task').value,sw=el(id+'-switch')
-   forms.get(id).update(task,blocked||!on||busy)
-   if(id==='health')refreshBreak?.()
-   if(id==='intelligence')radar.update(task,blocked||!on||busy)
+   const on=enabled(id),busy=jobs.running(id)
+   const sw=el(id+'-switch')
+   if(id==='intelligence')radar.update(blocked||!on||busy)
    sw.checked=on;sw.disabled=busy
-   if(id==='qa')el('qa-open-missions').hidden=!on||blocked
-   el(id+'-state').textContent=blocked?'STOP':!on?'Disabled':actual?qa.label():running?'Running':'Ready'
+   el(id+'-state').textContent=blocked?'STOP':!on?'Disabled':busy?'Running':'Ready'
    el('road-'+id).textContent=el(id+'-state').textContent
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
    el(id+'-tile').dataset.status=el(id+'-card').dataset.status
-   el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
-   el(id+'-start').textContent=remote(task)?'Open mission':task===radarTask?radar.action:Object.hasOwn(titles,task)?'Run skill':'Run task'
-   el(id+'-stop').disabled=!running
-   el(id+'-stop').hidden=actual
-   el(id+'-stopqa').hidden=!actual
-   el(id+'-stopqa').disabled=!qa.cancellable()
-   el(id+'-hint').textContent=busy?'Finish the task before disabling this profile.':remote(task)?'Select the input and approve the run in QA.':Object.hasOwn(titles,task)?'Results appear below. History stores only task metadata.':'Reads local data without calling a model.'
-   if(task===radarTask&&!busy)el(id+'-hint').textContent=radar.hint
+   el(id+'-stop').hidden=!busy
   }
  }
  for(const id of ids){
   const card=el(id+'-card')
   card.innerHTML=`<div class="am-top"><span class="am-icon">${roadmap.find(a=>a.id===id).icon}</span><div><h2>${names[id]}</h2><span class="am-status" id="${id}-state"></span></div>
   </div>
-  <p>${id==='qa'?'Run QA missions, review tests and browse run history. QA permissions apply.':roadmap.find(item=>item.id===id).goal}</p>
-  <label for="${id}-task">Task</label><select id="${id}-task">${profiles[id].map(t=>'<option value="'+t+'">'+tasks[t]+'</option>').join('')}</select>
-  <p class="am-hint" id="${id}-hint"></p><div class="am-actions"><button class="primary" id="${id}-start"></button><button class="secondary" id="${id}-stop">Stop</button><button class="secondary" id="${id}-stopqa" hidden>Stop QA mission</button></div>
-  <output id="${id}-result">No results yet this session.</output>
-  <ol id="${id}-log" hidden style="display:none"></ol>
-  <a href="${id==='qa'?'#history':'#audit'}">${id==='qa'?'Full QA history':'ASQO audit log'} →</a>`
-  if(id==='intelligence'){
-   card.querySelector('a').remove()
-   radar=mountRadar(card,runRadar,()=>start(true))
-  }
-  if(id==='qa'){
-   card.querySelector('a').remove()
-   card.querySelector('.am-top').insertAdjacentHTML('afterend',
-    '<div class="qa-links" role="navigation" aria-label="QA Assistant"><a href="#run" id="qa-open-missions">Missions</a><a href="#history">History</a><a href="#maintenance">Maintain</a></div>')
-  }
-  if(!['qa','intelligence','security'].includes(id))card.querySelector('a').remove()
-  forms.set(id,mountSkills(card,id,()=>enabled(id)))
-  restore(id)
-  if(id==='health'){
-   for(const node of [...card.children])if(!node.classList.contains('am-top')&&node.tagName!=='P'||node.classList.contains('am-hint'))node.hidden=true
-   refreshBreak=mountReminder(card,{enabled:()=>enabled('health'),halted:stopped})
-  }
+  <button type="button" class="secondary" id="${id}-stop" hidden>Stop</button>
+  <output id="${id}-result" hidden></output>
+  <ol aria-label="Activity history" id="${id}-log"></ol>
+  ${id==='qa'?'<div class="qa-links"><a href="#history">QA history</a><a href="#maintenance">Lesson permissions</a></div>':id==='security'?'<a href="#audit">Security audit</a>':''}`
+  if(id==='intelligence')radar=mountRadar(card,runRadar)
+  showHistory(id)
   el(id+'-switch').onchange=e=>{
-   if(jobs.running(id)||(id==='qa'&&qa.active())){e.target.checked=enabled(id);return}
+   if(jobs.running(id)){e.target.checked=enabled(id);return}
    try{
     if(id==='health')remindersEnabled=e.target.checked
     else localStorage.setItem(key(id)+'.active',e.target.checked?'on':'off')
-    remember(id,e.target.checked?'Enabled':'Disabled')
    }catch{e.target.checked=enabled(id);el('am-msg').textContent='Could not save changes.'}
-   render();refreshRoutines?.();refreshCoach?.()
+   render();refreshRoutines?.()
   }
-  el(id+'-task').onchange=render
-  el(id+'-start').onclick=()=>start()
-  async function start(manual=false){
-   if(id==='health')return
-   const task=el(id+'-task').value
-   el('am-msg').textContent=''
-   try{
-    authorize(id,task,enabled(id),stopped())
-    if(id==='qa'&&qa.active()||jobs.running(id))return
-    if(id!=='intelligence')localStorage.setItem(key(id)+'.last',task)
-    if(remote(task)){
-     if(!qa.select(task))throw Error('Finish the current mission first.')
-     remember(id,'Opened · '+tasks[task])
-     location.hash='run'
-    }else if(task===radarTask||Object.hasOwn(titles,task)){
-     await queueSkill(id,task,task===radarTask?radar.capture(manual):forms.get(id).capture())
-    }else await jobs.start(id,task,enabled(id))
-   }catch(err){el(id+'-result').textContent=err instanceof SyntaxError?'Check the JSON syntax.':err.message}
+  el(id+'-stop').onclick=()=>{
+   if(jobs.running(id))jobs.stop(id)
   }
-  el(id+'-stop').onclick=()=>jobs.stop(id)
-  el(id+'-stopqa').onclick=()=>{if(jobs.running('qa'))jobs.stop('qa');else qa.cancel();remember(id,'Requested a stop for the QA mission')}
  }
  for(const item of roadmap){
   const live=Object.hasOwn(profiles,item.id)
@@ -224,33 +137,14 @@ export function installManager(qa){
     const ref=skillSource(item.id,skill)
     return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · local':ref.draft?'DRAFT · description only':'Catalogue')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planned')+'</small>'
    }).join('')}</div></details>`
-  for(const [index,node] of [...info.querySelectorAll('code')].entries()){
-   const button=document.createElement('button')
-   button.type='button';button.className='secondary'
-   button.textContent=node.textContent
-   button.onclick=()=>{
-    const select=el(item.id+'-task')
-    if(select.disabled)return
-    const name=item.skills[index]
-    select.value=name==='app-inspector'?'map':name
-    render();select.focus()
-   }
-   node.replaceWith(button)
-  }
-  if(item.id!=='health')el(item.id+'-card').append(info)
+  el(item.id+'-card').append(info)
  }
- const coach=document.createElement('div')
- root.querySelector('.am-overview').after(coach)
- refreshCoach=mountReadiness(coach,{enabled:qaEnabled,storage:localStorage,halted:stopped})
- // Health is session-only. The empty generic skill panel must never collect input.
- el('health-card').querySelector('.am-skill').remove()
  let initial='qa'
  try{initial=localStorage.getItem(key('selected'))}catch{}
  selectProfile(initial)
- refreshRoutines=installRoutines(root,{enabled,jobs,qaBusy:()=>qa.active()})
+ refreshRoutines=installRoutines(root,{enabled,jobs})
  const sync=()=>{
   if(stopped())for(const id of ids)jobs.stop(id)
-  refreshCoach();refreshBreak()
   render()
  }
  window.addEventListener('hashchange',sync)
@@ -259,11 +153,11 @@ export function installManager(qa){
  sync()
  listenForRadar(globalThis.desktopHost,radar,{
   enabled:()=>enabled('intelligence'),
-  busy:()=>jobs.running('intelligence')||pending.has('intelligence'),
-  start:execute=>{
-   selectProfile('intelligence')
-   location.hash='assistants'
-   return queueSkill('intelligence',radarTask,execute)
+  busy:()=>jobs.running('intelligence')||!!readRadar,
+  async start(execute){
+   readRadar=execute
+   try{return await jobs.start('intelligence',radarTask,enabled('intelligence'))}
+   finally{readRadar=null}
   }
  })
 }

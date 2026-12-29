@@ -15,7 +15,7 @@ function openWindow(){
     webPreferences:{preload:join(__dirname,"preload.cjs"),additionalArguments:connected?["--qa-network-on",...(process.argv.includes('--publish-qa')?['--publish-qa']:[])]:[],sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true,webviewTag:false,spellcheck:false,devTools:false}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(e,url)=>{if(resource(url)!=='index.html')e.preventDefault()});
-  win.loadURL(origin+(process.argv.includes('--demo')||process.argv.includes('--classic')?'/index.html#run':'/index.html#assistants'));
+  win.loadURL(origin+'/index.html#assistants');
 }
 app.whenReady().then(()=>{
   const s=session.defaultSession;

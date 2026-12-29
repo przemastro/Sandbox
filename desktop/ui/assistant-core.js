@@ -80,7 +80,7 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
   }catch{
    if(jobs.get(j.profile)===j){
     if(j.abort.signal.aborted||halted())finish(j,'cancelled','Stopped')
-    else finish(j,'failed','Error',j.routine?'Analysis failed.':j.execute?'QA mission failed.':!['watch','summary','audit','denied','ai-research-radar'].includes(j.task)?'Check the input and confirm that the skill is approved.':j.profile==='intelligence'?'Could not create a draft. Check the message next to the sources.':'Could not read the data. Check local storage.')
+    else finish(j,'failed','Error',j.routine?'Analysis failed.':j.execute?'QA mission failed.':!['watch','summary','audit','denied','ai-research-radar'].includes(j.task)?'Check the input and confirm that the skill is approved.':j.profile==='intelligence'?'AI Radar failed. Check connectivity, Models and Vault before requesting another report.':'Could not read the data. Check local storage.')
    }
   }finally{active--;pump()}
  }

@@ -5,7 +5,7 @@ const html=readAsset('ui/index.html','utf8')
 test('desktop controls resolve to packaged screens',()=>{
  for(const [,id] of readAsset('ui/desktop.js','utf8').matchAll(/\bel\('([\w-]+)'\)/g))
  assert.ok((html+readAsset('ui/desktop.js','utf8')).includes('id="'+id+'"'),id)
- for(const id of ['workflow','audit-panel','budget-form','repos-panel','credentials-panel','history','maintenance'])assert.ok(html.includes('id="'+id+'"'))
+ for(const id of ['assistants','audit-panel','budget-form','repos-panel','credentials-panel','history','maintenance'])assert.ok(html.includes('id="'+id+'"'))
  assert.ok(!html.includes('src="pwa.js"'))
 })
 import {allowedRequest} from './policy.cjs'
@@ -302,5 +302,15 @@ test('unresolved launch preserves Android error and offers manual Start',async()
 test('sidebar contains only shared routes and QA keeps its own links',()=>{
  const links=part=>[...part.matchAll(/href="#([a-z]+)"/g)].map(m=>m[1])
  assert.deepEqual(links(html.split('<nav class="desktop-nav"')[1].split('</nav>')[0]),['assistants','connections','sources','models','vault','audit'])
- assert.deepEqual(links(html.split('id="qa-pages"')[1].split('</div>')[0]),['assistants','run','history','maintenance'])
+ assert.deepEqual(links(html.split('id="qa-pages"')[1].split('</div>')[0]),['assistants','history','maintenance'])
+})
+
+test('administration has no mission route, replay, task forms or manual dispatch',()=>{
+ const read=file=>readAsset('ui/'+file,'utf8')
+ assert.doesNotMatch(html,/href="#run"|id="(?:workflow|run|clear-runs)"/)
+ assert.doesNotMatch(read('orchestrator.js'),/['"]run['"]|qaTools/)
+ assert.match(read('orchestrator.js'),/workflow\(\{administration:true/)
+ assert.doesNotMatch(read('assistants.js')+read('routines.js'),/mountSkills|mountReminder|mountReadiness|<select|<textarea|Run task|Check now|Open mission|Automate analysis|location.hash/)
+ assert.doesNotMatch(read('run-history.js'),/replayPanel|reviewControls/)
+ assert.doesNotMatch(readAsset('main.cjs','utf8'),/#run/)
 })

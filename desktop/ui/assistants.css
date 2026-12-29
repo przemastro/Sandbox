@@ -62,29 +62,12 @@
 #intelligence-card .radar-options{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:14px;font-size:14px;color:#c5caff}
 #intelligence-card .radar-options a{color:#86e1cc}
 #radar-model-note{margin-top:10px;padding:10px 12px;border-left:3px solid #ffd286;background:#302d31;color:#ffe1a3;font-size:14px;line-height:1.55}
-#intelligence-card .radar-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px;margin:12px 0}
-#intelligence-card fieldset{min-width:0;border:1px solid #49546c;padding:14px;border-radius:8px}
-#intelligence-card fieldset label{display:block;color:#cad7ec;margin:6px 0;font:14px/1.5 system-ui}
-#intelligence-card fieldset :is(input,textarea,select){display:block;width:100%;margin:4px 0 10px;box-sizing:border-box}
-#intelligence-card :is(pre,output){white-space:pre-wrap;overflow-wrap:anywhere;max-height:370px;overflow:auto;user-select:text}
-#intelligence-card [role=alert]{color:#ffb5ab;min-height:0}
-#intelligence-card [role=alert]:empty{display:none}
-#intelligence-card .am-actions{flex-wrap:wrap}
 #qa-pages,.qa-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
 #qa-pages[hidden],#qa-pages a[hidden]{display:none!important}
 #qa-pages strong{margin:0 12px;color:#e3eaf9}
 #qa-pages a,#assistants .qa-links a{border:1px solid #435471;border-radius:9px;color:#d9e3fd;padding:7px 14px;text-decoration:none;background:#1a253c;font:500 14px/1.4 system-ui}
 #qa-pages a:hover,#assistants .qa-links a:hover,#qa-pages a[aria-current=page]{background:#214743;border-color:#76d6c3;color:#b9ffec}
 
-#assistants .am-skill {min-width:0;margin:16px 0;padding:16px;border:1px solid #475876;border-radius:12px}
-.am-skill legend {color:var(--am);padding:0 6px}
-.am-skill small {display:block;overflow-wrap:anywhere}
-#assistants .am-actions {flex-wrap:wrap}
-.am-skill .am-actions {margin:12px 0}
-.am-skill label,.am-skill input {max-width:100%;min-width:0;display:block}
-#assistants .am-skill [role=status] {min-height:0;margin:10px 0}
-.am-skill textarea,.am-skill pre {display:block;box-sizing:border-box;width:100%;max-height:350px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;background:#101624;color:#d1ddf8;font:14px/1.5 monospace}
-.am-skill textarea {resize:vertical;min-height:140px}
 #assistants .am-routines {padding:14px 18px;border:1px solid #405371;border-radius:12px;background:#172338;margin:14px 0;overflow-wrap:anywhere}
 #assistants .am-routines>summary {color:#86e1cc;font-weight:600}
 #assistants .am-routines[open]>summary {margin-bottom:12px}
@@ -95,4 +78,4 @@
 #assistants .am-routine {display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px 0;border-top:1px solid #405371;align-items:center}
 #assistants .am-routine details {width:100%;margin-bottom:0}
 #assistants .am-routine small {flex:1;min-width:170px;color:#c5caff}
-#assistants #health-card>.am-actions,#assistants #health-card .am-skill {display:none!important}
+#assistants output{max-height:370px;overflow:auto;user-select:text}

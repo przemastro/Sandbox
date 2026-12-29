@@ -6,7 +6,7 @@ import {renderRuns,confirmDeletion} from './run-history.js';
 import {projectRepository,readConfig,saveConfig,validRepo,validRef,validPath,hasSources} from './source-config.js';
 import {read} from './runtime.js';
 const $=id=>document.getElementById(id);
-import {installManager,qaEnabled} from './assistants.js';
+import {installManager} from './assistants.js';
 const APP_BUILD=219;
 if($('app-build'))$('app-build').textContent='Build '+APP_BUILD;
 import {workflow} from './workflow.js';
@@ -38,15 +38,14 @@ async function checkPublicSource(source){
 }
 function navigate(){
   const routes={sources:'repos-panel',models:'models-panel',vault:'credentials-panel'}
-  const ids=['assistants','sources','models','vault','run','connections','history','maintenance','audit'];
-  const requested=location.hash.slice(1);const section=ids.includes(requested)&&(requested!=='run'||qaEnabled())?requested:'assistants';
+  const ids=['assistants','sources','models','vault','connections','history','maintenance','audit'];
+  const requested=location.hash.slice(1);const section=ids.includes(requested)?requested:'assistants';
   if(section!==requested)history.replaceState(null,'','#'+section);
   for(const idName of ids)$(routes[idName]||idName).hidden=idName!==section;
-  const titles={assistants:['Assistants','Manage assistant profiles and tasks on this device.'],sources:['Sources',''],models:['Models',''],vault:['Vault',''],audit:["Security audit","Local decisions"],maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
+  const titles={assistants:['Assistants','Manage assistants and review activity. Send requests to Codex by voice or chat.'],sources:['Sources',''],models:['Models',''],vault:['Vault',''],audit:["Security audit","Local decisions"],maintenance:['Lesson permissions','Review access to QA lessons.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
   $('page-title').textContent=titles[section][0];$('page-subtitle').textContent=titles[section][1];
-  const qaPage=['run','history','maintenance'].includes(section);
+  const qaPage=['history','maintenance'].includes(section);
   $('qa-pages').hidden=!qaPage;
-  $('qa-pages').querySelector('[href="#run"]').hidden=!qaEnabled();
   for(const link of document.querySelectorAll('nav a, #qa-pages a'))link.hash==='#'+section?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
 }
 
@@ -78,12 +77,8 @@ installLessonReview();
 renderSources()
 navigate()
 installStop(async()=>{})
-const unavailable=async()=>{throw Error('Desktop adapter not installed')}
-const qaTools=workflow({qaEnabled,
+workflow({administration:true,
  removeSource:source=>confirmDeletion('Remove repository?',source.name+' · Remove this source from the local list?',()=>setSources(state.sources.filter(s=>s!==source))),
- desktop:true,sources:()=>state.sources,connected:()=>Boolean($('android-native-app').dataset.serial&&$('android-native-app').value),command:unavailable,
- target:$('android-native-app'),feedback:$('android-exploration-feedback'),
- report:()=>null,start:unavailable,stop:unavailable,download:unavailable
+ sources:()=>state.sources,target:$('android-native-app')
 })
-
-installManager(qaTools)
+installManager()

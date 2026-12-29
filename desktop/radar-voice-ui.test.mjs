@@ -19,8 +19,8 @@ function bridge(){
  const jobs=manager({intelligence:(_,signal)=>execute(signal)},()=>false,()=>{})
  listenForRadar(host,{
   get voiceModel(){return state.model},
-  capture(manual){
-   reads.push([manual,state.model])
+  capture(selected){
+   reads.push([selected,state.model])
    return state.read
   }
  },{
@@ -38,7 +38,7 @@ test('only the public report from the acknowledged job reaches Codex',async()=>{
  const {send,replies,reads,jobs}=bridge()
  const runId=randomUUID()
  await send({runId,model:'astra',manual:true,input:'ignored'})
- assert.deepEqual(reads,[[false,'free']])
+ assert.deepEqual(reads,[['free','free']])
  assert.deepEqual(replies,[[runId,'running'],[runId,'completed','Public report']])
  assert.equal(jobs.history()[0].status,'completed')
  assert.doesNotMatch(JSON.stringify(jobs.history()),/Public report/)
@@ -107,5 +107,67 @@ test('Astra failure does not retry for free or disclose error details',async()=>
  const runId=randomUUID()
  await send({runId})
  assert.deepEqual(replies,[[runId,'running'],[runId,'failed']])
- assert.deepEqual(reads,[[false,'astra']])
+ assert.deepEqual(reads,[['astra','astra']])
+})
+
+import {installManager} from './ui/assistants.js'
+
+test('voice starts the real free manager queue without opening the Radar tile or billing',async t=>{
+ const nodes=new Map(),storage=new Map(),reads=[],replies=[]
+ let send
+ class Element {
+  dataset={}
+  children=[]
+  classList={toggle(){}}
+  set id(id){nodes.set(id,this)}
+  set innerHTML(html){
+   for(const [,id] of html.matchAll(/id="([^"]+)"/g))new Element().id=id
+  }
+  querySelector(){return new Element()}
+  append(child){this.children.push(child)}
+  replaceChildren(){this.children=[]}
+  before(){}
+  after(){}
+  addEventListener(){}
+  setAttribute(){}
+ }
+ for(const id of ['assistants','qa-stop-all','radar-model','radar-model-note','app-key'])new Element().id=id
+ const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10)
+ const host={
+  connected:true,
+  onRadarCommand(fn){send=fn},
+  async radarReply(...args){replies.push(args);return true},
+  async assistantInput(op,id){
+   reads.push([op,id])
+   return id==='market'?'observation_date,NASDAQCOM\n'+day(7)+',100\n'+day(0)+',103\n':''
+  }
+ }
+ const globals={
+  desktopHost:host,window:new Element(),
+  document:{getElementById:id=>nodes.get(id),createElement:()=>new Element()},
+  localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
+ }
+ for(const [key,value] of Object.entries(globals)){
+  const old=Object.getOwnPropertyDescriptor(globalThis,key)
+  Object.defineProperty(globalThis,key,{configurable:true,value})
+  t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
+ }
+ t.mock.method(globalThis,'setInterval',()=>0)
+ const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('Network disabled')})
+ installManager()
+ assert.deepEqual(reads,[])
+ const runId=randomUUID()
+ await send({runId,model:'astra',manual:true,input:'injected'})
+ assert.deepEqual(replies.map(r=>r[1]),['running','completed'])
+ assert.equal(network.mock.callCount(),0)
+ assert.deepEqual(reads,[['feed','news'],['feed','papers'],['feed','market']])
+ assert.match(replies[1][2],/\+3\.00%/)
+ assert.equal(nodes.get('intelligence-card').hidden,true)
+ assert.match(nodes.get('intelligence-result').textContent,/Completed · AI Radar · free/)
+ assert.match(nodes.get('intelligence-log').children[0].textContent,/AI Radar · completed/)
+ assert.doesNotMatch(storage.get('asqo.task-history.v1'),/NASDAQ|injected|3\.00%/)
+ nodes.get('intelligence-switch').onchange({target:{checked:false}})
+ await send({runId:randomUUID()})
+ assert.equal(replies.at(-1)[1],'unavailable')
+ assert.equal(reads.length,3)
 })
