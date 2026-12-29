@@ -14,3 +14,21 @@ export const roadmap=[
  ['home','HA','Home Assistant','Domek, fotowoltaika, monitoring i prace sezonowe.','Odczyt pomiarów i planu prac',['energy-balance','seasonal-check']],
  ['health','HT','Health Assistant','Nawyki, ruch, odpoczynek i przypomnienia.','Wybrane wpisy i przypomnienia',['habit-review','activity-reminder']]
 ].map(([id,icon,name,goal,scope,skills])=>({id,icon,name,goal,scope,skills,owner:'Przemek'}))
+
+// Private specification repositories are display-only and never auto-activated.
+export const draftRepos=Object.freeze({
+ security:'asqo-security-skills',
+ intelligence:'asqo-ai-radar-skills',
+ career:'asqo-career-skills',
+ builder:'asqo-builder-skills',
+ privacy:'asqo-privacy-skills',
+ home:'asqo-home-skills',
+ health:'asqo-health-skills'
+})
+export function skillSource(id,skill){
+ const item=roadmap.find(a=>a.id===id)
+ if(!item?.skills.includes(skill))return null
+ const repo=id==='qa'?catalogue[skill]:draftRepos[id]
+ if(!repo)return null
+ return {repository:'przemastro/'+repo,path:'skills/'+skill+'/SKILL.md',draft:id!=='qa'}
+}

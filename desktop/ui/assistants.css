@@ -56,3 +56,4 @@
 .am-tile small{display:block;color:#9daed0;margin-bottom:5px}
 .am-tile details[open] summary{margin-bottom:8px}
 @media(max-width:980px){#assistants .am-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.am-tile .am-repo{overflow-wrap:anywhere;user-select:text;cursor:text;color:#a6e2d5}

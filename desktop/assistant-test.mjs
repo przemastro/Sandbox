@@ -52,3 +52,18 @@ test('2027 overview lists two runnable and six planned assistants',()=>{
   for(const skill of [...item.skills,'watch'])assert.throws(()=>authorize(item.id,skill,true,false))
  }
 })
+import {skillSource} from './ui/assistant-plan.js'
+test('separate repositories for seven non-QA profiles and no cross-profile lookup',()=>{
+ const repos=new Set()
+ for(const a of roadmap.slice(1)){
+  const refs=a.skills.map(skill=>skillSource(a.id,skill))
+  assert.equal(refs.length,2)
+  assert.equal(refs[0].repository,refs[1].repository)
+  assert.ok(refs.every(x=>x.draft))
+  assert.equal(skillSource(a.id,'app-inspector'),null)
+  for(const other of roadmap.filter(x=>x.id!==a.id))assert.equal(skillSource(other.id,a.skills[0]),null)
+  repos.add(refs[0].repository)
+ }
+ assert.equal(repos.size,7)
+ assert.equal(skillSource('qa','app-inspector').repository,'przemastro/asqo-action-skills')
+})
