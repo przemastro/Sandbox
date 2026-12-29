@@ -1,0 +1,21 @@
+// The host reads only public feeds. The reviewed skill runs in the existing isolated worker.
+import {collectRadar} from './radar-research.js'
+import {makeDraft} from './radar.js'
+import {guardedRequest} from './safety-stop.js'
+
+export async function runRadar(signal,{read,now,execute}={}){
+  return guardedRequest(signal,async active=>{
+    if(!read&&!globalThis.desktopHost?.connected)
+      throw Error('Start the Hub with npm run connected to read public sources.')
+    const {summary,rows,coverage,hasMarket,format}=await collectRadar(active,{read,now})
+    active.throwIfAborted()
+    if(!rows.length&&!hasMarket){
+      throw Error('No current data for a report. OpenAI · '+coverage.news+' arXiv · '+coverage.papers+' FRED · '+coverage.market)
+    }
+    if(!rows.length)return summary
+    const draft=await makeDraft(rows,active,execute)
+    // The pinned skill describes manual input. Attribute automatic labels to the feeds.
+    const sources=draft.split('\n').slice(3).join('\n').trim()
+    return format(sources)
+  })
+}

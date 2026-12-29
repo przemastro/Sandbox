@@ -14,9 +14,11 @@ Use Node.js 22 or later and an approved Electron runtime. Run these commands fro
 
 ## AI Radar pilot
 
-Open tasks for **AI Radar** by selecting its tile in **Assistants**. Select **Draft an AI report** and expand the skill specification. Choose **Insert example**, then **Create draft**. Download the draft as a text file before running the task again or closing the window.
+Start the app with `npm run connected`, open **Assistants → AI Radar** and click **Run AI Radar**. No publication fields, account key, model or scheduled task are needed. This action reads the public OpenAI News and arXiv cs.AI feeds, plus the NASDAQ Composite series from FRED. The host may reuse public responses for up to 30 minutes. It does not read local profile snapshots or the manual form.
 
-You can add up to 20 sources. Each needs a unique HTTPS URL, publication date, category and short note. To test duplicate detection, insert the same example twice and try to create a draft. The profile history records the time, task name and status.
+The report covers the last seven UTC calendar days, including today. It selects up to seven dated publications, giving priority to software testing, agents and coding. The keyword filter and short excerpts are for triage. The feeds can be incomplete. Index changes compare two available closes seven days apart and do not measure AI adoption. Failed sources are identified. If no current publications or comparable market data are available the run reports an error. **Stop** cancels the run. Only task metadata enters history. Use **Download report (.txt)** if you want to keep a copy.
+
+For a separate offline draft, open **Advanced · Use manual sources**, choose **Insert example** and click **Create draft**. You can enter up to 20 sources with unique HTTPS URLs, dates, source types and notes. Manual entries and the resulting draft stay on the device. AI Radar opens on the public report task each time you select the idle profile.
 
 The bundled skill comes from `przemastro/asqo-ai-radar-skills` at revision `84a21b7a6b7a698c07974481dee086afe5833813`. The validator checks the contract and runs a synthetic test before passing your entries to the isolated runtime. The skill does not fetch web pages, call a model, verify source credibility automatically or write to Horizon 365. Updating the bundled copy requires a new review and release. Market Brief is a separate skill.
 
@@ -42,7 +44,7 @@ The Playwright review uses local examples and simulated outcomes. It requires no
 2. Switch off **QA Assistant**. Security monitoring should continue, and **Missions** should be unavailable.
 3. Stop monitoring. Enable **QA Assistant**, select **Summarize QA runs** and click **Run task**.
 4. Select **Mission Chat** and click **Open mission**. You decide whether to run the mission in the QA view. Return to **Assistants**.
-5. Check that the two profiles retain their settings after a restart. Except for Health, the manager stores the last 30 log entries and the last task selection for each profile. Open **History** for full QA mission results. The Health Assistant resets to off when the app restarts. It keeps no task history. Start monitoring again manually.
+5. Check that the two profiles retain their settings after a restart. Except for Health, the manager stores the last 30 log entries for each profile. AI Radar and Health skip saving the last task selection. Open **History** for full QA mission results. The Health Assistant resets to off when the app restarts. It keeps no task history. Start monitoring again manually.
 
 ## Prototype limits
 

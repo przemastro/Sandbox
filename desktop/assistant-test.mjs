@@ -256,18 +256,3 @@ test('profile text, skill actions and summaries use English',()=>{
   }
  }
 })
-
-test('profile text, skill actions and summaries use English',()=>{
- assert.equal(roadmap.length,8)
- assert.equal(qaSummary({}),'Saved runs: 0 · need review: 0 · skipped records: 0')
- assert.equal(auditSummary([],'audit'),'The local ASQO audit log is empty.')
- assert.throws(()=>authorize('qa','watch',false,false),/Task unavailable for this profile/)
- for(const {goal,scope,skills} of roadmap){
-  assert.doesNotMatch(goal+scope,/[^\x20-\x7e·]/)
-  for(const name of skills){
-   if(!Object.hasOwn(pins,name))continue
-   assert.match(titles[name],/^[A-Z]/)
-   assert.doesNotMatch(titles[name],/[^\x20-\x7e→]/)
-  }
- }
-})

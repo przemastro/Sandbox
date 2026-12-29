@@ -3,6 +3,7 @@ import {mountReadiness} from './readiness.js'
 import {installRoutines} from './routines.js'
 import {mountSkills,titles} from './profile-skills.js'
 import {mountRadar} from './radar.js'
+import {runRadar} from './radar-run.js'
 import {roadmap,skillSource} from './assistant-plan.js'
 import {profiles,authorize,manager,auditSummary,qaSummary} from './assistant-core.js'
 import {readAuditEntries} from './device-store.js'
@@ -18,7 +19,8 @@ function enabled(id){
 }
 export const qaEnabled=()=>enabled('qa')
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
-const tasks={...titles,'ai-research-radar':'Draft an AI report',map:'App Inspector · Map an application',plan:'Mission Chat',custom:'Workflow builder',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
+const radarTask='ai-research-radar'
+const tasks={...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'Mission Chat',custom:'Workflow builder',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
 const remote=t=>['map','plan','custom'].includes(t)
 const time=()=>new Date().toLocaleTimeString('en-GB')
 function remember(id,text){
@@ -40,7 +42,7 @@ function restore(id){
    const li=document.createElement('li');li.textContent=entry;el(id+'-log').append(li)
   }
   const task=localStorage.getItem(key(id)+'.last')
-  if(profiles[id].includes(task))el(id+'-task').value=task
+  if(id!=='intelligence'&&profiles[id].includes(task))el(id+'-task').value=task
  }catch{el('am-msg').textContent='Could not restore settings.'}
 }
 let submitQA
@@ -61,6 +63,10 @@ export function installManager(qa){
    el(item.id+'-tile').classList.toggle('am-selected',selected)
   }
   el('am-heading').textContent=Object.hasOwn(profiles,next.id)?'Tasks':'Profile plan'
+  if(next.id==='intelligence'&&!jobs.running('intelligence')){
+   el('intelligence-task').value=radarTask
+   render()
+  }
   try{localStorage.setItem(key('selected'),next.id)}catch{}
  }
  for(const item of roadmap){
@@ -72,7 +78,10 @@ export function installManager(qa){
    <span class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Available':'Planned'}</span></span>
    <strong>${item.name}</strong><span class="am-goal">${item.goal}</span></button>
    ${live?`<label class="am-toggle"><input role="switch" aria-label="${item.name}" type="checkbox" id="${item.id}-switch"><span></span></label>`:''}`
-  tile.querySelector('button').onclick=()=>selectProfile(item.id)
+  tile.querySelector('button').onclick=()=>{
+   selectProfile(item.id)
+   if(item.id==='intelligence')el('intelligence-start').scrollIntoView({block:'nearest'})
+  }
   root.querySelector('.am-overview').append(tile)
   const card=document.createElement('article')
   card.id=item.id+'-card'
@@ -81,12 +90,11 @@ export function installManager(qa){
   if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} This profile cannot run tasks yet.</p>`
   root.querySelector('.am-grid').append(card)
  }
- let runRadar,refreshBreak,refreshCoach,refreshRoutines
+ let radar,refreshBreak,refreshCoach,refreshRoutines
  const ids=Object.keys(profiles)
  const forms=new Map(),pending=new Map()
  const readers=Object.fromEntries(ids.map(id=>[id,async(task,signal)=>{
-  if(Object.hasOwn(titles,task))return pending.get(id)(signal)
-  if(id==='intelligence')return runRadar(task,signal)
+  if(Object.hasOwn(titles,task)||task===radarTask)return pending.get(id)(signal)
   if(id==='qa')return qaSummary(localStorage)
   if(id!=='security')throw Error('Unsupported task')
   await flushAudit()
@@ -96,6 +104,7 @@ export function installManager(qa){
  }]))
  const jobs=manager(readers,stopped,(id,task,status,result)=>{
   const out=el(id+'-result')
+  if(id==='intelligence')result=radar.display(task,status,result)
   out.textContent=time()+' · '+status+' · '+tasks[task]+(result?'\n'+result:'')
   if(status!=='Monitoring')remember(id,tasks[task]+' · '+status)
   render()
@@ -126,10 +135,7 @@ export function installManager(qa){
    const task=el(id+'-task').value,sw=el(id+'-switch')
    forms.get(id).update(task,blocked||!on||busy)
    if(id==='health')refreshBreak?.()
-   if(id==='intelligence'){
-    el(id+'-card').querySelector('.radar-panel').hidden=task!=='ai-research-radar'
-    if(task!=='ai-research-radar')el(id+'-result').nextElementSibling.hidden=true
-   }
+   if(id==='intelligence')radar.update(task,blocked||!on||busy)
    sw.checked=on;sw.disabled=busy
    if(id==='qa')el('qa-open-missions').hidden=!on||blocked
    el(id+'-state').textContent=blocked?'STOP':!on?'Disabled':actual?qa.label():running?'Running':'Ready'
@@ -137,12 +143,13 @@ export function installManager(qa){
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
    el(id+'-tile').dataset.status=el(id+'-card').dataset.status
    el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
-   el(id+'-start').textContent=remote(task)?'Open mission':task==='ai-research-radar'?'Create draft':Object.hasOwn(titles,task)?'Run skill':'Run task'
+   el(id+'-start').textContent=remote(task)?'Open mission':task===radarTask?'Run AI Radar':Object.hasOwn(titles,task)?'Run skill':'Run task'
    el(id+'-stop').disabled=!running
    el(id+'-stop').hidden=actual
    el(id+'-stopqa').hidden=!actual
    el(id+'-stopqa').disabled=!qa.cancellable()
    el(id+'-hint').textContent=busy?'Finish the task before disabling this profile.':remote(task)?'Select the input and approve the run in QA.':Object.hasOwn(titles,task)?'Results appear below. History stores only task metadata.':'Reads local data without calling a model.'
+   if(task===radarTask&&!busy)el(id+'-hint').textContent=radar.hint
   }
  }
  for(const id of ids){
@@ -155,7 +162,10 @@ export function installManager(qa){
   <output id="${id}-result">No results yet this session.</output>
   <ol id="${id}-log" hidden style="display:none"></ol>
   <a href="${id==='qa'?'#history':'#audit'}">${id==='qa'?'Full QA history':'ASQO audit log'} →</a>`
-  if(id==='intelligence'){card.querySelector('a').remove();runRadar=mountRadar(card)}
+  if(id==='intelligence'){
+   card.querySelector('a').remove()
+   radar=mountRadar(card,runRadar,()=>start(true))
+  }
   if(id==='qa'){
    card.querySelector('a').remove()
    card.querySelector('.am-top').insertAdjacentHTML('afterend',
@@ -178,20 +188,21 @@ export function installManager(qa){
    render();refreshRoutines?.();refreshCoach?.()
   }
   el(id+'-task').onchange=render
-  el(id+'-start').onclick=async()=>{
+  el(id+'-start').onclick=()=>start()
+  async function start(manual=false){
    if(id==='health')return
    const task=el(id+'-task').value
    el('am-msg').textContent=''
    try{
     authorize(id,task,enabled(id),stopped())
     if(id==='qa'&&qa.active()||jobs.running(id))return
-    localStorage.setItem(key(id)+'.last',task)
+    if(id!=='intelligence')localStorage.setItem(key(id)+'.last',task)
     if(remote(task)){
      if(!qa.select(task))throw Error('Finish the current mission first.')
      remember(id,'Opened · '+tasks[task])
      location.hash='run'
-    }else if(Object.hasOwn(titles,task)){
-     pending.set(id,forms.get(id).capture())
+    }else if(task===radarTask||Object.hasOwn(titles,task)){
+     pending.set(id,task===radarTask?radar.capture(manual):forms.get(id).capture())
      try{await jobs.start(id,task,enabled(id))}finally{pending.delete(id)}
     }else await jobs.start(id,task,enabled(id))
    }catch(err){el(id+'-result').textContent=err instanceof SyntaxError?'Check the JSON syntax.':err.message}

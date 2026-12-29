@@ -25,19 +25,23 @@ export async function makeDraft(rows,signal,execute=invoke){
  return draft
 }
 
-export function mountRadar(card){
+export function mountRadar(card,runRadar,submitManual){
  const panel=document.createElement('div')
  panel.className='radar-panel'
- panel.innerHTML=`<details><summary>Specification · ai-research-radar</summary><pre></pre></details>
+ panel.innerHTML=`<p role="alert"></p>
+ <details><summary>Advanced · Use manual sources</summary>
+ <p class="am-hint">Create a local draft from 1–20 publications. This form works offline. Your entries stay on this device.</p>
+ <details><summary>Specification · ai-research-radar</summary><pre></pre></details>
  <div class="radar-inputs"></div>
- <div class="am-actions"><button class="secondary" type="button">+ Add source</button><button class="secondary" type="button">Insert example</button></div>
- <p role="alert"></p>`
- card.querySelector('.am-hint').before(panel)
+ <div class="am-actions"><button class="secondary" type="button">+ Add source</button><button class="secondary" type="button">Insert example</button><button class="primary" type="button">Create draft</button></div>
+ </details>`
+ card.querySelector('output').before(panel)
  panel.querySelector('pre').textContent=repo+' @ '+revision+'\n'+bundle['skills/ai-research-radar/SKILL.md']
  const list=panel.querySelector('.radar-inputs'),alert=panel.querySelector('[role=alert]')
- const [add,example]=panel.querySelectorAll('button')
+ const [add,example,create]=panel.querySelectorAll('button')
+ create.onclick=submitManual
  const save=document.createElement('button')
- save.textContent='Download draft (.txt)';save.className='secondary';save.hidden=true
+ save.type='button';save.className='secondary';save.hidden=true
  card.querySelector('output').after(save)
  function row(){
   const item=document.createElement('fieldset')
@@ -70,30 +74,61 @@ export function mountRadar(card){
   item.querySelector('textarea').value='Synthetic example. The vendor claims that QA tests run faster.'
  }
  row()
- let draft=''
+ let draft='',manual=false
  save.onclick=()=>{
+  if(!draft)return
   const link=document.createElement('a')
   link.download='AI-Radar-'+new Date().toISOString().slice(0,10)+'.txt'
   link.href=URL.createObjectURL(new Blob([draft],{type:'text/plain;charset=utf-8'}))
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
  }
- return async(_,signal)=>{
-  const rows=[...list.children].map(item=>({
-   date:item.querySelector('input').value,kind:item.querySelector('select').value,
-   url:item.querySelector('input[type=url]').value.trim(),text:item.querySelector('textarea').value
-  }))
-  const abort=missionController()
-  const combined=AbortSignal.any([signal,abort.signal])
-  alert.textContent='';save.hidden=true
-  const controls=[...panel.querySelectorAll('button,fieldset')]
-  controls.forEach(c=>c.disabled=true)
-  try{
-   draft=await makeDraft(rows,combined)
-   save.hidden=false
-   return draft
-  }catch(e){
-   if(!combined.aborted)alert.textContent=e.message
-   throw e
-  }finally{controls.forEach(c=>c.disabled=false);sync()}
+ const offline='Public sources require Connected mode. Start the Hub with npm run connected or use manual sources below.'
+ return {
+  get hint(){
+   return globalThis.desktopHost?.connected?'Read public sources once. No API key or AI model is required. Reports stay in this session unless you download them.':offline
+  },
+  update(task,disabled){
+   panel.hidden=task!==name
+   panel.querySelector('details').inert=disabled
+   save.hidden=panel.hidden||!draft
+  },
+  display(task,status,result){
+   draft=''
+   save.hidden=true
+   if(task!==name||status!=='Error')alert.textContent=''
+   if(task!==name)return result
+   if(status==='Running')return manual?'Preparing a local draft…':'Reading public AI sources…'
+   if(status==='Error'&&alert.textContent)return 'No report generated.'
+   if(status==='Completed'&&result){
+    draft=result
+    save.textContent=manual?'Download draft (.txt)':'Download report (.txt)'
+    save.hidden=false
+   }
+   return result
+  },
+  capture(useManual){
+   manual=useManual
+   // The public reader never receives values from the local draft form.
+   const rows=manual?[...list.children].map(item=>({
+    date:item.querySelector('input').value,kind:item.querySelector('select').value,
+    url:item.querySelector('input[type=url]').value.trim(),text:item.querySelector('textarea').value
+   })):null
+   return async signal=>{
+    const combined=AbortSignal.any([signal,missionController().signal])
+    try{
+     combined.throwIfAborted()
+     requireRunning()
+     if(!rows&&!globalThis.desktopHost?.connected)throw Error(offline)
+     const report=rows?await makeDraft(rows,combined):await runRadar(combined)
+     combined.throwIfAborted()
+     requireRunning()
+     if(typeof report!=='string'||!report.trim())throw Error('No usable sources returned. Try again later.')
+     return report
+    }catch(e){
+     if(!combined.aborted)alert.textContent=e?.message||'AI Radar is unavailable. Try again later.'
+     throw e
+    }
+   }
+  }
  }
 }
