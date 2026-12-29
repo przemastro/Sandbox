@@ -9,12 +9,12 @@ const instancePath=root=>join(root,'instance.json')
 const id=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x)
 const no={status:'unavailable'}
 
-async function metadata(path){
+async function metadata(path,limit=1024){
  let h
  try{
   h=await fs.open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK)
   const s=await h.stat()
-  if(!s.isFile()||s.nlink!==1||s.uid!==process.getuid()||(s.mode&0o777)!==0o600||s.size>1024)throw Error('Invalid local metadata')
+  if(!s.isFile()||s.nlink!==1||s.uid!==process.getuid()||(s.mode&0o777)!==0o600||s.size>limit)throw Error('Invalid local metadata')
   return JSON.parse(await h.readFile('utf8'))
  }catch(e){if(e.code==='ENOENT')return null;throw e}
  finally{await h?.close()}
@@ -34,19 +34,20 @@ async function live(root){
  return info
 }
 
-async function sendRun(root,signal){
+async function sendRun(root,signal,assistant){
  let hub
  try{hub=await live(root)}catch{return no}
  if(!hub)return null
  if(signal?.aborted)return no
- const nonce=randomUUID(),request=join(root,'request-'+nonce),answer=join(root,'answer-'+nonce)
+ const nonce=randomUUID(),request=join(root,(assistant?'assistant-':'request-')+nonce),answer=join(root,'answer-'+nonce)
  const deadline=Date.now()+8000
  try{
-  await publish(request,{session:hub.session,expires:deadline})
+  await publish(request,{session:hub.session,expires:deadline,assistant})
   while(Date.now()<deadline&&!signal?.aborted){
-   const result=await metadata(answer)
+   const result=await metadata(answer,assistant?65536:1024)
    if(result){
     if(result.session!==hub.session)return no
+    if(assistant)return result
     if(result.status==='busy')return {status:'busy'}
     if(result.status==='running'&&id(result.runId))
      return {status:'running',runId:result.runId,startedAt:result.startedAt}
@@ -68,7 +69,7 @@ async function listen(root,dispatch){
  let closed=false,scanning=false
  const handling=new Set()
  async function accept(name){
-  const request=join(root,name),answer=join(root,name.replace('request-','answer-'))
+  const request=join(root,name),answer=join(root,name.replace(/^(request|assistant)-/,'answer-'))
   const data=await metadata(request)
   if(!data)return
   if(!Number.isSafeInteger(data.expires)||data.expires<=Date.now()||data.expires>Date.now()+8500||data.session!==session){
@@ -78,9 +79,9 @@ async function listen(root,dispatch){
   // Claim exactly once. A cancelled client can withdraw before this point.
   await fs.unlink(request)
   if(closed||Date.now()>=data.expires)return
-  const {status,runId,startedAt}=await dispatch('run')
+  const result=name.startsWith('assistant-')?await dispatch('assistant',data.assistant):await dispatch('run')
   if(closed||Date.now()>=data.expires)return
-  await publish(answer,{session,status,runId,startedAt})
+  await publish(answer,{session,...result})
   setTimeout(()=>fs.unlink(answer).catch(()=>{}),10000).unref()
  }
  async function scan(){
@@ -90,7 +91,7 @@ async function listen(root,dispatch){
    if((await metadata(path))?.session!==session)return
    for(const name of await fs.readdir(root)){
     if(closed||handling.size>=12)break
-    if(!name.startsWith('request-')||!id(name.slice(8))||handling.has(name))continue
+    if(!/^(request|assistant)-/.test(name)||!id(name.slice(name.indexOf('-')+1))||handling.has(name))continue
     handling.add(name)
     void accept(name).catch(()=>{}).finally(()=>handling.delete(name))
    }
@@ -98,7 +99,7 @@ async function listen(root,dispatch){
  }
  let watcher
  try{
-  watcher=watch(root,{persistent:false},(_event,name)=>{if(!name||name.startsWith('request-'))void scan()})
+  watcher=watch(root,{persistent:false},(_event,name)=>{if(!name||/^(request|assistant)-/.test(name))void scan()})
   watcher.on('error',()=>watcher.close())
  }catch{}
  const interval=setInterval(scan,500)

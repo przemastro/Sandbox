@@ -20,7 +20,7 @@ const parsed=response=>{
  return response.result.structuredContent
 }
 
-test('modern discover and list are deterministic, scoped to two tools, without Hub access',async()=>{
+test('modern discover and list are deterministic, scoped to five tools, without Hub access',async()=>{
  const handle=createHandler(assert.fail)
  const {result}=await handle(modern(1,'server/discover'))
  assert.equal(result.resultType,'complete')
@@ -32,7 +32,7 @@ test('modern discover and list are deterministic, scoped to two tools, without H
  const list=await handle(modern(2,'tools/list'))
  assert.deepEqual(list.result,(await handle(modern(3,'tools/list'))).result)
  const {tools}=list.result
- assert.deepEqual(tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result'])
+ assert.deepEqual(tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','get_assistant_result'])
  assert.deepEqual(tools[0].inputSchema,{type:'object',properties:{},additionalProperties:false})
  assert.equal(tools[0].annotations.readOnlyHint,false)
  assert.equal(tools[0].annotations.idempotentHint,false)
@@ -51,7 +51,7 @@ test('legacy Codex initialization and modern version validation both work',async
  assert.deepEqual(init.result.capabilities,{tools:{listChanged:false}})
  assert.equal(await handle({jsonrpc:'2.0',method:'notifications/initialized'}),undefined)
  assert.deepEqual((await handle(req(3,'ping'))).result,{})
- assert.equal((await handle(req(4,'tools/list'))).result.tools.length,2)
+ assert.equal((await handle(req(4,'tools/list'))).result.tools.length,5)
  const bad=start(5)
  bad.params._meta={..._meta,'io.modelcontextprotocol/protocolVersion':'2099-01-01'}
  assert.equal((await handle(bad)).error.code,-32022)

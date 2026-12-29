@@ -142,7 +142,7 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  }
  await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'asqo-test',version:'1'}})
  child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n')
- assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result'])
+ assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','get_assistant_result'])
  const command=async(name,args={})=>(await rpc('tools/call',{name,arguments:args})).structuredContent
  const started=await command('run_ai_radar')
  assert.equal(started.status,'running')
@@ -162,4 +162,98 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  assert.equal(jobs.history().length,1)
  assert.equal(jobs.history()[0].status,'completed')
  child.stdin.end()
+})
+
+import {assistantHandler,catalog,resolveRequest} from './ui/assistant-dispatch.js'
+
+test('Polish requests through stdio, mailbox and renderer enforce consent, scope and result identity',{skip:!unix,timeout:30000},async t=>{
+ const {home,make,optIn}=await fixture(t)
+ await optIn()
+ let grant=false,on=true,receive,prepared=0
+ const energy=catalog.find(c=>c.skill==='energy-balance')
+ const meta={id:energy.repository+'/'+energy.skill,revision:energy.revision,isolated:true,version:'1.0.0'}
+ const storage={getItem:key=>storage[key]||null,setItem:(key,value)=>{storage[key]=value}}
+ globalThis.localStorage=storage
+ t.after(()=>delete globalThis.localStorage)
+ const hub=make(command=>void receive(command))
+ const host={connected:true,onRadarCommand(fn){receive=fn},radarReply:(...args)=>hub.reply(...args)}
+ const readers={}
+ const jobs=manager(readers,()=>false,()=>{})
+ const router=assistantHandler({jobs,enabled:()=>on,shared:()=>grant,connected:()=>true,storage,
+  prepare:async()=>{prepared++;return {skill:meta}},
+  collect:async({id,name,online})=>{
+   assert.deepEqual([id,name,online],['home','energy-balance',false])
+   return {state:'completed',text:'Synthetic balance 2 kWh'}
+  }})
+ Object.assign(readers,router.readers)
+ listenForRadar(host,null,{assistant:router.handle,enabled:()=>false})
+ assert.equal(await hub.start(),true)
+ const child=spawn(process.execPath,[join(base,'radar-mcp.cjs')],{env:{HOME:home},stdio:['pipe','pipe','pipe']})
+ t.after(()=>child.kill())
+ const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
+ let id=0
+ async function rpc(method,params){
+  child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:++id,method,params})+'\n')
+  const response=JSON.parse((await lines.next()).value)
+  assert.equal(response.id,id)
+  assert.equal(response.error,undefined)
+  return response.result
+ }
+ await rpc('initialize',{protocolVersion:'2025-11-25'})
+ const call=async(name,args={})=>(await rpc('tools/call',{name,arguments:args})).structuredContent
+ const request=request=>call('request_assistant',{request})
+ const result=runId=>call('get_assistant_result',{runId})
+ const {skills}=await call('list_assistant_skills')
+ assert.deepEqual(skills,catalog)
+ assert.equal(new Set(skills.map(s=>s.profile)).size,8)
+ assert.equal(skills.find(s=>s.skill==='app-inspector').mode,'unsupported')
+ const query='Podsumuj wyniki testów'
+ assert.equal((await request(query)).status,'unavailable')
+ grant=true
+ for(const q of ['Podsumuj wyniki testów i bilans energii','Nie podsumowuj wyników testów','Sprawdź to','app-inspector','ai-research-radar','../../run.js']){
+  assert.equal((await request(q)).status,'clarify')
+ }
+ assert.equal((await request('Oblicz bilans energii')).status,'unavailable')
+ for(const q of ['Sprawdź uprawnienia aplikacji','Porównaj oferty pracy','Znajdź duplikaty skilli','Pokaż notowania Nasdaq']){
+  assert.equal((await request(q)).status,'unavailable')
+ }
+ assert.equal(prepared,0)
+ assert.equal(jobs.history().length,0)
+ const run=await request(query)
+ assert.equal(run.status,'running')
+ assert.equal(run.skill,'summary')
+ const answer=await result(run.runId)
+ assert.equal(answer.status,'completed')
+ assert.match(answer.report,/Saved runs: 0/)
+ assert.equal((await result(randomUUID())).status,'unavailable')
+ on=false
+ assert.equal((await result(run.runId)).status,'unavailable')
+ assert.equal((await request(query)).status,'unavailable')
+ assert.equal(jobs.history().length,1)
+ on=true
+ const balance=()=>request('Oblicz bilans energii')
+ storage['qa-public-sources-v1']=JSON.stringify([{name:energy.repository,kind:'skills',ref:energy.revision}])
+ assert.equal((await balance()).status,'unavailable')
+ assert.equal(prepared,0)
+ storage['qa.chat.quarantine.v1']=JSON.stringify([[meta.id,{status:'approved',revision:JSON.stringify([meta.id,meta.revision,meta.version,true])}]])
+ const homeRun=await balance()
+ assert.equal(homeRun.status,'running')
+ assert.equal((await result(homeRun.runId)).report,'Synthetic balance 2 kWh')
+ assert.equal(prepared,1)
+ storage['qa-public-sources-v1']='[]'
+ router.revoke()
+ assert.equal((await result(homeRun.runId)).status,'unavailable')
+ assert.equal((await balance()).status,'unavailable')
+ assert.doesNotMatch(JSON.stringify(jobs.history()),/Synthetic/)
+ child.stdin.end()
+})
+
+test('Polish intents select fixed capabilities across profiles',()=>{
+ for(const [text,skill] of [
+  ['Pokaż odrzucone działania','denied'],['Podsumuj wyniki testów','summary'],
+  ['Porównaj oferty pracy','qa-job-monitor'],['Znajdź duplikaty skilli','skill-duplicate-detector'],
+  ['Sprawdź uprawnienia aplikacji','permission-review'],['Oblicz bilans energii','energy-balance'],
+  ['Pokaż notowania Nasdaq','market-brief'],['Przypomnij o przerwie za 30 minut','activity-reminder']
+ ])assert.equal(resolveRequest(text)?.skill,skill)
+ assert.equal(resolveRequest('Przypomnij o przerwie za 1 minutę'),null)
 })

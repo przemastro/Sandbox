@@ -4,7 +4,7 @@ if(process.isMainFrame)contextBridge.exposeInMainWorld('desktopHost',{
  onRadarCommand:receive=>{
   if(subscribed||typeof receive!=='function'||!process.argv.includes('--qa-network-on'))return
   subscribed=true
-  ipcRenderer.on('radar:command',(_event,command)=>{void receive({runId:command?.runId})})
+  ipcRenderer.on('radar:command',(_event,command)=>{void receive({runId:command?.runId,assistant:command?.assistant})})
   void ipcRenderer.invoke('radar:ready').catch(()=>{})
  },
  radarReply:(runId,status,report)=>ipcRenderer.invoke('radar:reply',runId,status,report),

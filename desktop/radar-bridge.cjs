@@ -28,7 +28,35 @@ function createBridge({send,directory=defaultDirectory(),ackMs=5000,runMs=300000
    return false
   }finally{clear(job);job.resolve(unavailable)}
  }
+ const requests=new Map()
+ function request(assistant){
+  if(!assistant||typeof assistant!=='object'||requests.size>=8)return unavailable
+  const runId=randomUUID()
+  return new Promise(resolve=>{
+   const finish=data=>{clearTimeout(timer);requests.delete(runId);resolve(data)}
+   const timer=setTimeout(()=>finish(unavailable),ackMs)
+   requests.set(runId,{finish,assistant})
+   try{send({runId,assistant})}catch{finish(unavailable)}
+  })
+ }
  async function reply(id,next,text){
+  const pending=requests.get(id)
+  if(pending){
+   if(closing||!await registered(directory)||closing||requests.get(id)!==pending)return false
+   const {assistant,finish}=pending
+   if(!['running','busy','unavailable','completed','cancelled','failed'].includes(next)){
+    finish(unavailable);return false
+   }
+   const data={status:next,runId:assistant.lookup||id}
+   if(next==='completed'&&assistant.lookup){
+    if(typeof text!=='string'||Buffer.byteLength(JSON.stringify(text))>49152||/file:\/\/|\/(Users|home|private|var|tmp)\/|sk-[\w-]{16,}|github_pat_|gh[pousr]_|bearer\s|password|api[_-]?key|authorization:/i.test(text)){
+     finish(unavailable);return false
+    }
+    data.report=text
+   }
+   finish(data)
+   return true
+  }
   const job=current
   if(!job||id!==job.id||job.ending||typeof next!=='string')return false
   if(next==='running'){
@@ -55,8 +83,9 @@ function createBridge({send,directory=defaultDirectory(),ackMs=5000,runMs=300000
   if(!job.state||!['completed','failed','cancelled'].includes(next))return false
   return end(job,next,next==='completed'?text:undefined)
  }
- async function dispatch(action){
+ async function dispatch(action,assistant){
   if(closing||!await registered(directory)||closing)return unavailable
+  if(action==='assistant')return request(assistant)
   if(action!=='run')return unavailable
   if(current)return current.state||current.accepted
   const job={id:randomUUID()}
@@ -75,6 +104,7 @@ function createBridge({send,directory=defaultDirectory(),ackMs=5000,runMs=300000
  }
  async function close(){
   closing=true
+  for(const entry of requests.values())entry.finish(unavailable)
   if(server){const stop=server;server=null;await stop()}
   if(current)await end(current,'cancelled')
  }

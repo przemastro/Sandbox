@@ -10,13 +10,14 @@ const repo=skillSource('intelligence',name).repository
 
 // Only the desktop bridge can request a public run. A command never provides
 // a task, a model, a credential or source text.
-export function listenForRadar(host,radar,{enabled,busy,start}){
+export function listenForRadar(host,radar,{enabled,busy,start,assistant}){
  if(typeof host?.onRadarCommand!=='function'||typeof host.radarReply!=='function')return
  let active=null
  const unavailable=()=>!host.connected||!enabled()||stopped()
  host.onRadarCommand(async command=>{
   const runId=command?.runId
   if(typeof runId!=='string'||!/^([a-f0-9]{8}-)([a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(runId)||active===runId)return
+  if(command.assistant!==undefined)return assistant?.(command,(...args)=>host.radarReply(...args))
   const reply=async(...args)=>{
    try{return await host.radarReply(runId,...args)}catch{return false}
   }

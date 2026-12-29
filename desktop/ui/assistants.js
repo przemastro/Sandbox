@@ -1,3 +1,4 @@
+import {assistantHandler} from './assistant-dispatch.js'
 import {installRoutines} from './routines.js'
 import {titles} from './profile-skills.js'
 import {mountRadar,listenForRadar} from './radar.js'
@@ -59,10 +60,27 @@ export function installManager(){
  }
  let radar,refreshRoutines,readRadar
  const ids=Object.keys(profiles)
- const readers={intelligence:(task,signal)=>{
+ const readers={}
+ const grants=new Set()
+ function remind(minutes,signal,guard){
+  return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{
+    if(!guard())return reject(Error())
+    const banner=document.createElement('button')
+    banner.className='panel'
+    banner.style.cssText='position:fixed;bottom:1rem;right:1rem;z-index:60'
+    banner.textContent='Time for a break · Dismiss'
+    banner.onclick=()=>banner.remove()
+    document.body.append(banner)
+    resolve('Break reminder displayed.')
+   },minutes*60000)
+   signal.addEventListener('abort',()=>{clearTimeout(timer);reject(Error())},{once:true})
+  })
+ }
+ const radarReader=(task,signal)=>{
   if(task!==radarTask||!readRadar)throw Error('Missing Radar request')
   return readRadar(signal)
- }}
+ }
  function showHistory(id){
   const list=el(id+'-log')
   const rows=activity(jobs,id)
@@ -86,6 +104,11 @@ export function installManager(){
   get storage(){return localStorage},
   storageError(){el('am-msg').textContent='Activity history is available only for this session.'}
  })
+ const assistant=assistantHandler({jobs,enabled,shared:id=>grants.has(id),connected:()=>globalThis.desktopHost?.connected,remind})
+ Object.assign(readers,assistant.readers)
+ readers.intelligence=(task,signal)=>task===radarTask?radarReader(task,signal):assistant.readers.intelligence(task,signal)
+ window.addEventListener('mission-sources-changed',assistant.revoke)
+ window.addEventListener('skill-decisions-changed',assistant.revoke)
  let last=''
  function render(){
   const blocked=stopped()
@@ -109,18 +132,27 @@ export function installManager(){
   const card=el(id+'-card')
   card.innerHTML=`<div class="am-top"><span class="am-icon">${roadmap.find(a=>a.id===id).icon}</span><div><h2>${names[id]}</h2><span class="am-status" id="${id}-state"></span></div>
   </div>
+  <label><input type="checkbox" id="${id}-share"> Allow Codex requests and sharing local results this session (including private data). Public Radar has separate access.</label>
   <button type="button" class="secondary" id="${id}-stop" hidden>Stop</button>
   <output id="${id}-result" hidden></output>
   <ol aria-label="Activity history" id="${id}-log"></ol>
   ${id==='qa'?'<div class="qa-links"><a href="#history">QA history</a><a href="#maintenance">Lesson permissions</a></div>':id==='security'?'<a href="#audit">Security audit</a>':''}`
   if(id==='intelligence')radar=mountRadar(card,runRadar)
   showHistory(id)
+  const share=el(id+'-share')
+  share.checked=false
+  share.onchange=()=>{
+   if(share.checked)grants.add(id)
+   else grants.delete(id)
+   assistant.revoke()
+  }
   el(id+'-switch').onchange=e=>{
    if(jobs.running(id)){e.target.checked=enabled(id);return}
    try{
     if(id==='health')remindersEnabled=e.target.checked
     else localStorage.setItem(key(id)+'.active',e.target.checked?'on':'off')
    }catch{e.target.checked=enabled(id);el('am-msg').textContent='Could not save changes.'}
+   if(!enabled(id)){share.checked=false;grants.delete(id);assistant.revoke()}
    render();refreshRoutines?.()
   }
   el(id+'-stop').onclick=()=>{
@@ -144,7 +176,7 @@ export function installManager(){
  selectProfile(initial)
  refreshRoutines=installRoutines(root,{enabled,jobs})
  const sync=()=>{
-  if(stopped())for(const id of ids)jobs.stop(id)
+  if(stopped()){assistant.revoke();for(const id of ids)jobs.stop(id)}
   render()
  }
  window.addEventListener('hashchange',sync)
@@ -152,6 +184,7 @@ export function installManager(){
  setInterval(sync,500)
  sync()
  listenForRadar(globalThis.desktopHost,radar,{
+  assistant:assistant.handle,
   enabled:()=>enabled('intelligence'),
   busy:()=>jobs.running('intelligence')||!!readRadar,
   async start(execute){

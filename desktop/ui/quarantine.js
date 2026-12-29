@@ -7,6 +7,15 @@ function load(){
  if(!Array.isArray(rows))throw Error('Invalid local quarantine data.');
  return new Map(rows);
 }
+// Preflight only. Execution still requires the complete validated identity.
+export function approvedRevision(id,revision){
+ try{
+  const row=load().get(id)
+  if(row?.status!=='approved')return false
+  const [name,sha,,isolated]=JSON.parse(row.revision)
+  return name===id&&sha===revision&&isolated===true
+ }catch{return false}
+}
 export function savedApprovals(skills){
  const state=load();
  return skills.filter(s=>{

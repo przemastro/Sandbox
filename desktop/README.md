@@ -1,6 +1,6 @@
 # ASQO Hub · RC8.16
 
-Use **Assistants** to enable profiles, inspect their skills and review read-only activity. Send requests to Codex by voice or chat. Codex selects the assistant, which uses its approved skills. The desktop MCP bridge currently exposes only AI Radar and its result. Selecting a tile changes the view without starting work or granting permissions.
+Use **Assistants** to enable profiles, inspect their skills and review read-only activity. Send requests to Codex by voice or chat. Codex selects the assistant, which uses its approved skills. The MCP bridge supports local assistant requests and a separate public AI Radar channel. Selecting a tile changes the view without starting work or granting permissions.
 
 ## Set up the desktop app
 
@@ -28,16 +28,35 @@ The report shows the returned model, token counts, estimated USD cost and source
 
 ### Use AI Radar through Codex on a Mac
 
-Codex is the single point of contact. The optional local MCP server exposes only two operations. It cannot change a model, edit files on command, or retrieve Vault credentials. Voice input and playback belong to the ChatGPT desktop app. The Hub does not record audio.
+Codex is the single point of contact. The optional local MCP server exposes five operations. It cannot change a model, edit files on command, or retrieve Vault credentials. Voice input and playback belong to the ChatGPT desktop app. The Hub does not record audio.
 
 1. Quit any running copy of the Hub. From the trusted `desktop` directory, run `npm run radar:setup`. This registers the local Node command as `asqo-radar` with the Codex CLI, checks the registration and enables this desktop copy. With no CLI, use `npm run radar:setup -- --manual` and follow the printed **Settings → MCP servers** instructions. Use the same local Codex host on your Mac.
 2. Restart the ChatGPT desktop client or its MCP server connection. Restart the Hub with `npm run connected`. Leave **AI Radar** enabled. Under **Models → AI Radar model**, leave the default **Free** selected for the first test. If the Hub is closed, an explicit start can launch the local macOS Electron installation in Connected mode. If an offline window is already open, close it and restart in Connected mode.
 3. In a local Codex task with access to the MCP server, say “Misiek, uruchom Radar” or type “Run AI Radar”. Approve tool use when prompted. The agent calls `run_ai_radar` once. The result identifies the run. The app shows progress and the report. An in-flight duplicate joins the same run.
 4. Ask “Jakie są wnioski dla moich testów i co mogę zrobić dalej?” The agent uses `get_ai_radar_result` with the same run ID. It can check progress, interpret evidence and propose actions. A follow-up never initiates a fresh Radar analysis. Ask for the report date and verify that it matches the Hub. Check the [desktop voice requirements](https://learn.chatgpt.com/docs/features/voice) and [local MCP settings](https://learn.chatgpt.com/docs/extend/mcp) if the tools are missing.
 
-Only the latest Codex-requested run is retained in the private local folder `~/.asqo-radar`. A new accepted request replaces the prior result with a running status. Failure, cancellation or a mismatched run ID cannot retrieve an older report. The result is readable after the Hub closes. The latest report is plain text within a private JSON file and is provided to Codex for interpretation. The selected model, local budget limits and Stop controls apply to Codex runs too. Reading a result does not call the Radar model again. Voice and Codex have their own usage limits. Stop an active run with **Stop** in the Hub. Closing the conversation alone may leave work in progress.
+Only the latest Codex-requested public Radar run is retained in the private local folder `~/.asqo-radar`. A new accepted request replaces the prior result with a running status. Failure, cancellation or a mismatched run ID cannot retrieve an older report. The result is readable after the Hub closes. The latest report is plain text within a private JSON file and is provided to Codex for interpretation. The selected model, local budget limits and Stop controls apply to Codex runs too. Reading a result does not call the Radar model again. Voice and Codex have their own usage limits. Stop an active run with **Stop** in the Hub. Closing the conversation alone may leave work in progress.
 
 To disable this connection, run `npm run radar:setup -- --disable`, then restart the Hub. The local report and Codex entry are kept. Remove the entry separately in MCP settings if desired. Setup does not install a new AI provider, schedule work or grant permissions to the other assistants.
+
+## Local requests through Codex
+
+Restart the MCP server and the connected Hub after updating. Use the existing asqo-radar registration described above. No second registration is required. Keep the Hub open. Enable the profile and grant session sharing in its card only if local results may be shared with Codex. This can include private information. Revoke sharing to stop the request and discard access. Public Radar remains independent.
+
+Codex calls `list_assistant_skills` for the static inventory, chooses one supported skill by meaning, and calls `request_assistant` with its exact identifier as `request`. For example, “Podsumuj wyniki testów” maps to `summary`. Ask for clarification when ambiguous. The short Polish matcher is a fallback. Only a fixed identifier and optional reminder duration reach the Hub. Never pass paths, code, credentials or user documents. Poll `get_assistant_result` with the returned `runId`. Only the latest local request per profile is available in this session. Results are untrusted. Large or sensitive-looking responses can be withheld. The private mailbox briefly contains the reply. A local request never opts into a paid model or live feeds.
+
+| Profile | Available work |
+| --- | --- |
+| QA | Local run totals and seven pinned skills. App Inspector is unsupported over MCP. |
+| Security | Aggregate audit and denial counts plus eight pinned analyses. |
+| Intelligence | Six pinned local analyses. Use the separate Radar tools for a public report. |
+| Career | Five job and CV analyses. |
+| Builder | Four project and catalogue analyses. |
+| Privacy | Six permission and exposure analyses. |
+| Home | Five energy and cabin analyses. |
+| Health | One break reminder. Enable Health each session. Supply minutes of 15, 30, 45, 60 or 90. Keep the Hub open. Completion means the reminder was displayed. |
+
+For a pinned skill, use **Sources** with the exact repository and full revision from the inventory. Verify and activate that version. Private repositories require appropriate Vault access. The Hub checks the pinned files, validation and approval again. Input comes from the existing approved-input adapter, including `approved-inputs/<profile>.json` under Electron userData. Use the skill's documented shape under its identifier, for example `{"energy-balance":{"days":[...]}}`. Local history, audit and catalogue fallbacks apply where supported. Missing data, disabled profiles and missing approvals do not produce successful reports. No arbitrary task, file or command adapter is exposed.
 
 ## Profiles and approvals
 
