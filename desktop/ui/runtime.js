@@ -172,7 +172,7 @@ export async function sourceError(res,location){
   const after=get('retry-after');
   const until=after?(/^\d+$/.test(after)?Date.now()+1000*Number(after):Date.parse(after)):0;
   const time=Math.max(until||0,exhausted?Number(get('x-ratelimit-reset'))*1000||0:0);
-  if(time>Date.now())detail+=' · Retry after '+new Date(time).toLocaleString();
+  if(time>Date.now())detail+=' · Retry after '+new Date(time).toLocaleString('en-GB');
  }
  return Object.assign(Error(location+' · HTTP '+res.status+(detail?' · '+detail:'')),{status:res.status});
 }
@@ -187,7 +187,7 @@ async function sourceApi(repo,path){
   const remaining=get('x-ratelimit-remaining'),limit=get('x-ratelimit-limit'),reset=Number(get('x-ratelimit-reset'));
   const info=[repo,token?'Vault token':'Anonymous','HTTP '+res.status];
   if(remaining!=null)info.push(remaining+(limit?'/'+limit:'')+' remaining');
-  if(reset>0)info.push('Reset '+new Date(reset*1000).toLocaleString());
+  if(reset>0)info.push('Reset '+new Date(reset*1000).toLocaleString('en-GB'));
   const node=globalThis.document?.getElementById?.('github-source-usage');
   if(node)node.textContent='Last GitHub API request · '+info.join(' · ');
   return res;

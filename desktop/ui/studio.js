@@ -106,7 +106,7 @@ document.onclick=async e=>{
  if(/^(p|t|r)/.test(op)||op==='reuse'||op==='review')panel=''
  if(/^[nsa]\d$/.test(op))panel='right'
  const i=Number(op.slice(1))
- const note=(msg,security=false)=>{const entry=new Date().toLocaleTimeString()+'　'+msg;logs.unshift(entry);if(security)audit.unshift(entry);logTab='Execution log'}
+ const note=(msg,security=false)=>{const entry=new Date().toLocaleTimeString('en-GB')+'　'+msg;logs.unshift(entry);if(security)audit.unshift(entry);logTab='Execution log'}
  try{
  if(/^p\d$/.test(op))page=pages[i]
  else if(/^t\d$/.test(op))tab=tabs[i]
@@ -125,7 +125,7 @@ document.onclick=async e=>{
  if(!value.trim())throw Error('Enter a title first.')
  authorize(manifest);busy=true;render()
  const output=await invoke(code,value)
- const r={input:value,output,time:new Date().toLocaleString(),revision}
+ const r={input:value,output,time:new Date().toLocaleString('en-GB'),revision}
  localStorage.setItem(historyKey,JSON.stringify([r,...runs].slice(0,50)))
  runs.unshift(r);runs.splice(50);record=0;note('Completed · '+output)
  }

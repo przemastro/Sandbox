@@ -62,7 +62,7 @@ export function snapshotPanel(current,previous){
  line('summary','Mission Execution Snapshot'+(current.legacy?' · partial':'')+(previous?' · '+diff.length+(diff.length===1?' change':' changes'):''));
  line('small','Run '+current.id+' · Missing or inapplicable values appear as —');
  if(previous){
-  line('strong','Compared with '+new Date(previous.start).toLocaleString());
+  line('strong','Compared with '+new Date(previous.start).toLocaleString('en-GB'));
   if(!diff.length)line('div','No differences in recorded fields.');
   for(const [key,old,value] of diff){
    const box=line('div','');box.className='snapshot-change';

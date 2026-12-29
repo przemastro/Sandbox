@@ -26,7 +26,7 @@ test('discard stale response after cancel and restart',async()=>{
 test('fail closed when emergency stop changes during read',async()=>{
  let halted=false,result
  const m=manager({qa:()=>{halted=true;return 'discard'}},()=>halted,(_,t,status)=>result=status)
- await m.start('qa','summary',true);assert.equal(result,'Zatrzymano')
+ await m.start('qa','summary',true);assert.equal(result,'Stopped')
 })
 test('audit exposes counts only',()=>{
  const s=auditSummary([{area:'vault',decision:'DENY',missionId:'hidden'},{area:'network',decision:'ALLOW'}],'denied')
@@ -34,12 +34,12 @@ test('audit exposes counts only',()=>{
 })
 test('QA summary reads only QA history',()=>{
  const storage={'qa-run-history:1':1,'qa-run-history:2':1,secret:1,getItem(k){assert(k.startsWith('qa-run-history:'));return k.endsWith('1')?'{"status":"Failed"}':'bad'}}
- assert.match(qaSummary(storage),/sprawdzenia: 1 · pominięte rekordy: 1/)
+ assert.match(qaSummary(storage),/review: 1 · skipped records: 1/)
 })
 test('storage failure terminates monitoring',async()=>{
  let status
  const m=manager({security:()=>{throw Error('private')}},()=>false,(_,t,s)=>status=s)
- await m.start('security','watch',true);assert.equal(status,'Błąd');assert(!m.running('security'))
+ await m.start('security','watch',true);assert.equal(status,'Error');assert(!m.running('security'))
 })
 import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
@@ -203,10 +203,10 @@ test('untrusted files, wrong profiles and cancelled loads never enter the worker
  const signal=new AbortController().signal
  const files=['SKILL.md','runtime.json','run.js'].map(name=>({name,text:async()=> 'unreviewed'}))
  const load=(id,s=signal,on=true)=>prepareSkill(id,'energy-balance',files,s,()=>on,()=>{calls++})
- await assert.rejects(load('health'),/niedostępny/)
- await assert.rejects(load('home',signal,false),/wyłączony/)
+ await assert.rejects(load('health'),/unavailable/)
+ await assert.rejects(load('home',signal,false),/disabled/)
  await assert.rejects(load('home',AbortSignal.abort()),{name:'AbortError'})
- await assert.rejects(load('home'),/wersji/)
+ await assert.rejects(load('home'),/revision/)
  assert.equal(calls,0)
 })
 test('all profile readers go through the queue and preserve task ownership',async()=>{
@@ -225,4 +225,31 @@ test('all profile readers go through the queue and preserve task ownership',asyn
  }
  assert.equal(calls.length,16)
  assert.equal(jobs.history().length,16)
+})
+
+test('skill titles and the bundled AI Radar draft use English',async()=>{
+ assert.equal(titles['energy-balance'],'Calculate the energy balance')
+ assert.equal(titles['test-plan-designer'],'Design a test plan')
+ const code=bundle['skills/ai-research-radar/run.js']
+ const run=vm.runInNewContext(code+';run',{URL},{timeout:1000})
+ const output=await run([{date:'2026-01-02',url:'https://example.org/demo',kind:'vendor',text:'Sample claim'}])
+ assert.match(output,/^AI Radar · draft for review/)
+ assert.match(output,/Vendor claims \(1\)/)
+ assert.match(output,/No replication attempts/)
+ await assert.rejects(run([]),/Provide 1 to 20 sources/)
+})
+
+test('profile text, skill actions and summaries use English',()=>{
+ assert.equal(roadmap.length,8)
+ assert.equal(qaSummary({}),'Saved runs: 0 · need review: 0 · skipped records: 0')
+ assert.equal(auditSummary([],'audit'),'The local ASQO audit log is empty.')
+ assert.throws(()=>authorize('qa','watch',false,false),/Task unavailable for this profile/)
+ for(const {goal,scope,skills} of roadmap){
+  assert.doesNotMatch(goal+scope,/[^\x20-\x7e·]/)
+  for(const name of skills){
+   if(!Object.hasOwn(pins,name))continue
+   assert.match(titles[name],/^[A-Z]/)
+   assert.doesNotMatch(titles[name],/[^\x20-\x7e→]/)
+  }
+ }
 })

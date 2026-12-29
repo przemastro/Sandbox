@@ -1,54 +1,80 @@
 # ASQO Hub · RC8.16
 
-Kliknij kafelek, aby wyświetlić jeden profil. Przełącznik na kafelku działa niezależnie od wyboru. Zmiana widoku zachowuje uruchomione zadania i formularz Radaru w bieżącej sesji. Po ponownym otwarciu aplikacja przywraca wybór profilu. Karty planowane pokazują tylko opis i skille.
+In **Assistants**, select a tile to view one profile at a time. The switch on the tile enables or disables the profile independently of your selection. Switching views keeps running tasks and the AI Radar form intact for the current session. When you reopen the app, it restores the last selected profile. Listing a skill does not grant permission to run it.
 
-Rozpakuj do osobnego katalogu. Zamknij RC8.9 przed uruchomieniem RC8.16. Obie wersje korzystają z tej samej nazwy aplikacji Electron i mogą współdzielić dane lokalne. Przed testami zachowaj kopię danych RC8.9. Nie nadpisuj katalogu z lokalnymi zmianami.
+## Set up the desktop app
 
-W folderze zawierającym package.json użyj Node 22 lub nowszego i zatwierdzonego Electron. Jeśli Electron jest już w node_modules, nie trzeba instalować zależności. W świeżym katalogu użyj npm install (pakiet Electron ma odziedziczoną wersję latest, instalacja pobiera go z sieci). Następnie npm test oraz npm run connected. Tryb lokalny uruchamia npm start. npm run classic otwiera widok misji, jeśli QA jest włączony.
+Extract RC8.16 into a separate directory. Close RC8.9 before starting RC8.16. Both versions use the same Electron application name and may share local data. Back up your RC8.9 data before testing. Do not overwrite a directory that contains local changes.
 
-### AI Radar · pilotaż
+Use Node.js 22 or later and an approved Electron runtime. Run these commands from the directory containing `package.json`.
 
-Otwórz Asystenci → AI Radar → Przejdź do zadań. Rozwiń specyfikację. Wybierz „Wstaw przykład” i „Utwórz szkic”. Możesz dodać do 20 materiałów. Każdy wymaga własnego URL HTTPS, daty, kategorii i krótkiej notatki. Powtórzenie przykładu sprawdza blokadę duplikatów. Pobierz wynik jako TXT przed kolejnym uruchomieniem lub zamknięciem okna. Historia profilu zawiera czas, nazwę zadania i stan.
+1. If Electron is already in `node_modules`, skip installation. In a fresh directory, run `npm install`. The existing Electron dependency uses `latest`, so installation downloads it over the network.
+2. Run `npm test`.
+3. Run `npm run connected` for connected mode or `npm start` for local use. With QA enabled, `npm run classic` opens the Missions view.
 
-Wbudowana kopia skilla pochodzi z przemastro/asqo-ai-radar-skills (fbd07ac7ee6993114c9d60900431051693ce86ca). Walidator sprawdza kontrakt i syntetyczną próbę przed przekazaniem wpisów do izolowanego wykonania. Nie ma pobierania treści stron, wywołań modelu, automatycznej weryfikacji wiarygodności ani zapisu do Horyzontu. Aktualizacja skilla wymaga ponownego sprawdzenia i wydania kopii. Market brief pozostaje w planie.
+## AI Radar pilot
 
-### Próba w 2 minuty
+Open tasks for **AI Radar** by selecting its tile in **Assistants**. Select **Draft an AI report** and expand the skill specification. Choose **Insert example**, then **Create draft**. Download the draft as a text file before running the task again or closing the window.
 
-1. Wybierz w Security zadanie „Monitoruj co 15 sekund” i kliknij „Zleć zadanie”. Pusty dziennik to prawidłowy wynik.
-2. Wyłącz QA. Monitoring Security powinien działać nadal, a Missions pozostaje zablokowane.
-3. Zatrzymaj monitoring. Włącz QA, wybierz „Podsumuj przebiegi QA” i zleć zadanie.
-4. Wybierz Mission Chat i otwórz misję. O wykonaniu decydujesz w dotychczasowym widoku QA. Wróć przez Asystenci.
-5. Sprawdź historie obu profili. Zachowujemy ostatnie 30 wpisów menedżera na profil oraz ostatni wybór zadania. Wyniki pełnych misji są w History. Po ponownym uruchomieniu profile pamiętają stan włączenia. Monitoring wymaga ponownego zlecenia.
+You can add up to 20 sources. Each needs a unique HTTPS URL, publication date, category and short note. To test duplicate detection, insert the same example twice and try to create a draft. The profile history records the time, task name and status.
 
-### Granice prototypu
+The bundled skill comes from `przemastro/asqo-ai-radar-skills` at revision `84a21b7a6b7a698c07974481dee086afe5833813`. The validator checks the contract and runs a synthetic test before passing your entries to the isolated runtime. The skill does not fetch web pages, call a model, verify source credibility automatically or write to Horizon 365. Updating the bundled copy requires a new review and release. Market Brief is a separate skill.
 
-Profile są wbudowane. Security przetwarza lokalne kategorie i decyzje z dziennika ASQO. Nie skanuje systemu. Profile współdzielą proces interfejsu i ustawienia. Rozdział zadań w kodzie nie stanowi izolacji systemowej. Wyłącznik blokuje uruchamianie misji przez panel i widok Missions, nie wyłącza konfiguracji adapterów ani wspólnych usług RC8.9. Stop dotyczy wskazanego zadania, Stop all wszystkich misji. Zatrzymanie nie cofa wykonanych operacji. Po anulowaniu sprawdź stan urządzenia. Testowano interfejs w przeglądarce i testy Node, bez natywnego Electron na Macu i bez połączenia z telefonem.
+Skill instructions, examples and reports are in English. Source material you provide stays in its original language. New revisions of downloaded skills require verification and fresh approval.
 
-## Poprzednie instrukcje desktopowe
+## Two-minute check
 
-W katalogu desktop uruchom npm test i npm start. Użyj zatwierdzonego środowiska Electron. Jeżeli masz już node_modules z poprzedniej wersji, kod nie wymaga nowych zależności. Start.command weryfikuje sumy i uruchamia lokalny Electron.app w trybie offline. Wersja RC wymaga sprawdzenia na macOS i urządzeniu testowym. Używaj danych syntetycznych.
+1. In **Security Assistant**, select **Monitor every 15 seconds** and click **Run task**. An empty log is a valid result.
+2. Switch off **QA Assistant**. Security monitoring should continue, and **Missions** should be unavailable.
+3. Stop monitoring. Enable **QA Assistant**, select **Summarize QA runs** and click **Run task**.
+4. Select **Mission Chat** and click **Open mission**. You decide whether to run the mission in the QA view. Return to **Assistants**.
+5. Check that the two profiles retain their settings after a restart. The manager stores the last 30 log entries and the last task selection for each profile. Open **History** for full QA mission results. Each profile remembers whether it was enabled. Start monitoring again manually.
 
-## Profile
+## Prototype limits
 
-- npm start uruchamia pełny interfejs offline. Dostępne są lokalne workflowy, rejestr przykładowego skilla, historia, analiza, audyt, ustawienia i sejf. Akcje wymagające usług zewnętrznych nie zadziałają.
-- npm run connected pozwala czytać źródła GitHub, korzystać z OpenAI. W tym trybie model może otrzymać dane misji i wybrany kontekst. Koszty obciążają konto dostawcy. Zapis do GitHub jest wyłączony.
-- npm run publish-qa dodatkowo zezwala na zapisy artefaktów QA na GitHubie. Używaj tylko z autoryzowanymi repozytoriami i odpowiednio ograniczonym tokenem. Skonfigurowana archiwizacja może zapisywać przebiegi automatycznie.
-- npm run demo otwiera dawny prototyp i jego osobną historię. Dane PWA i demo nie są automatycznie kopiowane do głównego widoku.
+Profiles are built into the app and share the UI process and application settings. Separating tasks in code provides no operating system isolation. Security monitoring reads categories and decisions from the local ASQO audit log. It does not scan your system.
 
-## Weryfikacja
+Disabling QA blocks new missions from the assistant panel and **Missions**. Adapter configuration and shared RC8.9 services remain available. **Stop** targets the selected task. **Stop all** stops all missions. Stopping cannot undo completed operations. Check the device state after cancellation.
 
-1. Sources → Verify. Sprawdź normalize-text, zatwierdź po PASS. W Missions → Workflow builder dodaj Load JSON z wartością "  Test   QA  ", Human decision i normalize-text. Po akceptacji sprawdź wynik Test QA w historii.
-2. W trybie connected w Sources dodaj repozytorium skilli. Sprawdź rewizję, źródła i kwarantannę. W Credentials odblokuj lokalny sejf hasłem. W Models zapisz limity. Proponowane wartości to 0,25 USD na misję, 1 USD dziennie i 5 USD miesięcznie. Do zapisu pierwszych limitów AI jest wstrzymane. Licznik tokenów dotyczy raportowanych wywołań bieżącej sesji, budżet jest lokalnym oszacowaniem. Denied obejmuje zachowane zdarzenia DENY.
-3. Adapters → Android (automatyczne wykrywanie, Refresh ponawia skan). Wybierz autoryzowany telefon lub emulator i rozwiń wiersz. Wymagane ADB w PATH, ANDROID_HOME lub ~/Library/Android/sdk/platform-tools. Odblokuj ekran i potwierdź debugowanie USB. Diagnostyka działa lokalnie również w npm start. UI Automator odczytuje bieżącą hierarchię i zwraca liczbę elementów. Wybór pakietu ustawia kontekst sesji. Po Select otwórz Missions → Map application. Start uruchamia aplikację lokalnie i odczytuje pierwszy ekran. W trybie offline misja zatrzyma się przed pierwszą decyzją. Do eksploracji uruchom npm run connected, ustaw klucz OpenAI i zapisz limity. Po wyrażeniu zgody model otrzymuje etykiety dostępnych kontrolek i historię ruchów. W Sources dodaj przemastro/asqo-action-skills i zatwierdź app-inspector po PASS. Zweryfikowany App Inspector pozwala modelowi wybierać dotknięcie, przewijanie, powrót lub zakończenie. Limit wynosi 20 ruchów. Filtr etykiet nie gwarantuje braku zmian danych. Używaj aplikacji testowej i danych syntetycznych. Pause wstrzymuje kolejne ruchy, Resume ponownie sprawdza ekran. Po eksploracji Save map zachowuje lokalnie etykiety i ruchy bez zrzutów ekranu. Saved maps pozwala otworzyć lub usunąć zapis i wyeksportować PDF albo JSON. Mapa w pamięci porównuje strukturę kontrolek, więc podobne ekrany mogą się zlewać. Zmiana celu lub zamknięcie okna usuwa mapę.
-4. Mission Chat i Workflow builder korzystają ze wspólnej logiki webowej. Sprawdź bramki, Stop all, Resume i historię. Maintenance i historia zawierają przegląd wyników, snapshoty, audyt, ocenę skilli oraz przegląd Lessons Learned.
+The English edition passed its Node.js tests. Check the layout in Electron on macOS and verify device workflows on a dedicated test phone before relying on them.
 
-Nie instaluj PWA. Sejf korzysta z hasła. Integracja z Keychain i biometria nie są częścią tej wersji.
+## Desktop launch options
 
-## RC8.16 · ASQO Hub
+From the `desktop` directory, run `npm test`, then `npm start`. Use an approved Electron runtime. If you have `node_modules` from the previous release, the code requires no additional dependencies. On macOS, `Start.command` verifies checksums and launches the local `Electron.app` in offline mode. Test the release candidate on macOS and a dedicated test device with synthetic data.
 
-Lewe menu zawiera wspólne widoki. Wybierz Asystenci → QA Assistant, aby otworzyć Missions, History lub Maintain.
+| Command | Access and behavior |
+| --- | --- |
+| `npm start` | Opens the full offline interface with local workflows, a sample skill registry, history, analysis, audit, settings and the vault. Actions that require external services are unavailable. |
+| `npm run connected` | Allows GitHub source reads and OpenAI calls. The model may receive mission data and selected context. Usage is charged to your provider account. GitHub writes are disabled. |
+| `npm run publish-qa` | Also allows writing QA artifacts to GitHub. Use only authorized repositories and a token with limited permissions. If archiving is configured, the app may save runs automatically. |
+| `npm run demo` | Opens the earlier prototype with its own history. The app does not automatically copy PWA or demo data to the main view. |
 
-- OpenAI w trybie connected — Models → OpenAI → Manual → gpt-5.4-mini. Auto zachowuje modele GPT-4.1. Stawki orientacyjne GPT-5.4 mini (USD za milion tokenów) wynoszą 0,75 za wejście, 0,075 za wejście z pamięci podręcznej i 4,50 za wyjście.
-- Lokalnie — uruchom Ollamę na tym samym komputerze i przygotuj lokalny model GGUF obsługujący JSON. W Electronie wybierz Models → Ollama · local → Refresh local models, wskaż model i kliknij Test local QA. Test wysyła fikcyjną historyjkę i sprawdza strukturę odpowiedzi. Nie instaluje modeli.
-- ASQO łączy się wyłącznie z lokalnym serwerem Ollamy na 127.0.0.1:11434 przez proces główny. Używaj zaufanej instancji z wyłączoną chmurą (OLLAMA_NO_CLOUD=1). Brak automatycznego przełączenia do OpenAI. Limit odpowiedzi wynosi 60 sekund. Pilot obejmuje tekst i JSON, bez mapowania i sterowania Androidem.
-- Wybór dostawcy dotyczy żądań modelu. Połączenia z GitHubem w trybie connected są niezależne. Do pracy bez dostępu do zewnętrznych usług uruchom npm start. Funkcje wymagające pobrania źródeł z GitHuba będą niedostępne.
+## Verify the setup
+
+### Local workflow
+
+Open **Sources → Verify**. Review `normalize-text` and approve it only after **PASS**. In **Missions → Workflow builder**, add **Load JSON** with the value `"  Test   QA  "`, followed by **Human decision** and `normalize-text`. Approve the input at the gate and check that **History** shows `Test QA`.
+
+### Sources and model limits
+
+In connected mode, add a skill repository in **Sources**. Review the revision, source files and quarantine status. In **Vault**, unlock the local vault with your passphrase. In **Models**, save your spending limits. Suggested limits are USD 0.25 per mission, USD 1 per day and USD 5 per month. AI calls remain paused until you first save the limits.
+
+The token counter covers reported calls in the current session. The budget is a local estimate. **Denied** counts retained `DENY` events.
+
+### Android
+
+1. Open **Adapters → Android**. Discovery runs automatically. Choose **Refresh** to scan again. Select an authorized phone or emulator and expand its row. ADB must be available through `PATH`, `ANDROID_HOME` or `~/Library/Android/sdk/platform-tools`. Unlock the device and authorize USB debugging.
+2. Local diagnostics also work with `npm start`. UI Automator reads the current hierarchy and returns an element count. Selecting a package sets the session context. Click **Select**, then open **Missions → Map application**. **Start** launches the app locally and reads the first screen. In offline mode the mission stops before the first decision.
+3. For exploration, run `npm run connected`, set the OpenAI key and save your limits. After you consent, the model receives the labels of available controls and the action history. In **Sources**, add `przemastro/asqo-action-skills`. Review `app-inspector` and approve it only after **PASS**.
+4. With App Inspector verified and approved, the model can choose to tap, scroll, go back or finish. The limit is 20 moves. Label filtering cannot guarantee that data will remain unchanged. Use a test app and synthetic data. **Pause** suspends further moves. **Resume** checks the screen again.
+5. After exploration, **Save map** stores labels and actions locally without screenshots. In **Saved maps**, open or delete a saved map, or export it as PDF or JSON. The in-memory map compares control structures, so similar screens may merge. Changing the target or closing the window clears the in-memory map.
+
+### QA missions
+
+**Mission Chat** and **Workflow builder** share the web implementation. Test approval gates, **Stop all**, **Resume** and history. Use **Maintain** and **History** to review results, snapshots, audit events, skill evaluations and **Lessons Learned**.
+
+Do not install the PWA. The vault supports a passphrase. The earlier desktop build did not include Keychain integration or biometrics. RC8.16 offers optional macOS Keychain unlock where available.
+
+## Model selection
+
+In connected mode, select an OpenAI model in **Models**. The header displays your selection. Review the spending limits before starting a mission. Offline mode supports local tasks without GitHub or model requests.

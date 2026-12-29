@@ -204,7 +204,7 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate,run
    for(const row of saved){
     const box=make(library,'article','','panel')
     make(box,'strong',row.packageName)
-    make(box,'p',new Date(row.completedAt).toLocaleString()+' · '+row.screens.length+' observations · '+row.status)
+    make(box,'p',new Date(row.completedAt).toLocaleString('en-GB')+' · '+row.screens.length+' observations · '+row.status)
     const tools=make(box,'div','','wf-actions')
     review(row,tools)
     const current=drafts.get(row.runId)

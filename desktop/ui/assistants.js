@@ -13,17 +13,17 @@ function enabled(id){
 }
 export const qaEnabled=()=>enabled('qa')
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
-const tasks={...titles,'ai-research-radar':'Szkic raportu AI',map:'App Inspector · mapowanie aplikacji',plan:'Mission Chat',custom:'Workflow builder',summary:'Podsumuj przebiegi QA',audit:'Podsumuj dziennik',denied:'Przejrzyj odmowy',watch:'Monitoruj co 15 sekund'}
+const tasks={...titles,'ai-research-radar':'Draft an AI report',map:'App Inspector · Map an application',plan:'Mission Chat',custom:'Workflow builder',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
 const remote=t=>['map','plan','custom'].includes(t)
-const time=()=>new Date().toLocaleTimeString('pl-PL')
+const time=()=>new Date().toLocaleTimeString('en-GB')
 function remember(id,text){
  const list=el(id+'-log')
  if(text){
   const li=document.createElement('li')
-  li.textContent=new Date().toLocaleString('pl-PL')+' · '+text
+  li.textContent=new Date().toLocaleString('en-GB')+' · '+text
   list.prepend(li)
   if(list.children.length>30)list.lastChild.remove()
-  try{localStorage.setItem(key(id)+'.history',JSON.stringify([...list.children].map(n=>n.textContent)))}catch{el('am-msg').textContent='Nie można zapisać historii.'}
+  try{localStorage.setItem(key(id)+'.history',JSON.stringify([...list.children].map(n=>n.textContent)))}catch{el('am-msg').textContent='Could not save history.'}
  }
 }
 function restore(id){
@@ -34,7 +34,7 @@ function restore(id){
   }
   const task=localStorage.getItem(key(id)+'.last')
   if(profiles[id].includes(task))el(id+'-task').value=task
- }catch{el('am-msg').textContent='Nie można odtworzyć ustawień.'}
+ }catch{el('am-msg').textContent='Could not restore settings.'}
 }
 let submitQA
 export function runQA(task,execute){
@@ -43,7 +43,7 @@ export function runQA(task,execute){
 }
 export function installManager(qa){
  const root=el('assistants')
- root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Asystenci</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Zadania</strong><span>Sesja lokalna · RC8.16</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
+ root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Assistants</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Tasks</strong><span>Local session · RC8.16</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Disabling a profile blocks new tasks. Monitoring runs while the app is open. Stop all ends all missions. Profiles share app settings.</p>'
  // Keep each form mounted so navigation never cancels a job or resets a draft.
  function selectProfile(id){
   const next=roadmap.find(item=>item.id===id)||roadmap[0]
@@ -53,7 +53,7 @@ export function installManager(qa){
    el(item.id+'-pick').setAttribute('aria-pressed',String(selected))
    el(item.id+'-tile').classList.toggle('am-selected',selected)
   }
-  el('am-heading').textContent=Object.hasOwn(profiles,next.id)?'Zadania':'Plan profilu'
+  el('am-heading').textContent=Object.hasOwn(profiles,next.id)?'Tasks':'Profile plan'
   try{localStorage.setItem(key('selected'),next.id)}catch{}
  }
  for(const item of roadmap){
@@ -62,7 +62,7 @@ export function installManager(qa){
   tile.id=item.id+'-tile'
   tile.className='am-tile'+(live?' am-live':'')
   tile.innerHTML=`<button type="button" class="am-pick" id="${item.id}-pick" aria-controls="${item.id}-card" aria-label="${item.name}">
-   <span class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Dostępny':'W planie'}</span></span>
+   <span class="am-tag"><b>${item.icon}</b><span id="road-${item.id}">${live?'Available':'Planned'}</span></span>
    <strong>${item.name}</strong><span class="am-goal">${item.goal}</span></button>
    ${live?`<label class="am-toggle"><input role="switch" aria-label="${item.name}" type="checkbox" id="${item.id}-switch"><span></span></label>`:''}`
   tile.querySelector('button').onclick=()=>selectProfile(item.id)
@@ -71,7 +71,7 @@ export function installManager(qa){
   card.id=item.id+'-card'
   card.hidden=true
   card.setAttribute('aria-label',item.name)
-  if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} Ten profil nie ma jeszcze dostępu do zadań.</p>`
+  if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} This profile cannot run tasks yet.</p>`
   root.querySelector('.am-grid').append(card)
  }
  let runRadar
@@ -81,7 +81,7 @@ export function installManager(qa){
   if(Object.hasOwn(titles,task))return pending.get(id)(signal)
   if(id==='intelligence')return runRadar(task,signal)
   if(id==='qa')return qaSummary(localStorage)
-  if(id!=='security')throw Error('Nieobsługiwane zadanie')
+  if(id!=='security')throw Error('Unsupported task')
   await flushAudit()
   signal.throwIfAborted()
   const rows=retained(await readAuditEntries()).map(({area,decision})=>({area,decision}))
@@ -90,12 +90,12 @@ export function installManager(qa){
  const jobs=manager(readers,stopped,(id,task,status,result)=>{
   const out=el(id+'-result')
   out.textContent=time()+' · '+status+' · '+tasks[task]+(result?'\n'+result:'')
-  if(status!=='Monitoruje')remember(id,tasks[task]+' · '+status)
+  if(status!=='Monitoring')remember(id,tasks[task]+' · '+status)
   render()
  },15000,3,{
   enabled,
   get storage(){return localStorage},
-  storageError(){el('am-msg').textContent='Historia zadań jest dostępna tylko w tej sesji.'}
+  storageError(){el('am-msg').textContent='Task history is available only for this session.'}
  })
  submitQA=async(task,execute)=>{
   try{
@@ -112,7 +112,7 @@ export function installManager(qa){
   const state=JSON.stringify([blocked,qa.label(),qa.cancellable(),...ids.flatMap(id=>[enabled(id),jobs.running(id),el(id+'-task').value])])
   if(last===state)return
   last=state
-  el('am-count').textContent=blocked?'Zatrzymanie awaryjne':'Włączone: '+ids.filter(enabled).length+' / '+ids.length+'   ·   Skille: '+roadmap.flatMap(a=>a.skills).length
+  el('am-count').textContent=blocked?'Emergency stop':'Enabled: '+ids.filter(enabled).length+' / '+ids.length+'   ·   Skills: '+roadmap.flatMap(a=>a.skills).length
   el('run').inert=blocked||!qaEnabled()
   for(const id of ids){
    const on=enabled(id),actual=id==='qa'&&qa.active(),running=jobs.running(id),busy=actual||running
@@ -124,29 +124,29 @@ export function installManager(qa){
    }
    sw.checked=on;sw.disabled=busy
    if(id==='qa')el('qa-open-missions').hidden=!on||blocked
-   el(id+'-state').textContent=blocked?'STOP':!on?'Wyłączony':actual?qa.label():running?'W toku':'Gotowy'
+   el(id+'-state').textContent=blocked?'STOP':!on?'Disabled':actual?qa.label():running?'Running':'Ready'
    el('road-'+id).textContent=el(id+'-state').textContent
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
    el(id+'-tile').dataset.status=el(id+'-card').dataset.status
    el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
-   el(id+'-start').textContent=remote(task)?'Otwórz misję':task==='ai-research-radar'?'Utwórz szkic':Object.hasOwn(titles,task)?'Uruchom skill':'Zleć zadanie'
+   el(id+'-start').textContent=remote(task)?'Open mission':task==='ai-research-radar'?'Create draft':Object.hasOwn(titles,task)?'Run skill':'Run task'
    el(id+'-stop').disabled=!running
    el(id+'-stop').hidden=actual
    el(id+'-stopqa').hidden=!actual
    el(id+'-stopqa').disabled=!qa.cancellable()
-   el(id+'-hint').textContent=busy?'Przed wyłączeniem zakończ zadanie.':remote(task)?'Wybierz dane i zatwierdź wykonanie w QA.':Object.hasOwn(titles,task)?'Wynik pojawi się poniżej. Do historii trafią tylko metadane.':'Odczyt lokalny bez wywołania modelu.'
+   el(id+'-hint').textContent=busy?'Finish the task before disabling this profile.':remote(task)?'Select the input and approve the run in QA.':Object.hasOwn(titles,task)?'Results appear below. History stores only task metadata.':'Reads local data without calling a model.'
   }
  }
  for(const id of ids){
   const card=el(id+'-card')
-  card.innerHTML=`<div class="am-top"><span class="am-icon">${id==='qa'?'QA':id==='intelligence'?'AI':'SA'}</span><div><h2>${names[id]}</h2><span class="am-status" id="${id}-state"></span></div>
+  card.innerHTML=`<div class="am-top"><span class="am-icon">${roadmap.find(a=>a.id===id).icon}</span><div><h2>${names[id]}</h2><span class="am-status" id="${id}-state"></span></div>
   </div>
-  <p>${id==='qa'?'Misje QA, testy i historia przebiegów. Dostęp zgodny z regułami QA.':roadmap.find(item=>item.id===id).goal}</p>
-  <label for="${id}-task">Zadanie</label><select id="${id}-task">${profiles[id].map(t=>'<option value="'+t+'">'+tasks[t]+'</option>').join('')}</select>
-  <p class="am-hint" id="${id}-hint"></p><div class="am-actions"><button class="primary" id="${id}-start"></button><button class="secondary" id="${id}-stop">Zatrzymaj</button><button class="secondary" id="${id}-stopqa" hidden>Zatrzymaj misję QA</button></div>
-  <output id="${id}-result">Brak wyników w tej sesji.</output>
+  <p>${id==='qa'?'Run QA missions, review tests and browse run history. QA permissions apply.':roadmap.find(item=>item.id===id).goal}</p>
+  <label for="${id}-task">Task</label><select id="${id}-task">${profiles[id].map(t=>'<option value="'+t+'">'+tasks[t]+'</option>').join('')}</select>
+  <p class="am-hint" id="${id}-hint"></p><div class="am-actions"><button class="primary" id="${id}-start"></button><button class="secondary" id="${id}-stop">Stop</button><button class="secondary" id="${id}-stopqa" hidden>Stop QA mission</button></div>
+  <output id="${id}-result">No results yet this session.</output>
   <ol id="${id}-log" hidden style="display:none"></ol>
-  <a href="${id==='qa'?'#history':'#audit'}">${id==='qa'?'Pełna historia QA':'Dziennik ASQO'} →</a>`
+  <a href="${id==='qa'?'#history':'#audit'}">${id==='qa'?'Full QA history':'ASQO audit log'} →</a>`
   if(id==='intelligence'){card.querySelector('a').remove();runRadar=mountRadar(card)}
   if(id==='qa'){
    card.querySelector('a').remove()
@@ -160,8 +160,8 @@ export function installManager(qa){
    if(jobs.running(id)||(id==='qa'&&qa.active())){e.target.checked=enabled(id);return}
    try{
     localStorage.setItem(key(id)+'.active',e.target.checked?'on':'off')
-    remember(id,e.target.checked?'Włączono':'Wyłączono')
-   }catch{e.target.checked=enabled(id);el('am-msg').textContent='Zapis niedostępny.'}
+    remember(id,e.target.checked?'Enabled':'Disabled')
+   }catch{e.target.checked=enabled(id);el('am-msg').textContent='Could not save changes.'}
    render()
   }
   el(id+'-task').onchange=render
@@ -173,27 +173,27 @@ export function installManager(qa){
     if(id==='qa'&&qa.active()||jobs.running(id))return
     localStorage.setItem(key(id)+'.last',task)
     if(remote(task)){
-     if(!qa.select(task))throw Error('Zakończ poprzednią misję.')
-     remember(id,'Otwarto · '+tasks[task])
+     if(!qa.select(task))throw Error('Finish the current mission first.')
+     remember(id,'Opened · '+tasks[task])
      location.hash='run'
     }else if(Object.hasOwn(titles,task)){
      pending.set(id,forms.get(id).capture())
      try{await jobs.start(id,task,enabled(id))}finally{pending.delete(id)}
     }else await jobs.start(id,task,enabled(id))
-   }catch(err){el(id+'-result').textContent=err instanceof SyntaxError?'Sprawdź składnię JSON.':err.message}
+   }catch(err){el(id+'-result').textContent=err instanceof SyntaxError?'Check the JSON syntax.':err.message}
   }
   el(id+'-stop').onclick=()=>jobs.stop(id)
-  el(id+'-stopqa').onclick=()=>{if(jobs.running('qa'))jobs.stop('qa');else qa.cancel();remember(id,'Wysłano żądanie zatrzymania misji QA')}
+  el(id+'-stopqa').onclick=()=>{if(jobs.running('qa'))jobs.stop('qa');else qa.cancel();remember(id,'Requested a stop for the QA mission')}
  }
  for(const item of roadmap){
   const live=Object.hasOwn(profiles,item.id)
   const info=document.createElement('div')
   info.className='am-info'
-  info.innerHTML=`<div class="am-owner">Właściciel · ${item.owner}</div>
-   <div class="am-scope">${live?'Zakres':'Brak dostępu · plan'} · ${item.scope}</div>
-   <details><summary>Skille · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
+  info.innerHTML=`<div class="am-owner">Owner · ${item.owner}</div>
+   <div class="am-scope">${live?'Scope':'Planned · no access'} · ${item.scope}</div>
+   <details><summary>Skills · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
     const ref=skillSource(item.id,skill)
-    return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · lokalnie':ref.draft?'DRAFT · tylko opis':'Katalog')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planowany')+'</small>'
+    return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · local':ref.draft?'DRAFT · description only':'Catalogue')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planned')+'</small>'
    }).join('')}</div></details>`
   for(const [index,node] of [...info.querySelectorAll('code')].entries()){
    const button=document.createElement('button')

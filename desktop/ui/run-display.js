@@ -10,6 +10,6 @@ export function stepDetails(events,index){
  const known=calls.filter(e=>Number.isFinite(e.usage?.input)&&Number.isFinite(e.usage?.output));
  const input=known.reduce((n,e)=>n+e.usage.input,0),output=known.reduce((n,e)=>n+e.usage.output,0);
  const models=[...new Set(calls.map(e=>e.model||e.routing?.actual||'Unavailable'))];
- const counts=known.length?input.toLocaleString()+' input · '+output.toLocaleString()+' output · '+(input+output).toLocaleString()+' total':'Unavailable';
+ const counts=known.length?input.toLocaleString('en-GB')+' input · '+output.toLocaleString('en-GB')+' output · '+(input+output).toLocaleString('en-GB')+' total':'Unavailable';
  return {last:relevant.at(-1),models:models.join(', '),tokens:calls.length?'Tokens · '+counts+(known.length&&known.length<calls.length?' (partial)':''):''};
 }

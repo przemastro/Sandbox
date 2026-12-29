@@ -274,7 +274,7 @@ export function workflow(bridge){
  function tokenUsage(event){
   if(!event?.requested)return '';
   const u=event.usage;
-  return u?'Tokens · '+u.total.toLocaleString()+' total · '+u.input.toLocaleString()+' input · '+u.output.toLocaleString()+' output':'Token usage unavailable';
+  return u?'Tokens · '+u.total.toLocaleString('en-GB')+' total · '+u.input.toLocaleString('en-GB')+' input · '+u.output.toLocaleString('en-GB')+' output':'Token usage unavailable';
  }
  function missionUsage(records=events){
   const attempts=records.filter(event=>event.requested);
@@ -283,7 +283,7 @@ export function workflow(bridge){
   const missing=attempts.length-known.length;
   const input=known.reduce((sum,event)=>sum+event.usage.input,0);
   const output=known.reduce((sum,event)=>sum+event.usage.output,0);
-  const counts=known.length?input.toLocaleString()+' input · '+output.toLocaleString()+' output · '+(input+output).toLocaleString()+' total':'Usage unavailable';
+  const counts=known.length?input.toLocaleString('en-GB')+' input · '+output.toLocaleString('en-GB')+' output · '+(input+output).toLocaleString('en-GB')+' total':'Usage unavailable';
   const caveat=missing?' · Attempts without usage: '+missing:'';
   return '<p><strong>Mission tokens'+(missing?' (partial)':'')+'</strong> · '+counts+caveat+'</p>';
  }
@@ -531,7 +531,7 @@ export function workflow(bridge){
   if(signal.aborted)throw Error('Stopped by user');
   verifyStory();requireApproval(verified[i],missionId);
   const cached=localReply?.index===i&&[1,4].includes(i)?localReply:null;
-  const item=cached?events.at(-1):{...verified[i],index:i,state:'Running',time:new Date().toLocaleTimeString()};
+  const item=cached?events.at(-1):{...verified[i],index:i,state:'Running',time:new Date().toLocaleTimeString('en-GB')};
   if(!cached)events.push(item);draw();
   const started=performance.now();
   try{
@@ -590,7 +590,7 @@ export function workflow(bridge){
    item.state='Executed';
    return result;
   }catch(e){item.state=signal.aborted?'Stopped':'Failed';throw e}
-  finally{item.elapsedMs=performance.now()-started;item.time=new Date().toLocaleTimeString()}
+  finally{item.elapsedMs=performance.now()-started;item.time=new Date().toLocaleTimeString('en-GB')}
 
  }
  function previewRoute(){
@@ -721,7 +721,10 @@ export function workflow(bridge){
    }else if(step===4){
     const output=await execute(4,{rows,revision:w.sha,appRevision:appRev},signal,undefined,runId);
     if(typeof output!=='string'||!output.startsWith('<!doctype html>'))throw Error('Invalid report');
-    html=output.replace('<html lang="pl">','<html lang="pl"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src data:">');
+    const reportPolicy='<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src data:">';
+    // Older reports use Polish metadata and rely on the client to supply the policy.
+    html=output.replace(/<html lang="(?:pl|en)">/i,'<html lang="en">'+reportPolicy);
+    html=html.replace(reportPolicy+'<meta charset="utf-8">'+reportPolicy,'<meta charset="utf-8">'+reportPolicy);
     const summary=missionUsage();
     const issues=failurePanel(rows);
     if(issues)html=/<body[^>]*>/i.test(html)?html.replace(/<body[^>]*>/i,tag=>tag+issues):html+issues;
@@ -853,7 +856,7 @@ export function workflow(bridge){
   if(allowMapKey)mapGrant={id:mapRun.runId,key:$('mission-model-key').value.trim(),until:Date.now()+115000};
   allowMapKey=false;
   const timer=setTimeout(()=>{mapGrant=null;controller.abort()},115000);
-  mapRun.time=new Date().toLocaleTimeString();
+  mapRun.time=new Date().toLocaleTimeString('en-GB');
   try{
    const {code,meta}=resolved;
    requireApproval(meta,mapRun.runId);inspector=meta;draw();
@@ -1090,7 +1093,7 @@ export function workflow(bridge){
       task('Manual drafting',async()=>{
        for(const row of rows){delete row.assessment;delete row.generated;row.scenario=''}
        generation='tester · manual replan';
-       events.push({index:1,manual:true,name:'Manual drafting',state:'Approved',time:new Date().toLocaleTimeString()});
+       events.push({index:1,manual:true,name:'Manual drafting',state:'Approved',time:new Date().toLocaleTimeString('en-GB')});
        advance();
       });
      };

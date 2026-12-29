@@ -93,12 +93,12 @@ function metrics(rows){
  }
  const values=[...groups.values()];
  const sum=k=>values.reduce((n,g)=>n+g[k],0);
- const fmt=n=>n.toLocaleString();
+ const fmt=n=>n.toLocaleString('en-GB');
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el};
  const dashboard=node('div',null,'qa-dashboard');
  if(!rows.length){dashboard.append(node('p','Metrics will appear after a recorded run.'));return dashboard}
  const cards=node('div',null,'qa-kpis');
- const duration=g=>g.timed?(g.ms/g.timed/1000).toLocaleString(undefined,{maximumFractionDigits:1})+' s':'—';
+ const duration=g=>g.timed?(g.ms/g.timed/1000).toLocaleString('en-GB',{maximumFractionDigits:1})+' s':'—';
  const priced=rows.filter(r=>Number.isFinite(r.usd));
  for(const [caption,value] of [['Recorded runs',fmt(rows.length)],['Average duration',duration({ms:sum('ms'),timed:sum('timed')})],['Model calls',fmt(sum('calls'))],['Known estimated cost',priced.length?'$'+priced.reduce((n,r)=>n+r.usd,0).toFixed(4):'—']]){
   const card=node('div');card.append(node('small',caption),node('strong',value));cards.append(card);
@@ -199,13 +199,13 @@ export function renderRuns(){
   columns.append(cell)
  }
  list.append(columns)
- const duration=ms=>ms==null?'Unavailable':(ms/1000).toLocaleString(undefined,{maximumFractionDigits:1})+' s';
+ const duration=ms=>ms==null?'Unavailable':(ms/1000).toLocaleString('en-GB',{maximumFractionDigits:1})+' s';
  const money=n=>n==null?'Unavailable':'$'+n.toFixed(6);
  const measured=runs.filter(r=>r.elapsed!=null);
  const total=(field)=>runs.reduce((sum,r)=>sum+(r[field]||0),0);
  stats.replaceChildren()
  stats.className='history-metrics'
- for(const [title,value] of [['Recorded runs',runs.length],['Average duration',duration(measured.length?total('elapsed')/measured.length:null)],['Known tokens',total('tokens').toLocaleString()],['Estimated cost',money(total('usd'))]]){
+ for(const [title,value] of [['Recorded runs',runs.length],['Average duration',duration(measured.length?total('elapsed')/measured.length:null)],['Known tokens',total('tokens').toLocaleString('en-GB')],['Estimated cost',money(total('usd'))]]){
   const tile=document.createElement('span'),number=document.createElement('strong')
   number.textContent=value
   tile.append(title,number)
@@ -216,17 +216,17 @@ export function renderRuns(){
   row.dataset.key=r.key;row.open=expanded.has(r.key);
   const wrapper=document.createElement('div'),name=document.createElement('strong'),stamp=document.createElement('small');
   wrapper.className='history-entry';name.textContent=r.name;name.title=r.name;
-  stamp.textContent=(r.start?new Date(r.start).toLocaleString():'Start time unavailable');
+  stamp.textContent=(r.start?new Date(r.start).toLocaleString('en-GB'):'Start time unavailable');
   const result=document.createElement('span');result.className='wf-state';const label=historyLabel(r);result.textContent=label;
   if(label==='Partial Coverage')result.title='Completed · Partial coverage';
   title.append(stamp,name,result)
-  for(const v of [duration(r.elapsed),r.models.join(', ')||'—',r.tokens?.toLocaleString()??'—',money(r.usd)]){
+  for(const v of [duration(r.elapsed),r.models.join(', ')||'—',r.tokens?.toLocaleString('en-GB')??'—',money(r.usd)]){
    const cell=document.createElement('span')
    cell.textContent=v
    cell.title=v
    title.append(cell)
   }
-  for(const [label,value] of [['Duration',duration(r.elapsed)],['Models',r.models.join(', ')||(r.requested?'Unavailable':'None')],['Tokens',r.tokens?.toLocaleString()??'Unavailable'],['Estimated cost',money(r.usd)]]){
+  for(const [label,value] of [['Duration',duration(r.elapsed)],['Models',r.models.join(', ')||(r.requested?'Unavailable':'None')],['Tokens',r.tokens?.toLocaleString('en-GB')??'Unavailable'],['Estimated cost',money(r.usd)]]){
    const metric=document.createElement('span'),caption=document.createElement('small');
    caption.textContent=label;metric.append(caption,value);meta.append(metric);
   }
@@ -234,7 +234,7 @@ export function renderRuns(){
   remove.type='button';remove.className='secondary';remove.classList.add('wf-icon');iconButton(remove,'trash','Delete run · '+r.name);
   remove.append('Delete run');remove.classList.remove('wf-icon');remove.classList.add('delete-run');
   remove.onclick=()=>{
-   const started=new Date(r.start).toLocaleString();
+   const started=new Date(r.start).toLocaleString('en-GB');
    confirmDeletion('Delete run?',r.name+' · '+started,()=>{
     localStorage.removeItem(r.key);
     renderRuns();
@@ -308,7 +308,7 @@ if(typeof window!=='undefined')window.addEventListener('storage',renderRuns);
 
 function comparison(current,choices){
  const panel=document.createElement('div'),label=document.createElement('label');
- const describe=s=>new Date(s.start).toLocaleString()+' · Build '+(s.build||'unknown')+' · '+s.id.slice(0,8);
+ const describe=s=>new Date(s.start).toLocaleString('en-GB')+' · Build '+(s.build||'unknown')+' · '+s.id.slice(0,8);
  label.textContent='Current · '+describe(current);
  const select=document.createElement('select');
  if(choices.length){

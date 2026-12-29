@@ -24,7 +24,7 @@ export async function assess(rows,events,phone,signal,id){
   if(!Array.isArray(result.checks))throw Error('Missing review results.');
   completed=true;rows.forEach((row,i)=>row.assessment={scenario:row.scenario,checks:result.checks.filter(c=>c.index===i)});
  }finally{
-  for(const call of calls)events.push({...call,name:'Acceptance criteria review',state:completed?'Reviewed':'Unconfirmed',time:new Date().toLocaleTimeString()});
+  for(const call of calls)events.push({...call,name:'Acceptance criteria review',state:completed?'Reviewed':'Unconfirmed',time:new Date().toLocaleTimeString('en-GB')});
  }
 }
 export function qualityPanel(area,rows,event,runId,task,runReview){

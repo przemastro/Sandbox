@@ -11,42 +11,42 @@ export async function makeDraft(rows,signal,execute=invoke){
  signal.throwIfAborted()
  const contract={id:repo+'/'+name,revision,isolated:true,input:'radar-sources',output:'text',version:'0.2.0'}
  const read=async(r,v,path)=>{
-  if(r!==repo||v!==revision||!Object.hasOwn(bundle,path))throw Error('Nieznana rewizja')
+  if(r!==repo||v!==revision||!Object.hasOwn(bundle,path))throw Error('Unknown revision')
   return bundle[path]
  }
  const check=await validate(contract,read,(code,data,device,timeout)=>execute(code,data,undefined,AbortSignal.any([signal,timeout])))
- if(check.status!=='PASS')throw Error('Weryfikacja skilla: '+check.reason)
+ if(check.status!=='PASS')throw Error('Skill validation: '+check.reason)
  signal.throwIfAborted()
  requireRunning()
  const draft=await execute(bundle['skills/'+name+'/run.js'],rows,undefined,signal)
  signal.throwIfAborted()
  requireRunning()
- if(typeof draft!=='string'||!draft.startsWith('AI Radar ·')||draft.length>100000)throw Error('Nieprawidłowy wynik.')
+ if(typeof draft!=='string'||!draft.startsWith('AI Radar ·')||draft.length>100000)throw Error('Invalid result.')
  return draft
 }
 
 export function mountRadar(card){
  const panel=document.createElement('div')
  panel.className='radar-panel'
- panel.innerHTML=`<details><summary>Specyfikacja · ai-research-radar</summary><pre></pre></details>
+ panel.innerHTML=`<details><summary>Specification · ai-research-radar</summary><pre></pre></details>
  <div class="radar-inputs"></div>
- <div class="am-actions"><button class="secondary" type="button">+ Dodaj źródło</button><button class="secondary" type="button">Wstaw przykład</button></div>
+ <div class="am-actions"><button class="secondary" type="button">+ Add source</button><button class="secondary" type="button">Insert example</button></div>
  <p role="alert"></p>`
  card.querySelector('.am-hint').before(panel)
  panel.querySelector('pre').textContent=repo+' @ '+revision+'\n'+bundle['skills/ai-research-radar/SKILL.md']
  const list=panel.querySelector('.radar-inputs'),alert=panel.querySelector('[role=alert]')
  const [add,example]=panel.querySelectorAll('button')
  const save=document.createElement('button')
- save.textContent='Pobierz szkic .txt';save.className='secondary';save.hidden=true
+ save.textContent='Download draft (.txt)';save.className='secondary';save.hidden=true
  card.querySelector('output').after(save)
  function row(){
   const item=document.createElement('fieldset')
-  item.innerHTML=`<legend>Publikacja</legend>
-   <label>Data publikacji<input type="date" required></label>
-   <label>Rodzaj<select><option value="other">Inne / nieustalone</option><option value="vendor">Deklaracja dostawcy</option><option value="study">Badanie</option><option value="replication">Próba niezależnego powtórzenia</option></select></label>
-   <label>Adres źródła<input type="url" required placeholder="https://…" maxlength="1500"></label>
-   <label>Fragment lub notatka<textarea rows="3" maxlength="2000" required></textarea></label>
-   <button type="button" class="secondary">Usuń źródło</button>`
+  item.innerHTML=`<legend>Publication</legend>
+   <label>Publication date<input type="date" required></label>
+   <label>Source type<select><option value="other">Other or unknown</option><option value="vendor">Vendor claim</option><option value="study">Study</option><option value="replication">Independent replication attempt</option></select></label>
+   <label>Source URL<input type="url" required placeholder="https://…" maxlength="1500"></label>
+   <label>Excerpt or note<textarea rows="3" maxlength="2000" required></textarea></label>
+   <button type="button" class="secondary">Remove source</button>`
   list.append(item)
   item.querySelector('button').onclick=()=>{item.remove();sync()}
   sync()
@@ -55,7 +55,7 @@ export function mountRadar(card){
  function sync(){
   const items=[...list.children]
   items.forEach((item,i)=>{
-   item.querySelector('legend').textContent='Publikacja '+(i+1)
+   item.querySelector('legend').textContent='Publication '+(i+1)
    item.querySelector('button').hidden=items.length===1
   })
   add.disabled=items.length>=20
@@ -67,7 +67,7 @@ export function mountRadar(card){
   item.querySelector('input').value='2026-12-01'
   item.querySelector('select').value='vendor'
   item.querySelector('input[type=url]').value='https://example.org/demo'
-  item.querySelector('textarea').value='Przykład fikcyjny. Dostawca deklaruje szybsze wykonywanie testów QA.'
+  item.querySelector('textarea').value='Synthetic example. The vendor claims that QA tests run faster.'
  }
  row()
  let draft=''

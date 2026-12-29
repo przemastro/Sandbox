@@ -5,15 +5,15 @@ export const catalogue=Object.freeze({
  'test-plan-designer':'asqo-skills'
 })
 export const roadmap=[
- ['qa','QA','QA Assistant','Testy, Playwright, Appium i raporty.','Misje QA według zgód i adapterów',['app-inspector','test-plan-designer','gherkin-to-appium']],
- ['security','SA','Security Assistant','Dziennik ASQO i porównanie ustawień.','Lokalny dziennik lub przekazane dane',['audit-log-review','device-baseline']],
- ['intelligence','AI','AI Radar','Badania AI, giełdy i sygnały dla Horyzontu 365.','Tylko wklejone materiały · bez sieci',['ai-research-radar','market-brief']],
- ['career','CA','Career Assistant','Oferty QA, rozwój kompetencji, CV i portfolio.','Odczyt ofert i wskazanych dokumentów',['qa-job-monitor','skill-gap-review']],
- ['builder','BA','Builder Assistant','Rozwój ASQO, Trails i Aestilibrum.','Podgląd kodu, zmiany po akceptacji',['project-review','change-proposal']],
- ['privacy','PA','Privacy Assistant','Ślad cyfrowy i przegląd dostępu aplikacji.','Odczyt ustawień, zmiany po zgodzie',['permission-review','footprint-review']],
- ['home','HA','Home Assistant','Domek, fotowoltaika, monitoring i prace sezonowe.','Odczyt pomiarów i planu prac',['energy-balance','seasonal-check']],
- ['health','HT','Health Assistant','Nawyki, ruch, odpoczynek i przypomnienia.','Wybrane wpisy i przypomnienia',['habit-review','activity-reminder']]
-].map(([id,icon,name,goal,scope,skills])=>({id,icon,name,goal,scope,skills,owner:'Przemek'}))
+ ['qa','QA','QA Assistant','Plan tests and review Playwright and Appium results.','QA missions with approved permissions and adapters',['app-inspector','test-plan-designer','gherkin-to-appium']],
+ ['security','SA','Security Assistant','Review audit events and compare device settings.','Local audit log or supplied data',['audit-log-review','device-baseline']],
+ ['intelligence','AI','AI Radar','Track AI research and market trends for Horizon 365.','Pasted material only · offline',['ai-research-radar','market-brief']],
+ ['career','CA','Career Assistant','Review QA jobs, skills, your CV and portfolio.','Job listings and selected documents',['qa-job-monitor','skill-gap-review']],
+ ['builder','BA','Builder Assistant','Review changes to ASQO, Trails and Aestilibrum.','Code review and proposed changes',['project-review','change-proposal']],
+ ['privacy','PA','Privacy Assistant','Review your digital footprint and app permissions.','Read settings and suggest changes for approval',['permission-review','footprint-review']],
+ ['home','HA','Home Assistant','Check solar energy use and plan cabin maintenance.','Meter readings and maintenance schedules',['energy-balance','seasonal-check']],
+ ['health','HT','Health Assistant','Review habits and plan activity reminders.','Selected entries and reminders',['habit-review','activity-reminder']]
+].map(([id,icon,name,goal,scope,skills])=>({id,icon,name,goal,scope,skills,owner:'Local user'}))
 
 // Repository mappings alone do not authorize execution.
 export const draftRepos=Object.freeze({

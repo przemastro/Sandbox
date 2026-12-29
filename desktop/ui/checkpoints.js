@@ -114,7 +114,7 @@ export function recovery(kind,restore,prepare){
    line.className='saved-mission';
    const info=document.createElement('span'),stamp=document.createElement('small');
    info.textContent=(meta.paused?'Paused':'Saved')+' · Step '+meta.next;
-   stamp.textContent=new Date(meta.time).toLocaleString();info.append(stamp);line.append(info);
+   stamp.textContent=new Date(meta.time).toLocaleString('en-GB');info.append(stamp);line.append(info);
    load.type=remove.type='button';
    load.textContent='Resume';remove.textContent='Discard';load.className='primary';remove.className='secondary';
    const feedback=document.createElement('small');
@@ -169,7 +169,7 @@ export function recovery(kind,restore,prepare){
   const key=prefix+active,meta=JSON.parse(localStorage.getItem(key)||'null');
   if(!meta||!versions.has(active)||meta.revision!==versions.get(active))throw Error('Checkpoint changed. Reload before continuing.');
   localStorage.setItem(key,JSON.stringify({...meta,paused}));
-  message.textContent=(paused?'Paused':'Restored')+' · checkpoint #'+meta.revision+' · '+new Date(meta.time).toLocaleTimeString();
+  message.textContent=(paused?'Paused':'Restored')+' · checkpoint #'+meta.revision+' · '+new Date(meta.time).toLocaleTimeString('en-GB');
   draw();
  }
  return {panel,auto,save,clear,draw,pause,version:id=>versions.get(id),attach(id,version){if(version){active=id;versions.set(id,version);draw()}},release(){active=null;message.textContent='';draw()},notice(text){message.textContent=text;draw()}};

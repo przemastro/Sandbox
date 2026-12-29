@@ -5,7 +5,7 @@ export const profiles=Object.freeze(Object.fromEntries(roadmap.map(({id,skills})
 ])))
 export function authorize(id,task,enabled,halted){
  if(!Object.hasOwn(profiles,id)||!profiles[id].includes(task)||!enabled||halted)
-  throw new Error('Zadanie niedostępne dla tego profilu.')
+  throw new Error('Task unavailable for this profile.')
 }
 export function manager(readers,halted,notify,period=15000,concurrency=3,options={}){
  if(!Number.isInteger(concurrency)||concurrency<1)throw Error('Invalid concurrency')
@@ -38,15 +38,15 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
   clearTimeout(j.timer)
   if(j.status==='running'){
    j.status='cancelling';j.abort.abort()
-   notify(id,j.task,'Zatrzymywanie','')
+   notify(id,j.task,'Stopping','')
   }else{
-   j.abort.abort();finish(j,'cancelled','Zatrzymano')
+   j.abort.abort();finish(j,'cancelled','Stopped')
   }
   pump()
  }
  function pump(){
   if(halted()){
-   for(const j of [...jobs.values()])if(j.status==='queued'||j.status==='waiting')finish(j,'cancelled','Zatrzymano')
+   for(const j of [...jobs.values()])if(j.status==='queued'||j.status==='waiting')finish(j,'cancelled','Stopped')
    return
   }
   while(active<concurrency&&!halted()){
@@ -58,24 +58,24 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
  }
  async function tick(j){
   try{
-   if(j.task!=='watch'||!j.polled)notify(j.profile,j.task,'W toku','')
+   if(j.task!=='watch'||!j.polled)notify(j.profile,j.task,'Running','')
    j.polled=true
-   if(halted()||j.abort.signal.aborted||options.enabled?.(j.profile)===false)return finish(j,'cancelled','Zatrzymano')
+   if(halted()||j.abort.signal.aborted||options.enabled?.(j.profile)===false)return finish(j,'cancelled','Stopped')
    const result=await (j.execute?j.execute(j.abort.signal):readers[j.profile](j.task,j.abort.signal))
-   if(j.abort.signal.aborted||halted())finish(j,'cancelled','Zatrzymano')
+   if(j.abort.signal.aborted||halted())finish(j,'cancelled','Stopped')
    else if(j.execute){
     const status=terminal.includes(result)?result:'failed'
-    finish(j,status,{completed:'Gotowe',failed:'Błąd',cancelled:'Zatrzymano',blocked:'Zablokowano',partial:'Niepełne'}[status])
+    finish(j,status,{completed:'Completed',failed:'Error',cancelled:'Stopped',blocked:'Blocked',partial:'Partial'}[status])
    }else if(j.task==='watch'){
     j.status='waiting'
     j.timer=setTimeout(()=>{if(jobs.get(j.profile)!==j)return;if(halted())return stop(j.profile);j.order=++sequence;j.status='queued';pump()},period)
     j.resolve()
-    notify(j.profile,j.task,'Monitoruje',result)
-   }else finish(j,'completed','Gotowe',result)
+    notify(j.profile,j.task,'Monitoring',result)
+   }else finish(j,'completed','Completed',result)
   }catch{
    if(jobs.get(j.profile)===j){
-    if(j.abort.signal.aborted||halted())finish(j,'cancelled','Zatrzymano')
-    else finish(j,'failed','Błąd',j.execute?'Błąd misji QA.':!['watch','summary','audit','denied','ai-research-radar'].includes(j.task)?'Sprawdź dane i zatwierdzenie skilla.':j.profile==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
+    if(j.abort.signal.aborted||halted())finish(j,'cancelled','Stopped')
+    else finish(j,'failed','Error',j.execute?'QA mission failed.':!['watch','summary','audit','denied','ai-research-radar'].includes(j.task)?'Check the input and confirm that the skill is approved.':j.profile==='intelligence'?'Could not create a draft. Check the message next to the sources.':'Could not read the data. Check local storage.')
    }
   }finally{active--;pump()}
  }
@@ -86,13 +86,13 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
  }
  async function enqueue(id,task,enabled,priority,execute){
   authorize(id,task,enabled,halted())
-  if(jobs.has(id)||(!execute&&(['map','plan','custom'].includes(task)||typeof readers[id]!=='function'))||!Number.isFinite(priority))throw Error('Zadanie niedostępne.')
+  if(jobs.has(id)||(!execute&&(['map','plan','custom'].includes(task)||typeof readers[id]!=='function'))||!Number.isFinite(priority))throw Error('Task unavailable.')
   const order=++sequence
   let resolve
   const done=new Promise(r=>{resolve=r})
   const j={id:globalThis.crypto?.randomUUID?.()??Date.now()+'-'+order,profile:id,task,execute,priority,order,status:'queued',createdAt:Date.now(),startedAt:null,finishedAt:null,abort:new AbortController(),resolve}
   jobs.set(id,j)
-  if(active>=concurrency)notify(id,task,'W kolejce','')
+  if(active>=concurrency)notify(id,task,'Queued','')
   pump()
   return done
  }
@@ -100,13 +100,13 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
 }
 export function auditSummary(rows,task){
  const denied=rows.filter(r=>r.decision==='DENY')
- if(!rows.length)return 'Brak wpisów w lokalnym dzienniku ASQO.'
+ if(!rows.length)return 'The local ASQO audit log is empty.'
  const selected=task==='denied'?denied:rows
  const counts=new Map()
  for(const {area} of selected)counts.set(area,(counts.get(area)||0)+1)
- return 'Wpisy: '+rows.length+' · odmowy: '+denied.length+' · zatrzymania: '+rows.filter(r=>r.decision==='STOP').length+
-  '\n'+(selected.length?[...counts].map(([a,n])=>a+': '+n).join('   ·   '):'Brak odmów.')+
-  '\nOdmowa oznacza decyzję reguły ASQO, nie dowód ataku.'
+ return 'Entries: '+rows.length+' · denied: '+denied.length+' · stopped: '+rows.filter(r=>r.decision==='STOP').length+
+  '\n'+(selected.length?[...counts].map(([a,n])=>a+': '+n).join('   ·   '):'No denied actions.')+
+  '\nA denial means an ASQO rule blocked an action. It does not confirm an attack.'
 }
 export function qaSummary(storage){
  let count=0,errors=0,skipped=0
@@ -119,5 +119,5 @@ export function qaSummary(storage){
    if(/fail|error|blocked|inconclusive|stopped/i.test(r.status))errors++
   }catch{skipped++}
  }
- return 'Zapisane przebiegi: '+count+' · do sprawdzenia: '+errors+' · pominięte rekordy: '+skipped
+ return 'Saved runs: '+count+' · need review: '+errors+' · skipped records: '+skipped
 }

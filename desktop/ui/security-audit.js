@@ -103,7 +103,7 @@ export function installAudit(confirmDeletion){
    const row=list.insertRow()
    const refs=['missionId','runId','sessionId','revision'].filter(k=>entry[k]).map(k=>k+' '+entry[k]).join(' · ')
    const time=new Date(entry.time)
-   for(const value of [time.toLocaleString(),entry.decision,entry.area,entry.action,entry.reason,refs||'—']){
+   for(const value of [time.toLocaleString('en-GB'),entry.decision,entry.area,entry.action,entry.reason,refs||'—']){
     const cell=row.insertCell()
     cell.textContent=value
     cell.title=value

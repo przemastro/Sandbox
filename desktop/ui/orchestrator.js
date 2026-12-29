@@ -42,7 +42,7 @@ function navigate(){
   const requested=location.hash.slice(1);const section=ids.includes(requested)&&(requested!=='run'||qaEnabled())?requested:'assistants';
   if(section!==requested)history.replaceState(null,'','#'+section);
   for(const idName of ids)$(routes[idName]||idName).hidden=idName!==section;
-  const titles={assistants:['Asystenci','Zarządzaj profilami i zadaniami na tym urządzeniu.'],sources:['Sources',''],models:['Models',''],vault:['Vault',''],audit:["Security audit","Local decisions"],maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
+  const titles={assistants:['Assistants','Manage assistant profiles and tasks on this device.'],sources:['Sources',''],models:['Models',''],vault:['Vault',''],audit:["Security audit","Local decisions"],maintenance:['Maintenance','Review skill quality and compare regressions.'],run:['QA Assistant','Check inputs, approve scenarios and inspect each result.'],connections:['Connections','Connect execution adapters, skill repositories, and QA knowledge.'],history:['Mission History','Run statistics saved on this device.']};
   $('page-title').textContent=titles[section][0];$('page-subtitle').textContent=titles[section][1];
   const qaPage=['run','history','maintenance'].includes(section);
   $('qa-pages').hidden=!qaPage;

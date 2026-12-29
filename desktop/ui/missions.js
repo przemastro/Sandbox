@@ -300,12 +300,11 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
    const {answer,selected,status,missing}=result;
    if(!['ready','blocked','clarification'].includes(status)||typeof answer!=='string'||!Array.isArray(missing)||!Array.isArray(selected)||selected.some(id=>!skills.some(s=>s.id===id)))throw Error('The response references an unavailable skill. Please retry.');
    if(status==='ready'&&(!selected.length||missing.length||new Set(selected).size!==selected.length||!Array.isArray(result.inputs)))throw Error('Incomplete skill coverage. Execution blocked.')
-   const polish=/[ąćęłńóśźż]|\b(przetestuj|zrob|sprawdz|uruchom|napisz|wykonaj|stworz|dodaj|pobierz|otworz|zmapuj|kliknij|czy|jak|mi|aplikacje)\b/i.test(prompt)
    const gaps=[...new Set(missing)].map(x=>String(x).replace(/[\r\n]+/g,' ').slice(0,200))
    const reply=status==='blocked'?
-    (polish?'Brak pełnego pokrycia. Żaden krok nie zostanie wykonany.':'Incomplete coverage. No steps will run.')+
-    (gaps.length?'\n\n'+(polish?'Proponuję utworzyć skill do obsługi:':'Suggested new skill capabilities:')+'\n• '+gaps.join('\n• '):'')+
-    (heldCount?'\n'+(polish?'Sprawdź też kwarantannę w Sources.':'Check quarantined skills in Sources.'):''):
+    'Incomplete coverage. No steps will run.'+
+    (gaps.length?'\n\nSuggested new skill capabilities:\n• '+gaps.join('\n• '):'')+
+    (heldCount?'\nCheck quarantined skills in Sources.':''):
     answer+(selected.length?'\n\nSkills: '+selected.join(', '):'')
    addMessage('You',prompt);addMessage('QA Assistant',reply);turns.push({prompt,reply});
    el('chat-input').value='';el('chat-status').textContent='';
