@@ -80,7 +80,7 @@
  <label id="knowledge-field" hidden>Knowledge document<input id="knowledge-path" value="README.md"></label></details>
  <p id="source-feedback" role="status"></p>
  <button type="submit">Add</button> <button type="button" id="cancel-repo">Cancel</button>
- <button type="button" id="local-demo">Restore local demo</button>
+ <button type="button" id="local-demo" hidden style="display:none">Restore local demo</button>
  </form></dialog>
  <div id="sr-area"><div id="sr-list"></div></div>
  <p id="sr-message" role="status"></p>
@@ -90,13 +90,13 @@
         <header class="console-heading"><button type="button" class="secondary" id="manage-model-key">Open Vault</button></header>
         <div class="routing-fields">
           <label class="routing-field">Provider
-            <select id="model-engine"><option value="openai">OpenAI</option><option value="ollama">Ollama · local</option></select>
+            <select id="model-engine"><option value="openai">OpenAI</option></select>
           </label>
-          <div id="routing-settings" hidden>
-            <label class="routing-field">Model selection
-              <select id="model-route" aria-describedby="routing-help"><option value="auto">Auto · Balanced</option><option value="economy">Economy · Mini only</option><option value="quality">Quality · Full only</option><option value="resilient">Auto + fallback</option><option value="manual">Manual</option></select>
+          <div id="routing-settings">
+            <label class="routing-field" hidden style="display:none">Model selection
+              <select id="model-route" aria-describedby="routing-help"><option value="manual">Manual</option></select>
             </label>
-            <label class="routing-field" id="model-choice" hidden>Model
+            <label class="routing-field" id="model-choice">Model
               <select id="model-id"><option>gpt-4.1-mini</option><option>gpt-4.1</option><option>gpt-5.4-mini</option></select>
             </label>
           </div>
@@ -108,7 +108,7 @@
           <p role="status" id="local-status"></p>
         </div>
         <p id="routing-help"  role="status"></p>
-        <details class="panel"><summary>Preview routing · no API calls</summary>
+        <details class="panel" hidden style="display:none"><summary>Preview routing · no API calls</summary>
           <label>Example input<textarea id="route-example" rows="3" maxlength="12000" placeholder="Paste an example story"></textarea></label>
           <label><input id="route-complex" type="checkbox" style="width:auto"> High skill complexity</label>
           <p role="status" id="route-preview"></p>
@@ -124,7 +124,6 @@
           <p id="budget-status" role="status">Loading budget…</p>
           <button type="submit" class="primary" name="saveLimits" disabled>Save limits</button>
           <button type="button" class="secondary" id="refresh-budget">Refresh usage</button>
-          <details><summary>How costs are counted</summary><p>Estimates for this installation since local tracking began. A request reserves input bytes plus overhead and the full output allowance before sending. Token usage replaces the reservation. Missing usage or interrupted requests can leave holds counted against the limit. Each chat plan and its execution share one mission. Daily and monthly periods use Warsaw time.</p></details>
         </form>
       </section>
       <section id="credentials-panel" hidden>
