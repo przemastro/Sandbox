@@ -16,7 +16,11 @@ function allowedRequest({url,method,resourceType},connected){
  try{
   const u=new URL(url)
   if(u.username||u.password||u.protocol!=='https:'||u.port)return false
-  if(u.hostname==='api.openai.com')return u.pathname==='/v1/chat/completions'&&!u.search&&['OPTIONS','POST'].includes(method)
+  if(u.hostname==='api.openai.com'){
+   if(u.search||u.hash)return false
+   if(u.pathname==='/v1/models/gpt-6.3-astra')return ['OPTIONS','GET'].includes(method)
+   return ['/v1/chat/completions','/v1/responses/input_tokens','/v1/responses'].includes(u.pathname)&&['OPTIONS','POST'].includes(method)
+  }
   if(u.hostname==='raw.githubusercontent.com')return ['OPTIONS','GET'].includes(method)
   if(u.hostname==='api.github.com'){
    if(method==='PUT')return connected==='publish'&& /^\/repos\/[^/]+\/[^/]+\/contents\/(qa\/(runs|maps|features|knowledge)\/|skills\/[\w.-]+\/lessons\/)/.test(u.pathname)

@@ -7,17 +7,26 @@ header.append(el('qa-safety'))
 el('logs').title='Security Audit Log · retained DENY events'
 const usage=document.createElement('button')
 usage.id='ai-selected-model'
-const selectedModel=()=>el('model-id')?.value||'—'
+const selectedModel=()=>{
+ const radar=el('radar-model')
+ const active=location.hash==='#assistants'&&document.querySelector('#intelligence-card:not([hidden]) #intelligence-task')?.value==='ai-research-radar'
+ if(radar&&active)return radar.value==='astra'?'Radar · GPT-6.3 Astra':'Radar · Free'
+ return 'QA · '+(el('model-id')?.value||'—')
+}
 const renderModel=()=>{usage.textContent=selectedModel()}
 renderModel()
 el('model-id')?.addEventListener('change',renderModel)
-usage.title='Selected OpenAI model'
+el('radar-model')?.addEventListener('change',renderModel)
+window.addEventListener('hashchange',renderModel)
+document.addEventListener('change',e=>{if(e.target.id==='intelligence-task')renderModel()})
+if(el('assistants'))new MutationObserver(renderModel).observe(el('assistants'),{subtree:true,attributes:true,attributeFilter:['hidden','aria-pressed']})
+usage.title='Models'
 usage.onclick=()=>go('models',null,'models-panel')
 header.insertBefore(usage,el('cost'))
 let total=0
 window.addEventListener('qa-usage',({detail})=>{
  total+=detail.total
- usage.title='Selected OpenAI model · Last response: '+detail.model+' · '+total+' tok'
+ usage.title='Models · Last response: '+detail.model+' · '+total+' tok'
  renderModel()
 })
 const go=(page,tab,target)=>{

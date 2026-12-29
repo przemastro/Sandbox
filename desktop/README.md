@@ -14,9 +14,19 @@ Use Node.js 22 or later and an approved Electron runtime. Run these commands fro
 
 ## AI Radar pilot
 
-Start the app with `npm run connected`, open **Assistants → AI Radar** and click **Run AI Radar**. No publication fields, account key, model or scheduled task are needed. This action reads the public OpenAI News and arXiv cs.AI feeds, plus the NASDAQ Composite series from FRED. The host may reuse public responses for up to 30 minutes. It does not read local profile snapshots or the manual form.
+Start the app with `npm run connected`, open **Assistants → AI Radar** and click **Run AI Radar**. The default free mode requires no publication fields, account key, model or scheduled task. This action reads the public OpenAI News and arXiv cs.AI feeds, plus the NASDAQ Composite series from FRED. The host may reuse public responses for up to 30 minutes. It does not read local profile snapshots or the manual form.
 
 The report covers the last seven UTC calendar days, including today. It selects up to seven dated publications, giving priority to software testing, agents and coding. The keyword filter and short excerpts are for triage. The feeds can be incomplete. Index changes compare two available closes seven days apart and do not measure AI adoption. Failed sources are identified. If no current publications or comparable market data are available the run reports an error. **Stop** cancels the run. Only task metadata enters history. Use **Download report (.txt)** if you want to keep a copy.
+
+### Optional GPT-6.3 Astra analysis
+
+Choose **Models → AI Radar model → GPT-6.3 Astra**. The selection applies to this session only. QA routing stays unchanged. Selecting the model does not make an API request. Start in connected mode, unlock the saved project key in **Vault** and save positive per-mission, daily and monthly USD limits in **Models**. Run **Assistants → AI Radar → Run AI Radar · Astra**. The public report, manual drafts and scheduled routines remain independent of paid inference.
+
+Astra uses the OpenAI API, billed separately from ChatGPT. The app reserves up to USD 0.20 per run or the lower available local allowance. It checks access to the exact model and sends only the selected public excerpts, dates, source labels and market context for token counting and analysis. Input is counted before generation. The app checks the reservation and unlocked key again, bounds the output including reasoning, and makes at most one generation request. Unknown input cost, unavailable access and insufficient budget stop the run. There is no automatic paid retry or model substitution.
+
+The report shows the returned model, token counts, estimated USD cost and sources. The shared ledger in **Models** tracks local estimates and holds, including pending requests. It does not reflect charges from other devices or guarantee the provider invoice. An interrupted or unverified generation may leave a pending hold. Check provider usage before retrying. Rates use [GPT-6.3 Astra standard short-context text pricing](https://developers.openai.com/api/docs/models/gpt-6.3-astra), checked 29 December 2026. No API keys, prompts or articles enter the budget ledger.
+
+### Manual draft
 
 For a separate offline draft, open **Advanced · Use manual sources**, choose **Insert example** and click **Create draft**. You can enter up to 20 sources with unique HTTPS URLs, dates, source types and notes. Manual entries and the resulting draft stay on the device. AI Radar opens on the public report task each time you select the idle profile.
 

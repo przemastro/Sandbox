@@ -13,7 +13,7 @@ function secure(url,method,token,{signal,body}={}){
   if(method==='GET'||typeof body!=='string')deny();
   headers['Content-Type']='application/json';
  }
- const action=url===modelEndpoint?'model-request':url.startsWith('https://raw.githubusercontent.com/')?'raw-read':method==='PUT'?'github-write':'github-read';
+ const action=url.startsWith('https://api.openai.com/v1/')?'model-request':url.startsWith('https://raw.githubusercontent.com/')?'raw-read':method==='PUT'?'github-write':'github-read';
  if(method!=='GET'){
   try{requireRunning();signal?.throwIfAborted()}
   catch(error){audit('network',action,'DENY','stopped');throw error}
@@ -53,4 +53,22 @@ export const modelEndpoint='https://api.openai.com/v1/chat/completions';
 export function modelRequest(endpoint,key,body,signal){
  if(endpoint!==modelEndpoint||!key)deny();
  return secure(modelEndpoint,'POST',key,{body:JSON.stringify(body),signal});
+}
+
+// No caller-supplied destinations or alternate models in the paid Radar path.
+const radarRoutes=Object.freeze({
+ access:'https://api.openai.com/v1/models/gpt-6.3-astra',
+ count:'https://api.openai.com/v1/responses/input_tokens',
+ analyze:'https://api.openai.com/v1/responses'
+})
+export function radarRequest(op,key,body,signal){
+ if(!globalThis.desktopHost?.connected||!Object.hasOwn(radarRoutes,op)||!key)deny()
+ requireRunning()
+ signal.throwIfAborted()
+ if(op==='access'){
+  if(body!==undefined)deny()
+  return secure(radarRoutes.access,'GET',key,{signal})
+ }
+ if(body?.model!=='gpt-6.3-astra'||body.tools||body.previous_response_id||body.conversation)deny()
+ return secure(radarRoutes[op],'POST',key,{body:JSON.stringify(body),signal})
 }

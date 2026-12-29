@@ -52,6 +52,10 @@ async function unlockDevice(binding,record){
  return crypto.subtle.unwrapKey('raw',decode(binding.wrapped),wrapping,{name:'AES-GCM',iv:decode(binding.iv),additionalData:decode(binding.salt)},'AES-GCM',false,['encrypt','decrypt']);
 }
 
+// Radar accepts only the currently unlocked, saved project credential.
+let readSavedKey=()=>''
+export function savedModelKey(){return readSavedKey()}
+
 export function credentialVault(project,setToken){
  const el=id=>document.getElementById(id);
  const pass=el('vault-password'), status=el('vault-status'), controls=el('vault-controls');
@@ -102,6 +106,11 @@ export function credentialVault(project,setToken){
  keys.append(heading,cards,status)
  controls.append(keys)
  let entries=null,key=null,salt=null,snapshot=null;
+ readSavedKey=()=>{
+  if(controls.disabled||model.disabled||!entries?.model||model.value.trim()!==entries.model)return ''
+  try{return localStorage.getItem(slot)===snapshot?entries.model:''}catch{return ''}
+ }
+
  const delay=el('vault-delay'),pref='qa-vault-background-minutes',ticket='qa-vault-background-ticket';
  const savedDelay=localStorage.getItem(pref);
  delay.value=['0','1','5'].includes(savedDelay)?savedDelay:'5';

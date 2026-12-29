@@ -105,8 +105,9 @@ export function installManager(qa){
  const jobs=manager(readers,stopped,(id,task,status,result)=>{
   const out=el(id+'-result')
   if(id==='intelligence')result=radar.display(task,status,result)
-  out.textContent=time()+' · '+status+' · '+tasks[task]+(result?'\n'+result:'')
-  if(status!=='Monitoring')remember(id,tasks[task]+' · '+status)
+  const title=task===radarTask?tasks[task]+' · '+radar.mode:tasks[task]
+  out.textContent=time()+' · '+status+' · '+title+(result?'\n'+result:'')
+  if(status!=='Monitoring')remember(id,title+' · '+status)
   render()
  },15000,3,{
   enabled,
@@ -143,7 +144,7 @@ export function installManager(qa){
    el(id+'-card').dataset.status=blocked||!on?'off':busy?'busy':'ready'
    el(id+'-tile').dataset.status=el(id+'-card').dataset.status
    el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
-   el(id+'-start').textContent=remote(task)?'Open mission':task===radarTask?'Run AI Radar':Object.hasOwn(titles,task)?'Run skill':'Run task'
+   el(id+'-start').textContent=remote(task)?'Open mission':task===radarTask?radar.action:Object.hasOwn(titles,task)?'Run skill':'Run task'
    el(id+'-stop').disabled=!running
    el(id+'-stop').hidden=actual
    el(id+'-stopqa').hidden=!actual

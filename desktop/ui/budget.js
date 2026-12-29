@@ -37,14 +37,14 @@ if(panel?.elements){
     if(pct>=80)warnings.push(s.name+' '+Math.floor(pct)+'%'+(pct>=100?' · stopped':''));
    }
    initialized=true;invalidateEstimate();
-   if(save)note.dataset.saved='yes';
+   if(save){note.dataset.saved='yes';delete panel.dataset.dirty}
    note.textContent=(!state.configured?'AI paused · save your local limits first. ':'')+(note.dataset.saved?'✓ Limits saved · ':'')+state.day+' · Warsaw · '+(current?'Mission '+current.slice(0,8):'No mission yet')+' · Monthly holds '+currency(state.pending);
    alert.hidden=!warnings.length;
    alert.textContent=warnings.length?'AI budget · '+warnings.join(' | '):'';
   }catch(e){if(token===seq)note.textContent='Budget · '+e.message}
   finally{fields.saveLimits.disabled=!initialized}
  };
- panel.oninput=()=>{delete note.dataset.saved;note.textContent='Unsaved limits · select Save limits'};
+ panel.oninput=()=>{panel.dataset.dirty='yes';delete note.dataset.saved;note.textContent='Unsaved limits · select Save limits'};
  panel.onsubmit=e=>{e.preventDefault();void refreshBudget(current,true)};
  document.getElementById('refresh-budget').onclick=()=>refreshBudget('');
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshBudget('')});

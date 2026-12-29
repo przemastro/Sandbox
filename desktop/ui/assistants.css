@@ -59,6 +59,9 @@
 @media(max-width:980px){#assistants .am-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:510px){#assistants .am-overview{grid-template-columns:1fr}}
 #intelligence-card{grid-column:1/-1}
+#intelligence-card .radar-options{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:14px;font-size:14px;color:#c5caff}
+#intelligence-card .radar-options a{color:#86e1cc}
+#radar-model-note{margin-top:10px;padding:10px 12px;border-left:3px solid #ffd286;background:#302d31;color:#ffe1a3;font-size:14px;line-height:1.55}
 #intelligence-card .radar-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px;margin:12px 0}
 #intelligence-card fieldset{min-width:0;border:1px solid #49546c;padding:14px;border-radius:8px}
 #intelligence-card fieldset label{display:block;color:#cad7ec;margin:6px 0;font:14px/1.5 system-ui}

@@ -3,6 +3,7 @@ import {validate} from './skill-validator.js'
 import {invoke} from './runtime.js'
 import {missionController,requireRunning} from './safety-stop.js'
 import {skillSource} from './assistant-plan.js'
+import {radarCap} from './radar-astra.js'
 
 const name='ai-research-radar'
 const repo=skillSource('intelligence',name).repository
@@ -26,11 +27,36 @@ export async function makeDraft(rows,signal,execute=invoke){
 }
 
 export function mountRadar(card,runRadar,submitManual){
+ const options=document.createElement('div')
+ options.className='radar-options'
+ options.innerHTML='<span role="status"></span> <a href="#models">Change in Models</a>'
+ card.querySelector('#intelligence-hint').before(options)
+ const current=options.querySelector('span')
+ const model=document.getElementById('radar-model'),note=document.getElementById('radar-model-note')
+ const cap=radarCap.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:8})
+ function describeModel(){
+  note.hidden=model.value!=='astra'
+  if(note.hidden){note.textContent='';current.textContent='Free · No OpenAI API';return}
+  const unlocked=document.getElementById('vault-lock')?.hidden===false
+  const state=unlocked?'Vault unlocked.':'Unlock Vault to use your saved project key.'
+  const cost='OpenAI API billed separately · Local cap $'+cap+' per run'
+  current.textContent='GPT-6.3 Astra · '+cost+' · '+(unlocked?'Vault unlocked':'Vault locked')
+  note.textContent=cost+'. '+state+
+   ' The Hub checks your limits in Models. Only public excerpts and market context go to OpenAI. Selection lasts for this session.'
+ }
+ const action=()=>model.value==='astra'?'Run AI Radar · Astra':'Run AI Radar'
+ model.value='free'
+ describeModel()
+ model.onchange=()=>{
+  describeModel()
+  if(card.querySelector('#intelligence-task').value===name)card.querySelector('#intelligence-start').textContent=action()
+ }
+ document.getElementById('app-key')?.addEventListener('vaultchange',describeModel)
  const panel=document.createElement('div')
  panel.className='radar-panel'
  panel.innerHTML=`<p role="alert"></p>
  <details><summary>Advanced · Use manual sources</summary>
- <p class="am-hint">Create a local draft from 1–20 publications. This form works offline. Your entries stay on this device.</p>
+ <p class="am-hint">Create a local draft from 1–20 publications. Manual drafts always run offline and never use the OpenAI API.</p>
  <details><summary>Specification · ai-research-radar</summary><pre></pre></details>
  <div class="radar-inputs"></div>
  <div class="am-actions"><button class="secondary" type="button">+ Add source</button><button class="secondary" type="button">Insert example</button><button class="primary" type="button">Create draft</button></div>
@@ -74,7 +100,7 @@ export function mountRadar(card,runRadar,submitManual){
   item.querySelector('textarea').value='Synthetic example. The vendor claims that QA tests run faster.'
  }
  row()
- let draft='',manual=false
+ let draft='',manual=false,requestedAstra=false
  save.onclick=()=>{
   if(!draft)return
   const link=document.createElement('a')
@@ -84,11 +110,15 @@ export function mountRadar(card,runRadar,submitManual){
  }
  const offline='Public sources require Connected mode. Start the Hub with npm run connected or use manual sources below.'
  return {
+  get mode(){return manual?'Manual draft':requestedAstra?'GPT-6.3 Astra requested':'Free'},
   get hint(){
-   return globalThis.desktopHost?.connected?'Read public sources once. No API key or AI model is required. Reports stay in this session unless you download them.':offline
+   return globalThis.desktopHost?.connected?'Read public sources once. Reports stay in this session unless you download them.':offline
   },
+  get action(){return action()},
   update(task,disabled){
-   panel.hidden=task!==name
+   options.hidden=panel.hidden=task!==name
+   model.disabled=disabled||!globalThis.desktopHost?.connected
+   if(!options.hidden)describeModel()
    panel.querySelector('details').inert=disabled
    save.hidden=panel.hidden||!draft
   },
@@ -97,7 +127,8 @@ export function mountRadar(card,runRadar,submitManual){
    save.hidden=true
    if(task!==name||status!=='Error')alert.textContent=''
    if(task!==name)return result
-   if(status==='Running')return manual?'Preparing a local draft…':'Reading public AI sources…'
+   if(status==='Running')return manual?'Preparing a local draft…':requestedAstra?'Reading public sources for GPT-6.3 Astra…':'Reading public AI sources…'
+   if(status==='Stopped'&&requestedAstra&&!manual)return 'Check Models for pending charges if an API request had already started.'
    if(status==='Error'&&alert.textContent)return 'No report generated.'
    if(status==='Completed'&&result){
     draft=result
@@ -108,6 +139,9 @@ export function mountRadar(card,runRadar,submitManual){
   },
   capture(useManual){
    manual=useManual
+   // Snapshot the paid opt-in before queueing. It never applies to manual drafts.
+   const astra=!manual&&model.value==='astra'&&!model.disabled
+   requestedAstra=astra
    // The public reader never receives values from the local draft form.
    const rows=manual?[...list.children].map(item=>({
     date:item.querySelector('input').value,kind:item.querySelector('select').value,
@@ -119,7 +153,7 @@ export function mountRadar(card,runRadar,submitManual){
      combined.throwIfAborted()
      requireRunning()
      if(!rows&&!globalThis.desktopHost?.connected)throw Error(offline)
-     const report=rows?await makeDraft(rows,combined):await runRadar(combined)
+     const report=rows?await makeDraft(rows,combined):astra?await runRadar(combined,{astra:true}):await runRadar(combined)
      combined.throwIfAborted()
      requireRunning()
      if(typeof report!=='string'||!report.trim())throw Error('No usable sources returned. Try again later.')
