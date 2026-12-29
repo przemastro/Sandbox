@@ -35,6 +35,11 @@ function restore(id){
   if(profiles[id].includes(task))el(id+'-task').value=task
  }catch{el('am-msg').textContent='Nie można odtworzyć ustawień.'}
 }
+let submitQA
+export function runQA(task,execute){
+ if(!submitQA)throw Error('QA manager unavailable')
+ return submitQA(task,execute)
+}
 export function installManager(qa){
  const root=el('assistants')
  root.innerHTML='<div class="am-bar"><strong>ASQO Hub · Asystenci</strong><span id="am-count"></span></div><div class="am-overview"></div><div class="am-bar am-work"><strong id="am-heading">Zadania</strong><span>Sesja lokalna · RC8.16</span></div><div class="am-grid"></div><p role="status" id="am-msg"></p><p class="am-foot">Wyłączenie blokuje nowe zadania profilu. Monitoring działa podczas pracy aplikacji. Stop all zatrzymuje wszystkie misje. Ustawienia aplikacji są wspólne.</p>'
@@ -72,8 +77,9 @@ export function installManager(qa){
  const jobs=manager({
   intelligence:(task,signal)=>runRadar(task,signal),
   qa:()=>qaSummary(localStorage),
-  security:async task=>{
+  security:async (task,signal)=>{
    await flushAudit()
+   signal.throwIfAborted()
    const rows=retained(await readAuditEntries()).map(({area,decision})=>({area,decision}))
    return auditSummary(rows,task)
   }
@@ -82,7 +88,20 @@ export function installManager(qa){
   out.textContent=time()+' · '+status+' · '+tasks[task]+(result?'\n'+result:'')
   if(status!=='Monitoruje')remember(id,tasks[task]+' · '+status)
   render()
+ },15000,3,{
+  enabled,
+  get storage(){return localStorage},
+  storageError(){el('am-msg').textContent='Historia zadań jest dostępna tylko w tej sesji.'}
  })
+ submitQA=async(task,execute)=>{
+  try{
+   return await jobs.mission(task,qaEnabled(),async signal=>{
+    const cancel=()=>qa.cancel()
+    signal.addEventListener('abort',cancel,{once:true})
+    try{return await execute()}finally{signal.removeEventListener('abort',cancel)}
+   })
+  }catch(e){el('am-msg').textContent=e.message;alert(e.message)}
+ }
  const ids=Object.keys(profiles)
  let last=''
  function render(){
@@ -104,7 +123,7 @@ export function installManager(qa){
    el(id+'-task').disabled=el(id+'-start').disabled=blocked||!on||busy
    el(id+'-start').textContent=remote(task)?'Otwórz misję':id==='intelligence'?'Utwórz szkic':'Zleć zadanie'
    el(id+'-stop').disabled=!running
-   el(id+'-stop').hidden=actual&&!running
+   el(id+'-stop').hidden=actual
    el(id+'-stopqa').hidden=!actual
    el(id+'-stopqa').disabled=!qa.cancellable()
    el(id+'-hint').textContent=busy?'Przed wyłączeniem zakończ zadanie.':remote(task)?'Wybierz dane i zatwierdź wykonanie w QA.':'Odczyt lokalny bez wywołania modelu.'
@@ -151,7 +170,7 @@ export function installManager(qa){
    }catch(err){el('am-msg').textContent=err.message}
   }
   el(id+'-stop').onclick=()=>jobs.stop(id)
-  el(id+'-stopqa').onclick=()=>{qa.cancel();remember(id,'Wysłano żądanie zatrzymania misji QA')}
+  el(id+'-stopqa').onclick=()=>{if(jobs.running('qa'))jobs.stop('qa');else qa.cancel();remember(id,'Wysłano żądanie zatrzymania misji QA')}
  }
  for(const item of roadmap){
   const live=Object.hasOwn(profiles,item.id)

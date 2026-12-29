@@ -1,3 +1,4 @@
+import {runQA} from './assistants.js'
 import {audit} from './security-audit.js';
 import {missionController,stopped} from './safety-stop.js';
 import {validateAll} from './skill-validator.js';
@@ -218,16 +219,16 @@ export function extraMissions(root,bridge,definition,approvedFiles,findStories,p
   };
   files.onchange=recalculate;refreshOffer=recalculate;recalculate();
   const approve=document.createElement('button');approve.className='primary';approve.textContent='Approve and run';area.append(approve);
-  approve.onclick=async()=>{
-   if(controller||stopped())return;
+  approve.onclick=()=>runQA('plan',async()=>{
+   if(controller||stopped())return 'blocked';
    let value;
-   if(plan.scope!==currentScope()){el('chat-status').textContent='Mission context changed. Request a new plan.';return}
-   if(!!plan.memory!==!!el('qa-context').checked){el('chat-status').textContent='Knowledge setting changed. Request a new plan.';return}
-   if(plan.sources!==JSON.stringify(bridge.sources())){el('chat-status').textContent='Sources changed. Request a new plan.';return}
-   try{quarantine.check(plan.skills)}catch(e){el('chat-status').textContent=e.message;return}
-   if(trust.pending(plan.skills).length){el('chat-status').textContent='Approvals changed. Request a new plan.';return}
+   if(plan.scope!==currentScope()){el('chat-status').textContent='Mission context changed. Request a new plan.';return 'blocked'}
+   if(!!plan.memory!==!!el('qa-context').checked){el('chat-status').textContent='Knowledge setting changed. Request a new plan.';return 'blocked'}
+   if(plan.sources!==JSON.stringify(bridge.sources())){el('chat-status').textContent='Sources changed. Request a new plan.';return 'blocked'}
+   try{quarantine.check(plan.skills)}catch(e){el('chat-status').textContent=e.message;return 'blocked'}
+   if(trust.pending(plan.skills).length){el('chat-status').textContent='Approvals changed. Request a new plan.';return 'blocked'}
    if(steps[0].isolated){
-    try{value=initialInput(steps[0].input,plan,manual.value)}catch(e){el('chat-status').textContent=e.message;return}
+    try{value=initialInput(steps[0].input,plan,manual.value)}catch(e){el('chat-status').textContent=e.message;return 'blocked'}
     manual.disabled=true;
    }
    controller=missionController();const {signal}=controller;
@@ -284,14 +285,15 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
      addMessage(skill.name,output,!inspect&&index===3?results:null);
     }
     if(failed)status='Failed';
-   }catch(e){status='Failed';output=e.message;addMessage('QA Assistant',output)}
+   }catch(e){status=signal.aborted?'Stopped':'Failed';output=e.message;addMessage('QA Assistant',output)}
    finally{
     const data={status,text:output,prompt:plan.prompt,qaSources:plan.audit};
     try{saveRun(plan.id,'Mission Chat',plan.start,Date.now()-plan.start,status,calls,{target:plan.target,steps:trace,evidence:data});if(ticket)await phone.finish(ticket,plan.id,'plan',data)}
     catch(e){addMessage('QA Assistant',e.message)}
     controller=null;el('chat-clear').disabled=el('chat-send').disabled=false;el('chat-status').textContent=status;area.replaceChildren();
    }
-  };
+  return {Completed:'completed',Stopped:'cancelled',Inconclusive:'partial'}[status]||'failed'
+  })
  }
  const currentScope=()=>JSON.stringify([scopeFor(bridge,[]),applicationSource(),!!el('qa-context').checked]);
  async function present({prompt,id,start,target,skills,stories,featureRows,audit,useQA,record,snapshot,priorRuns,scope,heldCount=0},result,trees){
@@ -321,6 +323,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
   if(!prompt||controller)return;
   const preview=event.submitter?.id==='plan-estimate';
 
+  const prepare=async()=>{
   if(!preview){el('chat-actions').replaceChildren();refreshOffer=null}
   discardEstimate();
   controller=missionController();el('chat-clear').disabled=el('chat-send').disabled=true;input.readOnly=true;
@@ -348,7 +351,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
    const {approved,held,rejected}=quarantine.partition(all);
    if(!preview&&all.length&&!approved.length){
     el('chat-status').textContent='Verify and activate a skill in Sources, then send again. No model called.';
-    return;
+    return 'blocked';
    }
    const skills=shortlist(approved,prompt);
    const registryInfo=all.length+' found · '+held.length+' quarantined · '+rejected.length+' rejected · '+approved.length+' available · '+skills.length+' selected for planning · '+indexes.reduce((n,g)=>n+g.reused,0)+' reused'+(indexes.some(g=>!g.persisted)?' · temporary index':'');
@@ -360,7 +363,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
     if(preview){el('chat-status').textContent='No executable skills found. No model request.';return}
     const reply='No executable skills. Add a skill for this task in Sources and approve its revision. Nothing was run.';
     addMessage('You',prompt);addMessage('QA Assistant',reply);turns.push({prompt,reply});input.value='';el('chat-status').textContent='';
-    saveRun(crypto.randomUUID(),'Mission Chat',start,Date.now()-start,'Blocked',[],{target,steps:[],evidence:{prompt,reply}});return;
+    saveRun(crypto.randomUUID(),'Mission Chat',start,Date.now()-start,'Blocked',[],{target,steps:[],evidence:{prompt,reply}});return 'blocked';
    }
    if(!preview){
     const waiting=trust.pending(skills);
@@ -375,7 +378,7 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
        el('chat-status').textContent='Approved for planning. Press Send to continue.';
       }catch{el('chat-status').textContent='Cannot save approvals. Check browser storage.'}
      });
-     return;
+     return 'blocked';
     }
    }
    const useQA=el('qa-context').checked;
@@ -402,12 +405,17 @@ if(steps[0].inspect||steps[0].index===3)ticket=phone.begin();
    const id=crypto.randomUUID();
    const payload={missionId:id,task:'mission-chat',provider:field('model-engine'),mode:field('model-route'),model:field('model-id'),skill:'Create an executable plan for the testing goal. Use inventory IDs for its inputs; orchestrator discovery and UI approval are already provided.',stories:[record]};
    const context={scope,prompt,id,start,target,skills,stories,featureRows,audit,useQA,record,snapshot,priorRuns:knowledgeLookup?.value||[],heldCount:held.length};
-   const response=await modelFetch('/api/model-task',{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(70000),body:JSON.stringify(payload)});
+   controller.signal.throwIfAborted()
+   const response=await modelFetch('/api/model-task',{method:'POST',headers,redirect:'error',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(70000)]),body:JSON.stringify(payload)});
    const result=await response.json();calls[0]=result;if(!response.ok)throw Error(result.error||'Planning failed.');
    if(scope!==currentScope())throw Error('Mission context changed. Request a new plan.');
+   controller.signal.throwIfAborted()
    await present(context,result,trees);
-  }catch(error){el('chat-status').textContent=error.message;if(!preview)saveRun(crypto.randomUUID(),'Mission Chat',start,Date.now()-start,'Failed',calls,{target,error:error.message,evidence:{prompt}})}
+   return result.status==='blocked'?'blocked':'completed'
+  }catch(error){if(controller.signal.aborted){el('chat-status').textContent='Stopped';return 'cancelled'}el('chat-status').textContent=error.message;if(!preview)saveRun(crypto.randomUUID(),'Mission Chat',start,Date.now()-start,'Failed',calls,{target,error:error.message,evidence:{prompt}});return 'failed'}
   finally{controller=null;el('chat-clear').disabled=el('chat-send').disabled=false;input.readOnly=false;input.focus()}
+  }
+  return preview?prepare():runQA('plan',prepare)
  };
  return {cancel:()=>controller?.abort(),restore(data){if(data.prompt){addMessage("You",data.prompt);addMessage(data.status,data.text);return}el("results").textContent=data.text;el("suite").value=data.scope;if(data.batch)suiteReview(data.batch)},running:()=>!!controller,show(mode){if(mode==="plan"&&!controller)refreshOffer?.();if(mode==="gherkin")refresh();host.hidden=!['gherkin','plan'].includes(mode);for(const section of host.children)section.hidden=section.dataset.page!==mode}};
 }

@@ -1,3 +1,4 @@
+import {runQA} from './assistants.js'
 import {audit} from './security-audit.js';
 import {missionController,stopped} from './safety-stop.js';
 import {showValue} from './result-view.js';
@@ -153,7 +154,7 @@ export function customMission(root,bridge,workflow,settings,phone,openStories){
      if(skill?.capabilities.some(c=>c.startsWith('android'))){
       try{mobileTicket=phone.begin()}catch(e){state.textContent=e.message;return}
      }
-     if(advance){const resume=advance;advance=null;resume()}else if(!controller)runSteps()};
+     if(advance){const resume=advance;advance=null;resume()}else if(!controller)runQA('custom',runSteps)};
     if(skill?.capabilities.some(c=>c.startsWith('android'))){
      const box=document.createElement('section');li.append(box);
      const value=controller?liveInput:resumed?.value;
@@ -374,6 +375,7 @@ export function customMission(root,bridge,workflow,settings,phone,openStories){
   else if(status==='Blocked')progress.release();
   if(mobileTicket){const ticket=mobileTicket;mobileTicket=null;try{await phone.finish(ticket,crypto.randomUUID(),'custom',{id,start,runTarget,calls,trace,value,failed,states,blocks,nextIndex:0,done:true,status})}catch(e){state.textContent+=' · '+e.message}}
   saveRun(id,'Custom workflow',start,Date.now()-start,status,calls,execution());controller=null;advance=null;nextIndex=0;draw();el('fieldset').disabled=false;el('[data-stop]').hidden=true}
+  return {Completed:'completed',Stopped:'cancelled',Blocked:'blocked',Inconclusive:'partial'}[status]||'failed'
  };
  el('[data-memory]').onchange=draw;draw();options();
  function routeKey(){return ['model-engine','model-route','model-id'].map(k=>document.getElementById(k)?.value||'').join('/')}

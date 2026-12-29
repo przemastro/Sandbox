@@ -112,3 +112,54 @@ test('queued cancellation never invokes reader',async()=>{
  m.stop('security');await b;release();await a
  assert.equal(m.history().find(t=>t.profile==='security').status,'cancelled')
 })
+
+test('QA missions share capacity, recheck permissions and cannot use local readers',async()=>{
+ let release,enabled=true,calls=0
+ const jobs=manager({security:()=>new Promise(r=>release=r)},()=>false,()=>{},15000,1,{enabled:()=>enabled})
+ const audit=jobs.start('security','audit',true)
+ const pending=jobs.mission('map',true,()=>{calls++;return 'completed'})
+ assert.equal(jobs.tasks()[1].status,'queued')
+ await assert.rejects(jobs.mission('plan',true,()=>{}))
+ enabled=false
+ release()
+ await audit
+ assert.equal((await pending).status,'cancelled')
+ assert.equal(calls,0)
+ await assert.rejects(jobs.start('qa','map',true))
+ await assert.rejects(jobs.mission('summary',true,()=>{}))
+ await assert.rejects(jobs.mission('custom',false,()=>{}))
+})
+test('QA cancellation retains the slot until the adapter finishes and suppresses late success',async()=>{
+ let signal,release
+ const jobs=manager({},()=>false,()=>{})
+ const pending=jobs.mission('custom',true,s=>{signal=s;return new Promise(r=>release=r)})
+ jobs.stop('qa')
+ assert(signal.aborted)
+ assert.equal(jobs.tasks()[0].status,'cancelling')
+ await assert.rejects(jobs.mission('map',true,()=>{}))
+ release('completed')
+ assert.equal((await pending).status,'cancelled')
+ assert.equal(jobs.history().length,1)
+})
+test('reload restores terminal metadata only, never prompts, errors or pending work',async()=>{
+ let data='invalid'
+ const storage={getItem:()=>data,setItem:(_,v)=>{data=v}}
+ const create=()=>manager({security:()=> 'private-result'},()=>false,()=>{},15000,3,{storage})
+ const jobs=create()
+ await jobs.start('security','audit',true)
+ await jobs.mission('map',true,()=> 'partial')
+ await jobs.mission('plan',true,()=>{throw Error('private-error')})
+ await jobs.mission('custom',true,()=> 'blocked')
+ assert.doesNotMatch(data,/private/)
+ const restored=create()
+ assert.deepEqual(restored.history(),jobs.history())
+ assert.deepEqual(restored.history().map(j=>j.status),['completed','partial','failed','blocked'])
+ assert.deepEqual(restored.tasks(),[])
+})
+test('storage quota failures do not strand a mission',async()=>{
+ let errors=0
+ const jobs=manager({},()=>false,()=>{},15000,1,{storage:{getItem:()=>null,setItem(){throw Error()}},storageError:()=>errors++})
+ assert.equal((await jobs.mission('plan',true,()=> 'completed')).status,'completed')
+ assert.equal(errors,1)
+ assert(!jobs.running('qa'))
+})

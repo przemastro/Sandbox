@@ -1,3 +1,4 @@
+import {manager} from './ui/assistant-core.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -21,13 +22,14 @@ test('Desktop map pause, resume, local review and approved sanity export',async(
  const draw=()=>{nodes=[];render({append(){}})}
  const button=name=>nodes.find(n=>n.textContent===name)
  let pause=true
+ const jobs=manager({},()=>false,()=>{})
  const render=localMap(target,draw,()=>{},async()=>{
   if(pause){pause=false;button('Pause').onclick()}
   return 'stop'
  },async()=>({meta:{revision:'0123456789'},guard(){},execute:async(pkg,fn)=>fn('explore',pkg)}),async records=>{
   assert.match(records[0],/Trails/)
   return ['Scenario: Open\nGiven app\nWhen opened\nThen Trails appears']
- })
+ },(task,execute)=>jobs.mission(task,true,execute))
  draw();await button('Start').onclick()
  const key=Object.keys(data)[0]
  assert.equal(JSON.parse(data[key]).status,'Stopped')
@@ -37,6 +39,7 @@ test('Desktop map pause, resume, local review and approved sanity export',async(
  assert(!data[key].includes('Trails'))
  button('Save map').onclick()
  await button('Generate sanity').onclick()
+ assert.deepEqual(jobs.history().map(j=>j.status),['cancelled','completed','completed'])
  assert(!exported)
  button('Approve & export .feature').onclick()
  assert.equal(parseFeature(await exported.text(),'sanity','test.feature').length,1)

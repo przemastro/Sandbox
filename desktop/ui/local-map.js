@@ -16,7 +16,7 @@ function exportJSON(run){
 }
 import {missionController,stopped,withPhone} from './safety-stop.js'
 
-export function localMap(target,redraw,open,decide,resolveInspector,generate){
+export function localMap(target,redraw,open,decide,resolveInspector,generate,runQA=(_,execute)=>execute()){
  let draftController,started,pkgAtStart,warning='',drafting=false,draftError='',drafts=new Map()
  function record(status){
   if(!id)return
@@ -136,6 +136,7 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate){
    if(id===run)record(finished?(steps.length===limit?'Partial Coverage':'Completed'):error==='Paused by operator'?'Stopped':'Blocked')
    controller=null;pending=false;redraw()
   }
+  return finished?(steps.length===limit?'partial':'completed'):error==='Paused by operator'?'cancelled':'blocked'
  }
  function render(root){
   const selected=!!(target.value&&target.dataset.serial)
@@ -192,7 +193,7 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate){
   if(notice)make(panel,'p',notice).setAttribute('role','status')
   if(pending)button('Pause',()=>controller.abort())
   else{
-   if(selected&&!finished&&!drafting)button(path.length?'Resume':'Start',start,stopped())
+   if(selected&&!finished&&!drafting)button(path.length?'Resume':'Start',()=>runQA('map',start),stopped())
    button(selected?'Change target':'Open Android adapter',open)
    if(path.length||error)button('Reset',()=>{reset();redraw()})
   }
@@ -227,7 +228,7 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate){
     }else{
      const gen=make(tools,'button',drafting?'Preparing…':'Generate sanity','secondary')
      gen.disabled=drafting||stopped()||!desktopHost.connected
-     gen.onclick=async()=>{
+     gen.onclick=()=>runQA('map',async()=>{
       if(drafting||pending||stopped())return
       const examples=mapExamples(row)
       if(!examples.length){draftError='No navigation labels to test.';redraw();return}
@@ -237,13 +238,14 @@ export function localMap(target,redraw,open,decide,resolveInspector,generate){
        const result=await generate(examples,usage,AbortSignal.any([abort.signal,AbortSignal.timeout(90000)]),job)
        abort.signal.throwIfAborted()
        drafts.set(row.runId,result)
-      }catch(e){draftError=e.message}
+      }catch(e){draftError=e.message;return abort.signal.aborted?'cancelled':'failed'}
       finally{
        draftController=null;drafting=false
        saveRun(job,'Prepare sanity',time,Date.now()-time,drafts.has(row.runId)?'Completed':'Blocked',usage,{target:row.packageName,mapId:row.runId})
        redraw()
       }
-     }
+      return 'completed'
+     })
     }
     if(drafting)continue
     make(tools,'button','Delete','secondary').onclick=()=>{

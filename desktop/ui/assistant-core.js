@@ -7,17 +7,29 @@ export function authorize(id,task,enabled,halted){
  if(!Object.hasOwn(profiles,id)||!profiles[id].includes(task)||!enabled||halted)
   throw new Error('Zadanie niedostępne dla tego profilu.')
 }
-export function manager(readers,halted,notify,period=15000,concurrency=3){
+export function manager(readers,halted,notify,period=15000,concurrency=3,options={}){
  if(!Number.isInteger(concurrency)||concurrency<1)throw Error('Invalid concurrency')
  const jobs=new Map(), history=[]
  let sequence=0, active=0
  const snapshot=j=>({id:j.id,profile:j.profile,task:j.task,priority:j.priority,status:j.status,createdAt:j.createdAt,startedAt:j.startedAt,finishedAt:j.finishedAt})
+ const historyKey='asqo.task-history.v1'
+ const terminal=['completed','failed','cancelled','blocked','partial']
+ try{
+  const saved=JSON.parse(options.storage?.getItem(historyKey)||'[]')
+  if(Array.isArray(saved))for(const j of saved.slice(-1000)){
+   if(j && typeof j.id==='string' && j.id.length<=64 && Object.hasOwn(profiles,j.profile)
+    && profiles[j.profile].includes(j.task) && terminal.includes(j.status)
+    && Number.isFinite(j.priority) && Number.isFinite(j.createdAt)
+    && (j.startedAt===null||Number.isFinite(j.startedAt)) && Number.isFinite(j.finishedAt))history.push(snapshot(j))
+  }
+ }catch{options.storageError?.()}
  function finish(j,status,label,result=''){
   clearTimeout(j.timer)
   j.status=status;j.finishedAt=Date.now()
   jobs.delete(j.profile)
   history.push(snapshot(j));if(history.length>1000)history.shift()
-  j.resolve()
+  try{options.storage?.setItem(historyKey,JSON.stringify(history))}catch{options.storageError?.()}
+  j.resolve(snapshot(j))
   notify(j.profile,j.task,label,result)
  }
  function stop(id){
@@ -33,8 +45,11 @@ export function manager(readers,halted,notify,period=15000,concurrency=3){
   pump()
  }
  function pump(){
-  if(halted())return
-  while(active<concurrency){
+  if(halted()){
+   for(const j of [...jobs.values()])if(j.status==='queued'||j.status==='waiting')finish(j,'cancelled','Zatrzymano')
+   return
+  }
+  while(active<concurrency&&!halted()){
    const j=[...jobs.values()].filter(j=>j.status==='queued').sort((a,b)=>b.priority-a.priority||a.order-b.order)[0]
    if(!j)return
    j.status='running';j.startedAt??=Date.now();active++
@@ -43,35 +58,45 @@ export function manager(readers,halted,notify,period=15000,concurrency=3){
  }
  async function tick(j){
   try{
-   notify(j.profile,j.task,'W toku','')
-   const result=await readers[j.profile](j.task,j.abort.signal)
+   if(j.task!=='watch'||!j.polled)notify(j.profile,j.task,'W toku','')
+   j.polled=true
+   if(halted()||j.abort.signal.aborted||options.enabled?.(j.profile)===false)return finish(j,'cancelled','Zatrzymano')
+   const result=await (j.execute?j.execute(j.abort.signal):readers[j.profile](j.task,j.abort.signal))
    if(j.abort.signal.aborted||halted())finish(j,'cancelled','Zatrzymano')
-   else if(j.task==='watch'){
+   else if(j.execute){
+    const status=terminal.includes(result)?result:'failed'
+    finish(j,status,{completed:'Gotowe',failed:'Błąd',cancelled:'Zatrzymano',blocked:'Zablokowano',partial:'Niepełne'}[status])
+   }else if(j.task==='watch'){
     j.status='waiting'
-    j.timer=setTimeout(()=>{if(jobs.get(j.profile)!==j)return;if(halted())return stop(j.profile);j.status='queued';pump()},period)
+    j.timer=setTimeout(()=>{if(jobs.get(j.profile)!==j)return;if(halted())return stop(j.profile);j.order=++sequence;j.status='queued';pump()},period)
     j.resolve()
     notify(j.profile,j.task,'Monitoruje',result)
    }else finish(j,'completed','Gotowe',result)
   }catch{
    if(jobs.get(j.profile)===j){
     if(j.abort.signal.aborted||halted())finish(j,'cancelled','Zatrzymano')
-    else finish(j,'failed','Błąd',j.profile==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
+    else finish(j,'failed','Błąd',j.execute?'Błąd misji QA.':j.profile==='intelligence'?'Nie utworzono szkicu. Sprawdź komunikat przy źródłach.':'Odczyt niedostępny. Sprawdź pamięć lokalną.')
    }
   }finally{active--;pump()}
  }
- async function start(id,task,enabled,priority=0){
+ function start(id,task,enabled,priority=0){return enqueue(id,task,enabled,priority)}
+ async function mission(task,enabled,execute,priority=0){
+  if(!['map','plan','custom'].includes(task)||typeof execute!=='function')throw Error('Invalid QA mission')
+  return enqueue('qa',task,enabled,priority,execute)
+ }
+ async function enqueue(id,task,enabled,priority,execute){
   authorize(id,task,enabled,halted())
-  if(jobs.has(id)||!['audit','summary','denied','watch','ai-research-radar'].includes(task)||!Number.isFinite(priority))throw Error('Zadanie niedostępne.')
+  if(jobs.has(id)||!execute&&!['audit','summary','denied','watch','ai-research-radar'].includes(task)||!Number.isFinite(priority))throw Error('Zadanie niedostępne.')
   const order=++sequence
   let resolve
   const done=new Promise(r=>{resolve=r})
-  const j={id:globalThis.crypto?.randomUUID?.()??Date.now()+'-'+order,profile:id,task,priority,order,status:'queued',createdAt:Date.now(),startedAt:null,finishedAt:null,abort:new AbortController(),resolve}
+  const j={id:globalThis.crypto?.randomUUID?.()??Date.now()+'-'+order,profile:id,task,execute,priority,order,status:'queued',createdAt:Date.now(),startedAt:null,finishedAt:null,abort:new AbortController(),resolve}
   jobs.set(id,j)
-  notify(id,task,'W kolejce','')
+  if(active>=concurrency)notify(id,task,'W kolejce','')
   pump()
-  await done
+  return done
  }
- return {start,stop,running:id=>jobs.has(id),tasks:()=>[...jobs.values()].map(snapshot),history:()=>history.map(j=>({...j}))}
+ return {start,mission,stop,running:id=>jobs.has(id),tasks:()=>[...jobs.values()].map(snapshot),history:()=>history.map(j=>({...j}))}
 }
 export function auditSummary(rows,task){
  const denied=rows.filter(r=>r.decision==='DENY')

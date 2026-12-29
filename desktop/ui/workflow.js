@@ -1,3 +1,4 @@
+import {runQA} from './assistants.js'
 import {localSettings} from './local-settings.js';
 import {localMap} from './local-map.js'
 import {audit} from './security-audit.js';
@@ -99,7 +100,7 @@ export function workflow(bridge){
    guard()
    if(!valid(drafts))throw Error('Invalid Gherkin output')
    return drafts
-  });
+  },runQA);
  $('openai-connection').insertAdjacentHTML('beforebegin',`<details id="skill-settings" class="panel source-editor"><summary>GitHub · application repository</summary>
  <div class="repo-settings-body">
  <label>Project repository URL<input type="text" inputmode="url" autocapitalize="none" spellcheck="false" id="app-url" placeholder="https://github.com/owner/project"></label>
