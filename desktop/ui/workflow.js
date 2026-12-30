@@ -137,7 +137,7 @@ export function workflow(bridge){
  $('remember-project-token').onclick=()=>configureToken('remember');
  $('restore-project-token').onclick=()=>configureToken('restore');
  let w;
- sourceReview(bridge.sources,()=>w,bridge.removeSource,bridge.setSourceActive);
+ sourceReview(bridge.sources,()=>w,bridge.removeSource,bridge.setSourceActive,bridge.updateSource);
  const route=$('model-route'), engine=$('model-engine');
  function expandAdapter(button,open=true){
   $(button.getAttribute('aria-controls')).hidden=!open

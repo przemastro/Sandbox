@@ -106,3 +106,16 @@ export function verifiedRevision(id,revision,meta){
    passed({id,revision,version,isolated})
  }catch{return false}
 }
+
+// Even a rollback must not revive an earlier activation.
+export function retireApprovals(repository){
+ const state=load()
+ let changed=false
+ for(const [id,row] of state){
+  if(id.startsWith(repository+'/')&&row.status==='approved'){
+   state.set(id,{...row,status:'held',at:Date.now()})
+   changed=true
+  }
+ }
+ if(changed)localStorage.setItem(key,JSON.stringify([...state]))
+}

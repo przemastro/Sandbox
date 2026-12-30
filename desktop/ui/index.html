@@ -74,7 +74,7 @@
  <label>Branch or revision<input id="source-ref" placeholder="Optional branch or commit"></label>
  <label>Content<select id="source-kind"><option value="skills">Skills and workflows</option><option value="knowledge">QA knowledge</option><option value="both">Both</option></select></label>
  <label id="knowledge-field" hidden>Knowledge document<input id="knowledge-path" value="README.md"></label></details>
- <small>Private repository? Unlock Vault with a GitHub token that can read its contents. For AI Radar and Reviewer skills, leave the revision blank to use the reviewed commit. Other sources default to the repository’s default branch.</small>
+ <small>Private repository? Unlock Vault with a GitHub token that can read its contents. For AI Radar and Reviewer skills, leave the revision blank to use the reviewed commit. Other sources use the default branch. Skills stay pinned until Update. Verify and activate each new revision.</small>
  <p id="source-feedback" role="status"></p>
  <button type="submit">Add</button> <button type="button" id="cancel-repo">Cancel</button>
  <button type="button" id="local-demo" hidden style="display:none">Restore local demo</button>

@@ -233,6 +233,12 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
  assert.equal(skills.find(s=>s.skill==='app-inspector').mode,'unsupported')
  // Diagnostics travel through the real stdio server and private mailbox.
  const career=skills.find(c=>c.skill==='qa-market-trends')
+ const releases=skills.filter(c=>c.profile==='career')
+ assert.equal(releases.length,6)
+ for(const item of releases){
+  assert.equal(item.revision,'8a846777eb13e68b31bf1ab914da225b36a6ec0a')
+  assert.equal((await call('diagnose_assistant',{skill:item.skill})).requiredRevision,item.revision)
+ }
  const diagnose=()=>call('diagnose_assistant',{skill:career.skill})
  let inputs=0,snapshot={}
  globalThis.desktopHost={assistantInput:async(op,id)=>{

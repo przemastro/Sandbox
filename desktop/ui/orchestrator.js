@@ -4,7 +4,7 @@ import {installStop} from './safety-stop.js';
 import {iconButton} from './ui-icons.js';
 import {renderRuns,confirmDeletion} from './run-history.js';
 import {projectRepository,readConfig,saveConfig,validRepo,validRef,validPath,hasSources} from './source-config.js';
-import {read,skillTree} from './runtime.js';
+import {resolveSource,replaceSource} from './source-update.js';
 import {sourceSelection} from './source-gate.js';
 const $=id=>document.getElementById(id);
 import {installManager} from './assistants.js';
@@ -21,7 +21,26 @@ function renderSources(){
  $('quick-sources').textContent=state.sources.length+' sources'
  $('local-demo').hidden=state.sources.some(s=>s.name==='local/qa-demo')
 }
-$('add-repo').onclick=()=>{
+let editing=null,dialogVersion=0
+$('add-repo').onclick=()=>openSource(null)
+function openSource(source){
+ dialogVersion++
+ editing=source
+ const dialog=$('repo-dialog')
+ $('source-form').reset()
+ const title=source?'Update repository':'Add repository'
+ dialog.querySelector('h2').textContent=title
+ dialog.setAttribute('aria-label',title)
+ dialog.querySelector('[type=submit]').textContent=source?'Update':'Add'
+ dialog.querySelector('details').open=!!source
+ $('source-url').readOnly=$('source-kind').disabled=!!source
+ $('source-url').value=source?.name||''
+ $('source-kind').value=source?.kind||'skills'
+ $('knowledge-field').hidden=$('source-kind').value==='skills'
+ $('knowledge-path').value=source?.path||'README.md'
+ const requested=source?.requestedRef||source?.ref||''
+ $('source-ref').value=requested==='HEAD'||/^[a-f0-9]{40}$/i.test(requested)?'':requested
+
  $('source-feedback').textContent=globalThis.desktopHost?.connected?'':'GitHub requires npm run connected.'
  $('repo-dialog').showModal()
 }
@@ -30,15 +49,7 @@ function setSources(sources){
   saveConfig(sources);state.sources=sources;renderSources();
   window.dispatchEvent(new Event('mission-sources-changed'));
 }
-async function checkSource(source){
-  // read(repo, sha) alone returns the SHA without contacting GitHub.
-  const sha=source.kind==='knowledge'?await read(source.name,source.ref):(await skillTree(source,true)).sha;
-  if(source.kind!=='skills'){
-    const text=await read(source.name,sha,source.path);
-    if(!text.trim()||text.length>262144)throw Error('Choose a nonempty knowledge document under 256 KB.');
-  }
-  return sha;
-}
+
 function navigate(){
   const routes={sources:'repos-panel',models:'models-panel',vault:'credentials-panel'}
   const ids=['assistants','sources','models','vault','connections','history','maintenance','audit'];
@@ -57,18 +68,18 @@ $('source-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const button=event.currentTarget.querySelector('button');if(button.disabled)return;button.disabled=true;
   try{
-    const kind=$('source-kind').value;
+    const version=dialogVersion,previous=editing,kind=$('source-kind').value;
     const {name,ref}=sourceSelection(projectRepository($('source-url').value),$('source-ref').value,kind);
     const source={id:id(),name,url:'https://github.com/'+name,ref,kind,path:$('knowledge-path').value.trim()};
     if(!validRepo(source.name)||!validRef(source.ref))throw Error('Enter a valid GitHub repository and branch or ref.');
     if(source.kind!=='skills'&&(!validPath(source.path)||!/[.](md|txt)$/i.test(source.path)))throw Error('Enter the path to a Markdown or text file.');
-    if(source.kind!=='knowledge'&&state.sources.some(s=>s.kind!=='knowledge'&&s.name.toLowerCase()===source.name.toLowerCase()))throw Error('This skill repository is already listed.');
-    if(state.sources.some(s=>s.name===source.name&&s.ref===source.ref&&s.kind===source.kind&&(s.kind==='skills'||s.path===source.path)))throw Error('This source is already configured.');
+    if(!previous&&source.kind!=='knowledge'&&state.sources.some(s=>s.kind!=='knowledge'&&s.name.toLowerCase()===source.name.toLowerCase()))throw Error('Use Update on the existing repository.');
+    if(!previous&&state.sources.some(s=>s.name===source.name&&s.ref===source.ref&&s.kind===source.kind&&(s.kind==='skills'||s.path===source.path)))throw Error('This source is already configured.');
     $('source-feedback').textContent='Checking repository and revision…';
     if(!globalThis.desktopHost?.connected)throw Error('Use npm run connected for GitHub.');
-    await checkSource(source);
-
-    setSources([...state.sources,source]);$('source-url').value='';
+    const resolved=await resolveSource(source);
+    if(!$('repo-dialog').open||version!==dialogVersion)return
+    setSources(replaceSource(state.sources,previous,resolved));$('source-url').value='';
     $('source-form').reset();$('knowledge-field').hidden=true;$('repo-dialog').close();
   }catch(error){$('source-feedback').textContent=error.message}finally{button.disabled=false}
 });
@@ -82,6 +93,7 @@ renderSources()
 navigate()
 installStop(async()=>{})
 workflow({administration:true,
+ updateSource:openSource,
  setSourceActive:(source,active)=>setSources(state.sources.map(s=>s===source?{...s,active}:s)),
  removeSource:source=>confirmDeletion('Remove repository?',source.name+' · Remove this source from the local list?',()=>setSources(state.sources.filter(s=>s!==source))),
  sources:()=>state.sources,target:$('android-native-app')

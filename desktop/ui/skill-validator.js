@@ -53,12 +53,13 @@ function fixture(m,doc){
  if(['prompt','string','text'].includes(m.input)&&['string','text'].includes(m.output))return [name,v=>typeof v==='string'&&!!v.trim()];
  }
 }
-export async function validate(s,read,invoke,workflow){
+export async function validate(s,read,invoke,workflow,review){
  const [owner,repo,name]=s.id.split('/');
  let doc,raw,code;
  try{
   [doc,raw,code]=await Promise.all(['SKILL.md','runtime.json','run.js'].map(f=>read(owner+'/'+repo,s.revision,'skills/'+name+'/'+f)));
  }catch{return report('INCOMPLETE','Source unavailable. Retry review.')}
+ if(review&&!await review([doc,raw,code]))return report('FAIL','Files differ from the reviewed skill')
  let m;
  try{m=JSON.parse(raw)}catch{return report('FAIL','Invalid runtime.json')}
  const index=workflow?.steps?.findIndex(x=>x.use===name);
@@ -91,16 +92,22 @@ export async function validate(s,read,invoke,workflow){
   return /timeout|Stopped by user|unavailable/i.test(e.message)?report('INCOMPLETE','Sandbox unavailable or timed out'):report('FAIL','Sandbox error or unauthorized request');
  }
 }
-export async function validateAll(skills,read,invoke,workflow,refresh=false){
+export async function validateAll(skills,read,invoke,workflow,refresh=false,review){
  const queue=skills.values();
  async function work(){
   for(const s of queue){
    if(!refresh&&passed(s))continue;
    reports.delete(key(s));
    let r;
-   try{r=await validate(s,read,invoke,workflow)}catch{r=report('INCOMPLETE','Could not validate revision')}
+   try{r=await validate(s,read,invoke,workflow,review)}catch{r=report('INCOMPLETE','Could not validate revision')}
    reports.set(key(s),r);
   }
  }
  await Promise.all([work(),work()]);
+}
+
+export function forgetVerification(repository){
+ for(const id of reports.keys()){
+  if(JSON.parse(id.slice(policy.length))[0].startsWith(repository+'/'))reports.delete(id)
+ }
 }

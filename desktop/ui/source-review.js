@@ -1,4 +1,5 @@
 import {activeSource,sourceGithubToken} from './source-config.js'
+import {pins,matchesDigest} from './skill-pins.js'
 import {roadmap} from './assistant-plan.js'
 import {binding,native,nativeState} from './source-gate.js';
 import {validateAll,passed,result} from './skill-validator.js';
@@ -23,7 +24,7 @@ function inspect(s,load){
  };
  return details;
 }
-export function sourceReview(sources,workflow,removeSource,setActive){
+export function sourceReview(sources,workflow,removeSource,setActive,updateSource){
  const $=id=>document.getElementById('sr-'+id);
  const list=$('list'),message=$('message'),search=$('search'),filter=$('filter');
  let groups=[];
@@ -65,8 +66,9 @@ export function sourceReview(sources,workflow,removeSource,setActive){
   for(const g of groups){
    const {source,sha,skills}=g;
    const bar=make('div');bar.className='repo-bar';
-   bar.append(make('strong',source.name),make('code',source.ref+' · '+(sha?.slice(0,9)||source.path||'')));
+   bar.append(make('strong',source.name),make('code',(source.requestedRef?source.requestedRef+' → ':'')+source.ref));
    if(setActive&&source.kind!=='knowledge')bar.append(button(activeSource(source)?'Disable source':'Enable source',()=>setActive(source,!activeSource(source))))
+   if(updateSource&&source.kind!=='knowledge'&&source.name!=='local/qa-demo')bar.append(button('Update',()=>updateSource(source)))
    const remove=button('Remove',()=>removeSource(source))
    remove.className='remove-source'
    bar.append(remove)
@@ -96,7 +98,7 @@ export function sourceReview(sources,workflow,removeSource,setActive){
       busy.add(s);draw();
       try{
        if(decision)decide(s,decision);
-       else await validateAll([s],g.load,invoke,g.w,true);
+       else await validateAll([s],g.load,invoke,g.w,true,pins[name]?files=>matchesDigest(files,pins[name].digest):undefined);
        if(groups.includes(g)){
         message.textContent=decision?'':s.id+' · '+(result(s)?.reason||'Check incomplete');
         window.dispatchEvent(new Event('mission-approval-change'));

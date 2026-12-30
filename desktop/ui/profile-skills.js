@@ -1,4 +1,4 @@
-import {pins} from './skill-pins.js'
+import {pins,matchesDigest} from './skill-pins.js'
 import {skillSource} from './assistant-plan.js'
 import {sourceGithubToken} from './source-config.js'
 import {githubRequest} from './network-policy.js'
@@ -62,8 +62,7 @@ export async function prepareSkill(id,name,files,signal,enabled,execute=invoke){
   return item.text()
  }))
  guard(signal,enabled)
- const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(sources)))
- if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==digest)
+ if(!await matchesDigest(sources,digest))
   throw Error('Files do not match revision '+revision.slice(0,8)+'.')
  const [doc,manifest,code]=sources
  const {version,input,output}=JSON.parse(manifest)

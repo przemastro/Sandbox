@@ -279,7 +279,7 @@ body main :is(.am-actions,.delete-actions,.audit-shortcuts,.audit-actions,.repo-
  display:grid;grid-template-columns:minmax(0,1fr) repeat(2,var(--command-width));
  align-items:center;gap:var(--control-gap);padding:8px 0
 }
-#repos-panel #sr-list .repo-bar{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) repeat(2,var(--command-width))}
+#repos-panel #sr-list .repo-bar{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) repeat(3,var(--command-width))}
 #repos-panel .repo-bar :is(strong,code),#repos-panel .native-row strong{
  min-width:0;white-space:normal;overflow-wrap:anywhere
 }
@@ -296,7 +296,7 @@ body main #repos-panel #sr-list td button{margin:3px 4px}
 @media(max-width:900px){
  #repos-panel .repo-bar,#repos-panel #sr-list .repo-bar,#repos-panel .native-row{grid-template-columns:repeat(2,minmax(0,1fr))}
  #repos-panel .native-row strong,#repos-panel .repo-bar #sr-search{grid-column:1/-1}
- #repos-panel #sr-list .repo-bar button{grid-row:2}
+
 }
 @media(max-width:450px){
  #repos-panel .repo-bar,#repos-panel #sr-list .repo-bar,#repos-panel .native-row{grid-template-columns:minmax(0,1fr)}

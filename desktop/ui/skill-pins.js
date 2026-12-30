@@ -1,4 +1,10 @@
+export async function matchesDigest(sources,digest){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(sources)))
+ return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===digest
+}
+
 // Reviewed blob IDs in SKILL.md, runtime.json, run.js order. No remote code embedded.
+export const careerRelease='8a846777eb13e68b31bf1ab914da225b36a6ec0a'
 export const pins=Object.freeze({
   "test-plan-designer": {
     "revision": "3830a37078aec79d6a8963b76445af075759dc91",
@@ -190,7 +196,7 @@ export const pins=Object.freeze({
     "digest": "05df173a31d7c271e52afb952e617d4f69d4a7fd404b7676132eb78dc5f366a5"
   },
   "qa-job-monitor": {
-    "revision": "03fcbe70897008c8b3dff27e5b8eaa0eb3d953f1",
+    "revision": careerRelease,
     "blobs": [
       "3bca149e8f80941cc781341697f1556776ddffd0",
       "e5aec5ebf9d84f65164f0f79d33ca93ec5ac1b70",
@@ -199,7 +205,7 @@ export const pins=Object.freeze({
     "digest": "00538c1b31d8d0d5d2994715706a63d48146d3653113c4cd6da2286c570459ae"
   },
   "skill-gap-review": {
-    "revision": "03fcbe70897008c8b3dff27e5b8eaa0eb3d953f1",
+    "revision": careerRelease,
     "blobs": [
       "ff91448b67f96b3c08c96a82360414d2db9c973e",
       "06d7951c158034efd55b8bbafc393e96b3567833",
@@ -208,7 +214,7 @@ export const pins=Object.freeze({
     "digest": "0ba7f40f0520256139c4d8ac5319f4ccb85cd65c7c387a47df55b284f091f06a"
   },
   "qa-job-fetcher": {
-    "revision": "03fcbe70897008c8b3dff27e5b8eaa0eb3d953f1",
+    "revision": careerRelease,
     "blobs": [
       "49d2ecbf0715b764e96212706f30bd08561dab4f",
       "c0f7a1eee4c73ba412a1a014d3be351980578d9b",
@@ -217,7 +223,7 @@ export const pins=Object.freeze({
     "digest": "e547a34b588398eb753194f9f0794d9bd2400ea34b364ab06b8f8ea47ef608ae"
   },
   "cv-job-match": {
-    "revision": "03fcbe70897008c8b3dff27e5b8eaa0eb3d953f1",
+    "revision": careerRelease,
     "blobs": [
       "f54ed186f2a9bf430fcfd90f73d4683d02d850bd",
       "5d466816f76eb4820e0e9e4d37216b9a8e576116",
@@ -225,9 +231,9 @@ export const pins=Object.freeze({
     ],
     "digest": "e87305680ae0ff2a6f2baa81f36fa4b65d46c7fc1c1f2fb1018eecca4f8da6e1"
   },
-  "qa-it-report": {"revision":"8a846777eb13e68b31bf1ab914da225b36a6ec0a","blobs":["d8ceb4095c43f7b6aac85ae38b4e5c1d02a9c30e","5abf9ab9496d5a8e2c7101bc4e459fd0f516dddc","7340fc4e3d64621c24b8f05e508164a8a7631e9d"],"digest":"cde70f265bc7a852e98c834946d1994d24c483653a057bf28adac092919fe95e"},
+  "qa-it-report": {"revision": careerRelease,"blobs":["d8ceb4095c43f7b6aac85ae38b4e5c1d02a9c30e","5abf9ab9496d5a8e2c7101bc4e459fd0f516dddc","7340fc4e3d64621c24b8f05e508164a8a7631e9d"],"digest":"cde70f265bc7a852e98c834946d1994d24c483653a057bf28adac092919fe95e"},
   "qa-market-trends": {
-    "revision": "03fcbe70897008c8b3dff27e5b8eaa0eb3d953f1",
+    "revision": careerRelease,
     "blobs": [
       "e4abfa47e1986786ad4a074f2c2581e12d2e73b8",
       "27d0487a5e605531f6f09fa066b6736009ab33eb",
