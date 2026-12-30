@@ -177,7 +177,7 @@ export function installManager(){
    <details><summary>Skills · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
     if(Object.hasOwn(native,skill))return '<code>'+skill+'</code><small>Built-in · managed in Sources</small>'
     const ref=skillSource(item.id,skill)
-    return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · local':ref.draft?'DRAFT · description only':'Catalogue')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planned')+'</small>'
+    return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · Local copy':ref.draft?'DRAFT · description only':'Catalogue')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planned')+'</small>'
    }).join('')}</div></details>`
   el(item.id+'-card').append(info)
  }
