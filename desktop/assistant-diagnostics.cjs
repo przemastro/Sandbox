@@ -24,6 +24,7 @@ function sanitize(value){
  if(value&&Object.hasOwn(value,'webAdapter')){
   for(const [key,allowed] of Object.entries(web))checks[key]=allowed.includes(value[key])?value[key]:'unknown'
  }
+ if(['single','compatible'].includes(value?.careerRelease))checks.careerRelease=value.careerRelease
  return checks
 }
 module.exports={sanitize}

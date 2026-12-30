@@ -239,6 +239,16 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
   assert.equal(item.revision,'8a846777eb13e68b31bf1ab914da225b36a6ec0a')
   assert.equal((await call('diagnose_assistant',{skill:item.skill})).requiredRevision,item.revision)
  }
+ const single=career.supportedRevisions[1]
+ assert.match(single,/^[a-f0-9]{40}$/)
+ storage['qa-public-sources-v1']=JSON.stringify([{name:career.repository,kind:'skills',ref:single}])
+ for(const item of releases){
+  const check=await call('diagnose_assistant',{skill:item.skill})
+  assert.equal(check.requiredRevision,single)
+  assert.equal(check.checks.revision,'matched')
+  assert.equal(check.checks.verification,'required')
+ }
+ delete storage['qa-public-sources-v1']
  const diagnose=()=>call('diagnose_assistant',{skill:career.skill})
  let inputs=0,snapshot={}
  globalThis.desktopHost={assistantInput:async(op,id)=>{
@@ -253,7 +263,6 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
  const reportStatus=()=>call('diagnose_assistant',{skill:'qa-it-report'})
  const off=await reportStatus()
  assert.ok(off.blockers.includes('webAdapter'))
- assert.ok(!Object.hasOwn(off.checks,'lastPracuj'))
  assert.equal(off.checks.lastJustJoin,'ok')
  web.enabled=true
  web.availability='chromium_missing'

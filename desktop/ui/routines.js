@@ -1,12 +1,12 @@
 import {sourceAllowed} from './source-gate.js'
-import {pins} from './skill-pins.js'
+import {pinFor,pins} from './skill-pins.js'
 import {roadmap,skillSource} from './assistant-plan.js'
 import {authorize} from './assistant-core.js'
 import {requireRunning,stopped} from './safety-stop.js'
 import {check} from './quarantine.js'
 import {approvedInput,feedsFor,hostInput} from './approved-input.js'
 
-const token=(name)=>pins[name].revision+'/'+pins[name].digest
+const token=(name)=>pinFor(name).revision+'/'+pinFor(name).digest
 const key=(id,name)=>'asqo.routine.v1.'+id+'.'+name
 const day=86400000
 const tasks=roadmap.flatMap(({id,skills})=>skills.filter(n=>id!=='health'&&Object.hasOwn(pins,n)).map(name=>({id,name})))
@@ -45,7 +45,7 @@ export async function collectTask({id,name,online,signal,enabled,skill,readInput
   signal.throwIfAborted()
   requireRunning()
   authorize(id,name,enabled(),false)
-  if(skill.skill.id!==skillSource(id,name).repository+'/'+name||skill.skill.revision!==pins[name].revision)throw Error('The skill version has changed')
+  if(skill.skill.id!==skillSource(id,name).repository+'/'+name||skill.skill.revision!==pinFor(name).revision)throw Error('The skill version has changed')
   if(!sourceAllowed(id,name,skill.skill))throw Error('Source unavailable')
   verify([skill.skill])
  }

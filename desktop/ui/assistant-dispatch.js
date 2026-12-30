@@ -2,7 +2,7 @@ import {webReady} from './web-adapter.js'
 import {selected} from './models.js'
 import {inspect} from './assistant-diagnostics.js'
 import {roadmap,skillSource} from './assistant-plan.js'
-import {pins} from './skill-pins.js'
+import {pins,careerRevisions} from './skill-pins.js'
 import {titles,prepareSkill} from './profile-skills.js'
 import {binding,sourceAllowed} from './source-gate.js'
 import {collectTask} from './routines.js'
@@ -19,7 +19,7 @@ export const catalog=roadmap.flatMap(({id,skills})=>[
  if(Object.hasOwn(local,skill))return {...base,mode:'local'}
  if(skill==='ai-research-radar')return {...base,mode:'run_ai_radar',repository:binding(id,skill).repository,revision:binding(id,skill).revision}
  if(!Object.hasOwn(pins,skill))return {...base,mode:'unsupported'}
- return {...base,mode:'approved-input',repository:skillSource(id,skill).repository,revision:pins[skill].revision}
+ return {...base,mode:'approved-input',repository:skillSource(id,skill).repository,revision:pins[skill].revision,...(id==='career'?{supportedRevisions:careerRevisions}:{})}
 }))
 const intents={
  'qa-it-report':/^(?:misiek[, ]+)?(?:uruchom|odpal|wywolaj)(?: mi)? (?:ai )?career (?:asystent|assistant|assystent)a?[.!?]?$/i,

@@ -1,3 +1,4 @@
+import {pinFor,careerSingle} from './skill-pins.js'
 import {webStatus} from './web-adapter.js'
 import {readConfig,activeSource} from './source-config.js'
 import {nativeState} from './source-gate.js'
@@ -29,7 +30,8 @@ async function inputState(item,storage){
 }
 
 export async function inspect(item,{jobs,enabled,connected,storage}){
- const {profile:id,mode,repository,revision,skill}=item
+ const {profile:id,mode,repository,skill}=item
+ const revision=id==='career'?pinFor(skill)?.revision:item.revision
  const radar=mode==='run_ai_radar'
  const checks={
   connection:connected()?'connected':'disconnected',
@@ -39,6 +41,7 @@ export async function inspect(item,{jobs,enabled,connected,storage}){
   capacity:jobs.running(id)?'busy':'idle',
   modelGate:'not_required'
  }
+ if(id==='career')checks.careerRelease=revision===careerSingle?'single':'compatible'
  if(skill==='qa-it-report'){
   checks.webAdapter=checks.webInstallation=checks.lastJustJoin='unknown'
   try{

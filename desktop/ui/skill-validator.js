@@ -12,7 +12,7 @@ export function label(s){
 const report=(status,reason)=>({status,reason,policy,at:Date.now()});
 // Expected output fingerprints for the reviewed, synthetic JSON examples only.
 function fixture(m,doc){
- const expected=Object.hasOwn(reviewedOutputs,m.id)&&reviewedOutputs[m.id]
+ const expected=m.id==='qa-it-report'&&m.version==='0.3.0'?{input:'asqo-json',output:'text',version:'0.3.0',digest:'8a5a29d6d3a461944a4033cb3b606dd0d33da6d9bc548fd08f80d5c32440bf56'}:Object.hasOwn(reviewedOutputs,m.id)&&reviewedOutputs[m.id]
  if(expected&&m.version===expected.version&&m.input===expected.input&&m.output===expected.output){
   const example=doc.match(/^```json\r?\n([\s\S]*?)\r?\n```/m)?.[1]
   if(!example||example.length>8192)return

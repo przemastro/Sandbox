@@ -1,3 +1,4 @@
+import {readConfig} from './source-config.js'
 export async function matchesDigest(sources,digest){
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(sources)))
  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===digest
@@ -404,3 +405,14 @@ export const pins=Object.freeze({
     "digest": "b4f247b775797deb161a5321226c0c80db9b8d67de28382b8a9b295bb75862b0"
   }
 })
+
+export const careerSingle='bbe4bcf0ab57760d0259f5d79ca3c336e8610e2a'
+export const careerRevisions=Object.freeze([careerRelease,careerSingle])
+const singleReport=Object.freeze({revision:careerSingle,blobs:Object.freeze(["7ec61eb5599df501b0301bfa03c0331dd31c9ca1", "871d9506f3a09f0264e27e00891186cc1bfdb067", "a864f954672475e96cb70aafe5166ef49830bf01"]),digest:'4465acf0e5944beddd663e899e1c235dddf20c7f94493d1a3445f4a022e3643f'})
+export function pinFor(name){
+ const pin=pins[name]
+ if(pin?.revision!==careerRelease)return pin
+ const repo=readConfig().find(s=>s.kind!=='knowledge'&&s.name==='przemastro/asqo-career-skills')
+ if(repo?.ref!==careerSingle)return pin
+ return name==='qa-it-report'?singleReport:{...pin,revision:careerSingle}
+}

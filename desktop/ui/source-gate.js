@@ -1,6 +1,6 @@
 import {profiles} from './assistant-core.js'
 import {skillSource} from './assistant-plan.js'
-import {pins} from './skill-pins.js'
+import {pinFor} from './skill-pins.js'
 import {revision as radarRevision} from './radar-bundle.js'
 import {readConfig,activeSource} from './source-config.js'
 import {revisionDecision,verifiedRevision} from './quarantine.js'
@@ -17,7 +17,7 @@ export function binding(id,name){
  if(!Object.hasOwn(profiles,id)||!profiles[id].includes(name))return null
  if(Object.hasOwn(native,name))return native[name]===id?{native:true}:null
  const ref=skillSource(id,name)
- const revision=name==='ai-research-radar'?radarRevision:pins[name]?.revision
+ const revision=name==='ai-research-radar'?radarRevision:pinFor(name)?.revision
  if(!ref||!revision)return null
  return {repository:ref.repository,revision,key:ref.repository+'/'+name}
 }

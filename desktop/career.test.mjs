@@ -197,8 +197,8 @@ test('Web reads only the Just Join IT page, even on a successful collection',asy
 test('mixed history is preserved, only JJ measurements reach the worker, HTML and result',async t=>{
  const dir=await adapterDir(t),file=join(dir,'history.json')
  const other={it:88888,qa:77777}
- const data={samples:[{date:'2026-01-01',jj:{it:100,qa:0},pracuj:other},
-  {date:'2026-01-02',pracuj:other},{date:'2026-01-03',pracuj:other}],
+ const data={samples:[{date:'2026-01-01',jj:{it:100,qa:0},legacy:other},
+  {date:'2026-01-02',legacy:other},{date:'2026-01-03',legacy:other}],
   forecast:[{date:'2026-01-04',qa:66666}],archive:[{week:'2025-12-1',qa:55555}]}
  await writeFile(file,JSON.stringify(data))
  const signal=new AbortController().signal
@@ -213,7 +213,7 @@ test('mixed history is preserved, only JJ measurements reach the worker, HTML an
  assert.match(result.notes.join(' '),/IT \+20 · QA \+12/)
  const html=render(result)
  assert.equal(html.match(/<svg/g).length,4)
- assert.doesNotMatch(html,/pracuj|portali|88888|77777|66666|55555|NaN|Infinity|prognoza/i)
+ assert.doesNotMatch(html,/legacy|88888|77777|66666|55555|NaN|Infinity|prognoza/i)
  rows[1].jj.qa=13
  assert.throws(()=>summary(rows,draft.data.samples))
  await draft.commit()
@@ -223,7 +223,7 @@ test('mixed history is preserved, only JJ measurements reach the worker, HTML an
  const day=await prepare(file,true,signal,async()=>tomorrow,tomorrow.date)
  await day.commit()
  assert.deepEqual(JSON.parse(await readFile(file,'utf8')).samples,[...data.samples,tomorrow])
- await writeFile(file,JSON.stringify({samples:[{date:'2026-01-02',pracuj:other}]}))
+ await writeFile(file,JSON.stringify({samples:[{date:'2026-01-02',legacy:other}]}))
  await assert.rejects(prepare(file,true,signal,fail,'2026-01-03'),/offline/)
 })
 

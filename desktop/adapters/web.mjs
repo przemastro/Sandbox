@@ -12,7 +12,7 @@ export function counters(body) {
 }
 export async function collect(chromium,signal,report) {
   signal.throwIfAborted()
-  const browser=await chromium.launch({channel:'chromium',headless:true,args:['--host-resolver-rules=MAP pracuj.pl ~NOTFOUND, MAP *.pracuj.pl ~NOTFOUND']})
+  const browser=await chromium.launch({channel:'chromium',headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE justjoin.it, EXCLUDE *.justjoin.it']})
   const cancel=()=>{void browser.close().catch(()=>{})}
   signal?.addEventListener("abort",cancel,{once:true})
   const date = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date())

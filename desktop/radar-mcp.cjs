@@ -44,7 +44,7 @@ const tools=[
   inputSchema:{type:'object',properties:{runId:{type:'string',pattern:uuid,description:'The UUID returned by the requested run.'}},additionalProperties:false},
   annotations:{readOnlyHint:true,idempotentHint:true,destructiveHint:false,openWorldHint:false}
  },
- localTool('list_assistant_skills','List assistant skills, execution modes and required revisions. Static inventory, not permission or live availability.'),
+ localTool('list_assistant_skills','List assistant skills, execution modes and required revisions. Static inventory. For Career, supportedRevisions lists both verified releases. Use diagnose_assistant for the selected pin.'),
  localTool('request_assistant','Delegate one explicit request using the exact skill from list_assistant_skills or a short Polish intent without private data. Set shareResult to true only when the user explicitly requests this result in Codex. Uses approved local inputs only. Never for AI Radar, code, paths or uncertain requests.',{shareResult:{type:'boolean'},request:{type:'string',maxLength:300},minutes:{type:'integer',enum:[15,30,45,60,90]}},['request']),
  localTool('list_assistant_profiles','Read current Manager status for all profiles including Ready assistants and model preferences. Preferences do not switch the active chat model.'),
  localTool('diagnose_assistant','Read local availability for one exact skill identifier from list_assistant_skills. No execution, launch, credentials, private content or changes. Unknown means unverified.',{skill:{type:'string',maxLength:80}},['skill']),
@@ -164,7 +164,7 @@ function createHandler(callRadar){
      const blockers=Object.keys(checks).filter(key=>['required','disabled','active','missing','busy','knowledge_only','mismatch','inactive','held','rejected','missing_or_invalid','too_large','blocked','disconnected','playwright_missing','chromium_missing'].includes(checks[key]))
      if(item.mode==='unsupported')blockers.push('unsupported')
      const unknown=Object.keys(checks).filter(key=>checks[key]==='unknown'||checks[key]==='unreachable')
-     return success(content({skill:item.skill,profile:item.profile,mode:item.mode,requiredRevision:item.revision??null,
+     return success(content({skill:item.skill,profile:item.profile,mode:item.mode,requiredRevision:checks.careerRelease==='single'&&item.profile==='career'?item.supportedRevisions[1]:item.revision??null,
       status:blockers.length?'blocked':unknown.length?'unknown':'checks_passed',checks,blockers,unknown},false))
     }
     const lookup=name==='get_assistant_result'

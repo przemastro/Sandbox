@@ -1,5 +1,5 @@
 import {activeSource,sourceGithubToken} from './source-config.js'
-import {pins,matchesDigest} from './skill-pins.js'
+import {pinFor,matchesDigest} from './skill-pins.js'
 import {roadmap} from './assistant-plan.js'
 import {binding,native,nativeState} from './source-gate.js';
 import {validateAll,passed,result} from './skill-validator.js';
@@ -98,7 +98,7 @@ export function sourceReview(sources,workflow,removeSource,setActive,updateSourc
       busy.add(s);draw();
       try{
        if(decision)decide(s,decision);
-       else await validateAll([s],g.load,invoke,g.w,true,pins[name]?files=>matchesDigest(files,pins[name].digest):undefined);
+       else await validateAll([s],g.load,invoke,g.w,true,pinFor(name)?files=>matchesDigest(files,pinFor(name).digest):undefined);
        if(groups.includes(g)){
         message.textContent=decision?'':s.id+' · '+(result(s)?.reason||'Check incomplete');
         window.dispatchEvent(new Event('mission-approval-change'));

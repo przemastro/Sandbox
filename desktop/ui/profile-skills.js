@@ -1,4 +1,4 @@
-import {pins,matchesDigest} from './skill-pins.js'
+import {pinFor,pins,matchesDigest} from './skill-pins.js'
 import {skillSource} from './assistant-plan.js'
 import {sourceGithubToken} from './source-config.js'
 import {githubRequest} from './network-policy.js'
@@ -54,7 +54,7 @@ export async function prepareSkill(id,name,files,signal,enabled,execute=invoke){
  guard(signal,enabled)
  const ref=skillSource(id,name)
  if(!ref||!Object.hasOwn(pins,name))throw Error('Skill unavailable for this profile.')
- const {revision,blobs,digest}=pins[name]
+ const {revision,blobs,digest}=pinFor(name)
  const sources=await Promise.all(filenames.map(async (file,i)=>{
   if(!files)return download(ref.repository,blobs[i],signal)
   const item=files.find(f=>f.name===file)
