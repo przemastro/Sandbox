@@ -196,3 +196,82 @@ test('the only Radar model chooser is in Models and paid mode is opt-in',()=>{
  assert.doesNotMatch(radar,/submitManual|Run AI Radar|Create draft|<textarea|<button/)
  assert.match(radar,/model==='astra'\?await runRadar/)
 })
+
+import {preferences,resolve,models} from './ui/models.js'
+import {roadmap} from './ui/assistant-plan.js'
+import {analyzeText} from './ui/radar-astra.js'
+test('legacy migration, explicit overrides and session-only Radar opt-in',()=>{
+ const state=preferences({getItem:k=>k==='qa-routing-v1'?'{"model":"gpt-4.1"}':null})
+ assert.equal(state.base,'gpt-4.1')
+ state.choices.career=model
+ state.choices.intelligence='inherit'
+ state.base='gpt-5.4-mini'
+ const next=preferences({getItem:()=>JSON.stringify(state)})
+ assert.equal(resolve(next,'career'),model)
+ assert.equal(resolve(next,'qa'),'gpt-5.4-mini')
+ assert.equal(resolve(next,'intelligence'),'free')
+ assert.throws(()=>resolve(next,'unknown'))
+})
+test('every profile supports reviewed analysis with the exact selected model',async t=>{
+ for(const {id} of roadmap)for(const m of Object.keys(models)){
+  const {deps,controller,ledger,calls}=setup(t,op=>op==='analyze'?Response.json({...response(),model:m}):null)
+  const result=await analyzeText(id,m,'reviewed text',controller.signal,deps)
+  assert.ok(result.startsWith(m+' ·'))
+  assert.equal(ledger.usage[0].model,m)
+  assert.equal(ledger.usage[0].pending,false)
+  assert.equal(calls.at(-1).body.input,'reviewed text')
+  assert.equal(calls.at(-1).body.model,m)
+ }
+})
+test('Radar can use a mini model and rejects unknown selections before sending',async t=>{
+ const m='gpt-4.1-mini'
+ const {deps,controller,ledger,calls}=setup(t,op=>op==='analyze'?Response.json({...response(),model:m}):null)
+ await assert.rejects(analyzeText('career','invalid','text',controller.signal,deps))
+ assert.equal(calls.length,0)
+ assert.match(await analyzeRadar(report,controller.signal,deps,m),/gpt-4.1-mini/)
+ assert.equal(ledger.usage[0].amount,12000)
+})
+
+import {installModels,selected} from './ui/models.js'
+test('model controls update QA and Radar independently and restore overrides',t=>{
+ const nodes={},saved=new Map()
+ class Element extends EventTarget{
+  options=[]
+  set id(id){nodes[id]=this}
+  add(option){this.options.push(option)}
+  append(){}
+  setAttribute(){}
+  insertRow(){return new Element()}
+  insertCell(){return new Element()}
+ }
+ for(const id of ['assistant-models','models-feedback','model-id','radar-model'])new Element().id=id
+ for(const [key,value] of Object.entries({
+  window:new EventTarget(),document:{getElementById:id=>nodes[id],createElement:()=>new Element()},
+  localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},
+  Option:class{constructor(text,value){this.value=value}}
+ })){
+  const prev=Object.getOwnPropertyDescriptor(globalThis,key)
+  Object.defineProperty(globalThis,key,{value,configurable:true})
+  t.after(()=>{if(prev)Object.defineProperty(globalThis,key,prev);else delete globalThis[key]})
+ }
+ installModels()
+ function pick(id,value){
+  const node=nodes['choice-'+id]
+  assert.ok(node.options.some(o=>o.value===value))
+  node.value=value
+  node.onchange()
+ }
+ for(const {id} of roadmap)assert.ok(nodes['choice-'+id].options.some(o=>o.value===model))
+ pick('default',model)
+ assert.equal(nodes['model-id'].value,model)
+ assert.equal(nodes['radar-model'].value,'free')
+ pick('intelligence','inherit')
+ assert.equal(nodes['radar-model'].value,'astra')
+ pick('career','gpt-4.1-mini')
+ pick('intelligence','gpt-5.4-mini')
+ assert.equal(nodes['radar-model'].value,'gpt-5.4-mini')
+ installModels()
+ assert.equal(selected('career'),'gpt-4.1-mini')
+ assert.equal(selected('qa'),model)
+ assert.equal(selected('intelligence'),'free')
+})

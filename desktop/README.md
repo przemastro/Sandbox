@@ -20,7 +20,7 @@ The report covers the last seven UTC calendar days, including today. It selects 
 
 ### Optional GPT-6.3 Astra analysis
 
-Choose **Models → AI Radar model → GPT-6.3 Astra**. The selection applies to this session only. QA routing stays unchanged. Selecting the model does not make an API request. Start in connected mode, unlock the saved project key in **Vault** and save positive per-mission, daily and monthly USD limits in **Models**. Request the report through Codex. The local model choice applies to new requests.
+Choose **Models → AI Radar → GPT-6.3 Astra**. The selection applies to this session only. QA routing stays unchanged. Selecting the model does not make an API request. Start in connected mode, unlock the saved project key in **Vault** and save positive per-mission, daily and monthly USD limits in **Models**. Request the report through Codex. The local model choice applies to new requests.
 
 Astra uses the OpenAI API, billed separately from ChatGPT. The app reserves up to USD 0.20 per run or the lower available local allowance. It checks access to the exact model and sends only the selected public excerpts, dates, source labels and market context for token counting and analysis. Input is counted before generation. The app checks the reservation and unlocked key again, bounds the output including reasoning, and makes at most one generation request. Unknown input cost, unavailable access and insufficient budget stop the run. There is no automatic paid retry or model substitution.
 
@@ -124,3 +124,7 @@ Do not install the PWA. The vault supports a passphrase. The earlier desktop bui
 ## Model selection
 
 In connected mode, select an OpenAI model in **Models**. The header displays your selection. Review the spending limits before starting a mission. Offline mode supports local tasks without GitHub or model requests.
+
+**Models** has a common default and one override per profile. Existing manual QA preferences seed the default. Public Radar starts free at each launch. Select a paid model or Use default for that session to enable paid public briefings. Model changes alone incur no charge.
+
+For a separate model analysis, enable the assistant and select **Review for analysis** on its card. Review or replace the text, then choose **Send to OpenAI**. This sends the displayed text and profile instructions through the shared budget ledger. Close the dialog to cancel. A request already transmitted may incur charges. Local skills, reminders, scheduled checks and non-Radar MCP commands continue to run locally without automatic cloud analysis.

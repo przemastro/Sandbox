@@ -8,7 +8,8 @@ import {read,skillTree} from './runtime.js';
 import {sourceSelection} from './source-gate.js';
 const $=id=>document.getElementById(id);
 import {installManager} from './assistants.js';
-const APP_BUILD=219;
+import {installModels} from './models.js'
+const APP_BUILD=220;
 if($('app-build'))$('app-build').textContent='Build '+APP_BUILD;
 import {workflow} from './workflow.js';
 renderRuns();
@@ -86,3 +87,4 @@ workflow({administration:true,
  sources:()=>state.sources,target:$('android-native-app')
 })
 installManager()
+installModels()

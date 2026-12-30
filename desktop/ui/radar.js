@@ -4,6 +4,7 @@ import {validate} from './skill-validator.js'
 import {invoke} from './runtime.js'
 import {missionController,requireRunning,stopped} from './safety-stop.js'
 import {skillSource} from './assistant-plan.js'
+import {supported,label} from './models.js'
 import {radarCap} from './radar-astra.js'
 
 const name='ai-research-radar'
@@ -76,12 +77,12 @@ export function mountRadar(card,runRadar){
  const model=document.getElementById('radar-model'),note=document.getElementById('radar-model-note')
  const cap=radarCap.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:8})
  function describeModel(){
-  note.hidden=model.value!=='astra'
+  note.hidden=model.value==='free'
   if(note.hidden){note.textContent='';current.textContent='Free · No OpenAI API';return}
   const unlocked=document.getElementById('vault-lock')?.hidden===false
   const state=unlocked?'Vault unlocked.':'Unlock Vault to use your saved project key.'
   const cost='OpenAI API billed separately · Local cap $'+cap+' per run'
-  current.textContent='GPT-6.3 Astra · '+cost+' · '+(unlocked?'Vault unlocked':'Vault locked')
+  current.textContent=label(model.value==='astra'?'gpt-6.3-astra':model.value)+' · '+cost+' · '+(unlocked?'Vault unlocked':'Vault locked')
   note.textContent=cost+'. '+state+
    ' The Hub checks your limits in Models. Only public excerpts and market context go to OpenAI. Selection applies to Codex requests for this session.'
  }
@@ -95,7 +96,7 @@ export function mountRadar(card,runRadar){
   get voiceModel(){
    if(model.disabled)return null
    if(model.value==='free')return 'free'
-   if(model.value==='astra'&&document.getElementById('vault-lock')?.hidden===false&&document.getElementById('budget-form')?.dataset.dirty!=='yes')return 'astra'
+   if((model.value==='astra'||supported(model.value))&&document.getElementById('vault-lock')?.hidden===false&&document.getElementById('budget-form')?.dataset.dirty!=='yes')return model.value
    return null
   },
   update(disabled){
@@ -112,13 +113,13 @@ export function mountRadar(card,runRadar){
 
 // No form or command payload can supply report inputs.
 export function publicRadar(runRadar,model){
- if(!['free','astra'].includes(model))throw Error('Unknown Radar model')
+ if(!['free','astra'].includes(model)&&!supported(model))throw Error('Unknown Radar model')
  return async signal=>{
   const combined=AbortSignal.any([signal,missionController().signal])
   combined.throwIfAborted()
   requireRunning()
   if(!globalThis.desktopHost?.connected)throw Error('Connected mode required')
-  const report=model==='astra'?await runRadar(combined,{astra:true}):await runRadar(combined)
+  const report=model==='astra'?await runRadar(combined,{astra:true}):model==='free'?await runRadar(combined):await runRadar(combined,{paidModel:model})
   combined.throwIfAborted()
   requireRunning()
   if(typeof report!=='string'||!report.trim())throw Error('No usable sources returned.')

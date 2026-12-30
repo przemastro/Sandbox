@@ -86,14 +86,14 @@
       <section id="models-panel" hidden class="shell-page model-runtime-section">
         <header class="console-heading"><button type="button" class="secondary" id="manage-model-key">Open Vault</button></header>
         <div class="routing-fields">
-          <label class="routing-field">QA provider
+          <label class="routing-field">Provider
             <select id="model-engine"><option value="openai">OpenAI</option></select>
           </label>
-          <div id="routing-settings">
+          <div id="routing-settings" hidden style="display:none">
             <label class="routing-field" hidden style="display:none">Model selection
               <select id="model-route" aria-describedby="routing-help"><option value="manual">Manual</option></select>
             </label>
-            <label class="routing-field" id="model-choice">QA model
+            <label class="routing-field" id="model-choice">Resolved model
               <select id="model-id"><option>gpt-4.1-mini</option><option>gpt-4.1</option><option>gpt-5.4-mini</option></select>
             </label>
           </div>
@@ -105,8 +105,14 @@
           <p role="status" id="local-status"></p>
         </div>
         <p id="routing-help"  role="status"></p>
-        <div class="routing-fields">
-          <label class="routing-field" for="radar-model">AI Radar model
+        <article class="panel">
+          <h2>Assistant models</h2>
+          <p>Choose a default or pin a model per assistant. Local tasks stay local. Review the text on an assistant card before sending it to OpenAI. Paid public Radar runs use the selected model for this session only.</p>
+          <div class="limit-scroll"><table aria-label="Assistant models"><thead><tr><th>Assistant</th><th>Selection</th><th>In use</th></tr></thead><tbody id="assistant-models"></tbody></table></div>
+          <p id="models-feedback" role="status"></p>
+        </article>
+        <div hidden style="display:none">
+          <label for="radar-model">Resolved Radar model
             <select id="radar-model" autocomplete="off" aria-describedby="radar-model-note">
               <option value="free" selected>Free · No OpenAI API</option>
               <option value="astra">GPT-6.3 Astra · OpenAI API</option>
@@ -121,7 +127,7 @@
         </details>
         <form class="panel" id="budget-form">
           <h3>AI budget · USD</h3>
-          <p>Blank means unlimited. Zero pauses new requests. Alerts start at 80%. Limits and counters are local to this installation. Save limits here before using AI. Paid AI Radar requires positive limits in all three fields. To use GPT-6.3 Astra, select it under AI Radar model above.</p>
+          <p>Blank means unlimited. Zero pauses new requests. Alerts start at 80%. Limits and counters are local to this installation. Save limits here before using AI. Paid assistant analyses and Astra require positive limits in all three fields.</p>
           <div class="limit-scroll"><table aria-label="Local AI limits"><thead><tr><th scope="col">Period</th><th scope="col">Limit (USD)</th><th scope="col">Local usage</th><th scope="col">Used</th></tr></thead><tbody>
 <tr><th scope="row">Per mission</th><td><input aria-label="Per mission limit in USD" type="text" inputmode="decimal" name="mission" placeholder="No limit" maxlength="11"></td><td><small id="spent-mission"></small></td><td><progress hidden max="100" aria-label="Per mission" id="budget-mission"></progress></td></tr>
 <tr><th scope="row">Today</th><td><input aria-label="Today limit in USD" type="text" inputmode="decimal" name="daily" placeholder="No limit" maxlength="11"></td><td><small id="spent-daily"></small></td><td><progress hidden max="100" aria-label="Today" id="budget-daily"></progress></td></tr>

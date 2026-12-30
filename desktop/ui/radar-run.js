@@ -5,7 +5,7 @@ import {analyzeRadar} from './radar-astra.js'
 import {makeDraft} from './radar.js'
 import {guardedRequest} from './safety-stop.js'
 
-export async function runRadar(signal,{read,now,execute,astra=false}={}){
+export async function runRadar(signal,{read,now,execute,astra=false,paidModel}={}){
   return guardedRequest(signal,async active=>{
     if(!read&&!globalThis.desktopHost?.connected)
       throw Error('Start the Hub with npm run connected to read public sources.')
@@ -21,7 +21,7 @@ export async function runRadar(signal,{read,now,execute,astra=false}={}){
       throw Error('No current data for a report. OpenAI · '+coverage.news+' arXiv · '+coverage.papers+' FRED · '+coverage.market)
     }
     if(!rows.length){
-      if(astra)throw Error('No current publications for Astra. No OpenAI request was sent.')
+      if(astra||paidModel)throw Error('No current publications for Astra. No OpenAI request was sent.')
       return summary
     }
     const draft=await makeDraft(rows,active,execute)
@@ -29,8 +29,8 @@ export async function runRadar(signal,{read,now,execute,astra=false}={}){
     guard()
     const sources=draft.split('\n').slice(3).join('\n').trim()
     const digest=format(sources)
-    if(!astra)return digest
-    const analysis=await analyzeRadar(report,active)
+    if(!astra&&!paidModel)return digest
+    const analysis=await analyzeRadar(report,active,{},paidModel)
     guard()
     return analysis+'\n\nPublic source review\n'+digest
   })

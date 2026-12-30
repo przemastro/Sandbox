@@ -1,3 +1,4 @@
+import {attachAnalysis} from './assistant-analysis.js'
 import {sourceAllowed,native} from './source-gate.js'
 import {assistantHandler,profileStatus} from './assistant-dispatch.js'
 import {installRoutines} from './routines.js'
@@ -98,7 +99,7 @@ export function installManager(){
  }
  const jobs=manager(readers,stopped,(id,task,status,result)=>{
   const out=el(id+'-result')
-  if(task===radarTask&&status==='Stopped'&&radar.mode==='astra')result='Check Models for pending charges if an API request had already started.'
+  if(task===radarTask&&status==='Stopped'&&radar.mode!=='free')result='Check Models for pending charges if an API request had already started.'
   out.textContent=new Date().toLocaleString('en-GB')+' · '+status+' · '+(tasks[task]||task)+(task===radarTask?' · '+radar.mode:'')+(result?'\n'+result:'')
   out.hidden=false
   showHistory(id)
@@ -145,6 +146,7 @@ export function installManager(){
   <ol aria-label="Activity history" id="${id}-log"></ol>
   ${id==='qa'?'<div class="qa-links"><a href="#history">QA history</a><a href="#maintenance">Lesson permissions</a></div>':id==='security'?'<a href="#audit">Security audit</a>':''}`
   if(id==='intelligence')radar=mountRadar(card,runRadar)
+  attachAnalysis(card,id,names[id],enabled)
   showHistory(id)
   const share=el(id+'-share')
   share.checked=false

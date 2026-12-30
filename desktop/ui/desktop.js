@@ -7,14 +7,15 @@ header.append(el('qa-safety'))
 el('logs').title='Security Audit Log · retained DENY events'
 const usage=document.createElement('button')
 usage.id='ai-selected-model'
+import {roadmap} from './assistant-plan.js'
+import {selected,label} from './models.js'
 const selectedModel=()=>{
- const radar=el('radar-model')
- const active=location.hash==='#assistants'&&document.querySelector('#intelligence-card:not([hidden])')
- if(radar&&active)return radar.value==='astra'?'Radar · GPT-6.3 Astra':'Radar · Free'
- return 'QA · '+(el('model-id')?.value||'—')
+ const active=roadmap.find(p=>el(p.id+'-card')?.hidden===false)
+ return active&&selected(active.id)?active.icon+' · '+label(selected(active.id)):'Models'
 }
 const renderModel=()=>{usage.textContent=selectedModel()}
 renderModel()
+window.addEventListener('asqo-models',renderModel)
 el('model-id')?.addEventListener('change',renderModel)
 el('radar-model')?.addEventListener('change',renderModel)
 window.addEventListener('hashchange',renderModel)

@@ -25,6 +25,7 @@ export function rememberUsage(input,response){
  }catch{}
 }
 export function cost(model,input,output){
+ if(model==='gpt-6.3-astra')return (8*input+40*output)/1e6;
  if(model==='gpt-5.4-mini')return (.75*input+4.5*output)/1e6;
  const factor=model==='gpt-4.1-mini'?4:20;
  return factor*(input+4*output)/1e7;

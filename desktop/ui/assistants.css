@@ -78,3 +78,9 @@
 #assistants .am-routine details {width:100%;margin-bottom:0}
 #assistants .am-routine small {flex:1;min-width:170px;color:#c5caff}
 #assistants output{max-height:370px;overflow:auto;user-select:text}
+
+.model-review{width:min(640px,90vw);max-height:90vh;overflow:auto}
+.model-review textarea,.model-review pre{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+#assistant-models select{min-width:170px;width:100%}
+#assistant-models th{text-align:left}
+#assistant-models tr:first-child{background:rgba(127,140,225,.12)}

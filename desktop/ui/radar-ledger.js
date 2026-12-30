@@ -2,7 +2,7 @@
 import {balance} from './device-ai.js'
 
 const moneyScale=10_000_000
-const model='gpt-6.3-astra'
+import {astra,supported} from './models.js'
 const validId=value=>typeof value==='string' && /^[a-zA-Z0-9._:-]{1,160}$/.test(value)
 const units=value=>Number.isSafeInteger(value)&&value>=0
 const record=value=>value!==null&&typeof value==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(value))
@@ -53,7 +53,8 @@ function available(row,mission){
   return {usage,total,day:state.day,remaining}
 }
 
-export function reserveRadar(row,mission,amount){
+export function reserveRadar(row,mission,amount,model=astra){
+  if(!supported(model))stop('Unknown model')
   if(!units(amount)||amount===0)stop('Invalid AI Radar reservation amount.')
   const {usage,total,day,remaining}=available(row,mission)
   const blocked=remaining.find(scope=>scope.left<amount)
@@ -67,24 +68,24 @@ export function reserveRadar(row,mission,amount){
 }
 
 // The token-count request and the paid call share a single reservation.
-export function holdRadar(row,mission,cap,minimum){
+export function holdRadar(row,mission,cap,minimum,model=astra){
   if(!units(cap)||!units(minimum)||!minimum||minimum>cap)
     stop('Invalid AI Radar reservation cap or minimum.')
   const {remaining}=available(row,mission)
   const amount=Math.min(cap,...remaining.map(scope=>scope.left))
   if(amount<minimum)stop('The remaining AI budget is below the minimum required for AI Radar.')
-  return reserveRadar(row,mission,amount)
+  return reserveRadar(row,mission,amount,model)
 }
 
 function validateHold(hold){
-  if(!record(hold)||hold.model!==model||hold.pending!==true||!validId(hold.id)||
+  if(!record(hold)||!supported(hold.model)||hold.pending!==true||!validId(hold.id)||
      !validId(hold.mission)||!validDay(hold.day)||!units(hold.amount)||!hold.amount)
     stop('Invalid AI Radar reservation. Check the device budget ledger.')
 }
 
 function matchingEntry(usage,hold){
   const entry=usage.find(item=>item.id===hold.id)
-  if(!entry||entry.model!==model||entry.day!==hold.day||entry.mission!==hold.mission)
+  if(!entry||entry.model!==hold.model||entry.day!==hold.day||entry.mission!==hold.mission)
     stop('No matching AI Radar reservation was found.')
   return entry
 }

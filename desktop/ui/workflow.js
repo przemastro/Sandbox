@@ -186,7 +186,7 @@ export function workflow(bridge){
  }catch{}
  $('route-example').oninput=$('route-complex').onchange=previewRoute;
  let restoring=true;
- localSettings(engine,route,$('model-id'),()=>{updateRouting();if(!restoring)draw()});
+ localSettings(engine,route,$('model-id'),()=>{updateRouting();if(!restoring&&!bridge.administration)draw()});
  restoring=false;
  // The manager never mounts mission, chat, replay or recovery controls.
  if(bridge.administration)return;

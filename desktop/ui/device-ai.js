@@ -3,14 +3,14 @@ import {providerAdapter,sendModelRequest} from './provider-adapter.js';
 import {update} from './device-store.js';
 import {selectModel} from './model-selection.js';
 // One unit is USD 0.0000001. Account totals include in-flight reservations.
+import {astra,prices,isVersion} from './models.js'
 const moneyScale=10000000;
 function warsawDay(date=new Date()){
  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 }
 function budgetCost(model,input,cached,output){
- if(model==='gpt-5.4-mini')return Math.ceil((input-cached)*7.5+cached*.75+output*45);
- const [normal,hit,completion]=model==='gpt-4.1-mini'?[4,1,16]:[20,5,80];
- return (input-cached)*normal+cached*hit+output*completion;
+ const rate=prices(model)
+ return Math.ceil((input-cached)*rate.input+cached*rate.hit+output*rate.output)
 }
 function estimateHold(body){
  const bytes=new TextEncoder().encode(JSON.stringify(body)).length;
@@ -36,6 +36,7 @@ export function balance(row,mission,day=warsawDay()){
 }
 export function reserve(row,mission,body){
  const state=balance(row,mission),amount=estimateHold(body);
+ if(body.model===astra&&state.scopes.some(s=>!(s.limit>0)))throw Object.assign(Error('Set positive limits before using Astra.'),{budget:true,state})
  if(!state.configured)throw Object.assign(Error('Save device limits in Connections → Models before using AI.'),{budget:true,state});
  if(state.scopes.some(s=>s.limit!==null&&Math.round(s.spent*moneyScale)+amount>Math.round(s.limit*moneyScale)))throw Object.assign(Error('Device budget exceeded.'),{budget:true,state});
  const hold={id:crypto.randomUUID(),day:state.day,mission,amount,model:body.model,pending:true};
@@ -319,6 +320,8 @@ async function runModelTask(request, rememberProfile, correction) {
     routing.actual=data?.model;
     const meta={routing,reason:routing.reason,provider:input.provider,model:data?.model,elapsedMs:Date.now()-start};
     const usage=data?.usage;
+    if(!local&&hold.model===astra&&(!isVersion(data?.model,astra)||!usage||usage.total_tokens!==usage.prompt_tokens+usage.completion_tokens))
+      return reply({routing,error:'Unverified Astra response. Budget remains reserved.'},502);
     if(!local)await settleBudget(hold,usage);
     try{await verifyLessonContext(context)}catch{return reply({error:'Lesson approval changed. Create a new plan.'},409)}
     if(!local&&usage && ['prompt_tokens','completion_tokens','total_tokens'].every(k=>Number.isSafeInteger(usage[k])&&usage[k]>=0)){

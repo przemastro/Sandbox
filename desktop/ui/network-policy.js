@@ -55,7 +55,7 @@ export function modelRequest(endpoint,key,body,signal){
  return secure(modelEndpoint,'POST',key,{body:JSON.stringify(body),signal});
 }
 
-// No caller-supplied destinations or alternate models in the paid Radar path.
+import {supported} from './models.js'
 const radarRoutes=Object.freeze({
  access:'https://api.openai.com/v1/models/gpt-6.3-astra',
  count:'https://api.openai.com/v1/responses/input_tokens',
@@ -69,6 +69,6 @@ export function radarRequest(op,key,body,signal){
   if(body!==undefined)deny()
   return secure(radarRoutes.access,'GET',key,{signal})
  }
- if(body?.model!=='gpt-6.3-astra'||body.tools||body.previous_response_id||body.conversation)deny()
+ if(!supported(body?.model)||body.tools||body.previous_response_id||body.conversation)deny()
  return secure(radarRoutes[op],'POST',key,{body:JSON.stringify(body),signal})
 }

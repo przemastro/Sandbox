@@ -1,3 +1,4 @@
+import {supported} from './models.js'
 function branchingStory(text) {
   const conditions = text.match(/(?:^|[^\p{L}])(?:if|unless|except when|jeśli|jeżeli|gdy|chyba że)(?=$|[^\p{L}])/giu) || [];
   const alternative = /(?:^|[^\p{L}])(?:else|otherwise|w przeciwnym razie|w przeciwnym wypadku)(?=$|[^\p{L}])/iu.test(text);
@@ -17,7 +18,7 @@ export function selectModel(input,itemCount,characterCount){
  if(!Array.isArray(capabilities)||capabilities.some(c=>!['text','structured_output','structured_outputs','json_schema','tool_use','function_calling'].includes(c)))
   return blocked('Required capability unavailable in this text and tool runtime. Check requirements.model_capabilities.');
  if(mode==='manual'){
-  if(![mini,full,'gpt-5.4-mini'].includes(input.model))return blocked('Choose an available OpenAI model.');
+  if(!supported(input.model))return blocked('Choose an available OpenAI model.');
   return {model:input.model,reason:'Manual · pinned by user'};
  }
  if(mode==='economy')return {model:mini,reason:'Economy · mini only'};
