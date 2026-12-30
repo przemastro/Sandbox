@@ -19,7 +19,7 @@ export function validCommand(op,a){
  (a.profile==='career'||!a.flows&&!a.refresh)
 }
 export const consent=a=>a.sendData===true&&a.allowCost===true&&a.shareResult===true
-export const reasons=['consent_required','session_disabled','model_unavailable','model_changed','vault_locked','unsupported_profile','source_denied','adapter_unavailable','budget','provider_error','provider_denied','rate_limit','invalid_action','unsafe_data','input_missing','limit','revoked','expired','duplicate','invalid_request','unavailable','busy','cancelled']
+export const reasons=['consent_required','session_disabled','model_unavailable','model_changed','vault_locked','unsupported_profile','source_denied','adapter_unavailable','budget','provider_error','provider_timeout','provider_connection','provider_http','provider_response_size','provider_response_read','provider_response_json','provider_response_shape','provider_incomplete','provider_decision_json','provider_payload','provider_denied','rate_limit','invalid_action','unsafe_data','input_missing','limit','revoked','expired','duplicate','invalid_request','unavailable','busy','cancelled']
 export function view(v){
  const status=['running','question','completed','limited','blocked','cancelled','failed'].includes(v?.status)?v.status:'blocked'
  const out={status}
