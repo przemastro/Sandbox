@@ -225,6 +225,7 @@ export const pins=Object.freeze({
     ],
     "digest": "e87305680ae0ff2a6f2baa81f36fa4b65d46c7fc1c1f2fb1018eecca4f8da6e1"
   },
+  "qa-it-report": {"revision":"8a846777eb13e68b31bf1ab914da225b36a6ec0a","blobs":["d8ceb4095c43f7b6aac85ae38b4e5c1d02a9c30e","5abf9ab9496d5a8e2c7101bc4e459fd0f516dddc","7340fc4e3d64621c24b8f05e508164a8a7631e9d"],"digest":"cde70f265bc7a852e98c834946d1994d24c483653a057bf28adac092919fe95e"},
   "qa-market-trends": {
     "revision": "03fcbe70897008c8b3dff27e5b8eaa0eb3d953f1",
     "blobs": [

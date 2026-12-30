@@ -45,7 +45,7 @@ import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
 test('Skill catalogue covers all assistants with exclusive skill assignments',()=>{
  assert.equal(new Set(roadmap.map(a=>a.id)).size,9)
- assert.equal(roadmap.flatMap(a=>a.skills).length,46)
+ assert.equal(roadmap.flatMap(a=>a.skills).length,47)
  for(const a of roadmap){
   assert.ok(a.owner && a.scope && a.name && a.goal && a.skills.length)
   for(const name of a.skills){
@@ -226,7 +226,7 @@ test('all profile readers go through the queue and preserve task ownership',asyn
    await assert.rejects(jobs.start(id,name,false))
   }
  }
- assert.equal(calls.length,45)
+ assert.equal(calls.length,46)
  assert.deepEqual(jobs.history().map(j=>[j.profile,j.task]),calls.filter(([id])=>id!=='health'))
 })
 

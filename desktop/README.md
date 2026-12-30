@@ -54,7 +54,7 @@ Codex calls `list_assistant_skills` for the static inventory, chooses one suppor
 | QA | Local run totals and seven pinned skills. App Inspector is unsupported over MCP. |
 | Security | Aggregate audit and denial counts plus eight pinned analyses. |
 | Intelligence | Six pinned local analyses. Use the separate Radar tools for a public report. |
-| Career | Five job and CV analyses. |
+| Career | Five job and CV analyses plus a paired QA / IT report. |
 | Builder | Four project and catalogue analyses. |
 | Privacy | Six permission and exposure analyses. |
 | Home | Five energy and cabin analyses. |
@@ -114,3 +114,9 @@ Do not install the PWA. The vault supports a passphrase. The earlier desktop bui
 ## Model preferences
 
 Choose a default and optional per-profile overrides in **Models**. Existing QA preferences seed the default. Radar starts with a local report each session. Codex reads the selected preferences via `list_assistant_profiles` under `modelPreferences`. The Manager cannot switch your active Codex model, submit prompts or enforce Codex billing limits.
+
+### Career Assistant market report
+
+The host adapters in career/ mirror asqo-career-skills at 8a846777eb13e68b31bf1ab914da225b36a6ec0a. Install Playwright in desktop with npm install --no-save playwright and run npx playwright install chromium. Place your private career-history.json in ~/.asqo/career/ once. Never overwrite newer measurements. The CLI and desktop use the same path. A cloud schedule has separate storage.
+
+Start Connected mode. In Sources add przemastro/asqo-career-skills with revision 8a846777eb13e68b31bf1ab914da225b36a6ec0a, verify qa-it-report and activate after review. Keep earlier pinned sources for other skills. Enable Career. Restart the existing Codex MCP connection. Ask “Odpal mi AI Career Asystenta” or “Odpal Career Asystenta”. The existing request_assistant path requires consent to share the result. The host refreshes fixed public counters, the isolated worker analyses the snapshot and the host writes ~/.asqo/career/Career-QA-IT.html. A saved pair is reused on the same Warsaw day. A failed refresh warns about stale data. For offline use run the CLI with explicit paths. Only the last 380 daily samples enter the desktop charts. Full history stays on disk.

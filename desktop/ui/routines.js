@@ -4,7 +4,7 @@ import {roadmap,skillSource} from './assistant-plan.js'
 import {authorize} from './assistant-core.js'
 import {requireRunning,stopped} from './safety-stop.js'
 import {check} from './quarantine.js'
-import {approvedInput,feedsFor} from './approved-input.js'
+import {approvedInput,feedsFor,hostInput} from './approved-input.js'
 
 const token=(name)=>pins[name].revision+'/'+pins[name].digest
 const key=(id,name)=>'asqo.routine.v1.'+id+'.'+name
@@ -56,5 +56,10 @@ export async function collectTask({id,name,online,signal,enabled,skill,readInput
  if(!result.data||JSON.stringify(result.data).length>100000)throw Error('No valid data')
  const output=await skill.run(result.data,signal)
  guard()
+ if(id==='career'&&name==='qa-it-report'){
+  const text=await hostInput('career-save',{ticket:result.ticket,output},signal)
+  guard()
+  return {state:'completed',text}
+ }
  return {state:'completed',text:[result.warning,output].filter(Boolean).join('\n')}
 }

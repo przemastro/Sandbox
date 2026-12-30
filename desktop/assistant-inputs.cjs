@@ -62,6 +62,7 @@ function publicFeeds(get=globalThis.fetch,now=Date.now){
  }
 }
 function installInputs({ipcMain,app,resource,connected,windowRef}){
+ let career
  const requests=new Map(),read=publicFeeds()
  ipcMain.handle('assistant:input',async(event,op,id,key)=>{
   const frame=event.senderFrame
@@ -73,6 +74,11 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
   requests.set(key,controller)
   try{
    const dir=join(app.getPath('userData'),'approved-inputs')
+   if(['career-read','career-refresh','career-save'].includes(op)){
+    if(op==='career-refresh'&&!connected)throw Error('Offline')
+    career??=import('./career/host.mjs').then(m=>m.careerHost())
+    return await (await career)(op,id,controller.signal)
+   }
    if(op==='local')return await snapshot(dir,id)
    if(op==='feed'&&connected)return await read(id,controller.signal)
    if(op==='folder'&&profiles.has(id)){

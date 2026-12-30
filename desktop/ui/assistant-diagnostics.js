@@ -11,6 +11,7 @@ async function inputState(item,storage){
  const {profile:id,skill}=item
  const host=globalThis.desktopHost
  if(!host?.assistantInput)return 'unknown'
+ if(skill==='qa-it-report')return 'unknown' // Refresh depends on live public counters.
  const snapshot=await host.assistantInput('local',id,crypto.randomUUID())
  const now=new Date()
  let result

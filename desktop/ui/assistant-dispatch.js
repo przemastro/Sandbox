@@ -21,6 +21,7 @@ export const catalog=roadmap.flatMap(({id,skills})=>[
  return {...base,mode:'approved-input',repository:skillSource(id,skill).repository,revision:pins[skill].revision}
 }))
 const intents={
+ 'qa-it-report':/^(?:misiek[, ]+)?(?:uruchom|odpal|wywolaj)(?: mi)? (?:ai )?career (?:asystent|assistant|assystent)a?[.!?]?$/i,
  'article-review':/^(?:misiek[, ]+)?(?:uruchom recenzenta|(?:sprawdz|zweryfikuj|przeanalizuj|zrecenzuj|stresc) (?:ten )?artykul(?: naukowy)?|run reviewer|review (?:this |the |an )?article)[.!?]?$/i,
  'critical-briefing':/^(?:misiek[, ]+)?(?:(?:(?:przygotuj|zrob) )?krytyczna prasowke|krytyczna prasowka|porownaj artykuly|critical briefing|compare articles)[.!?]?$/i,
  summary:/wynik\w* test|histor\w* test|przebieg\w* test|test results/,
@@ -45,7 +46,7 @@ for(const entry of catalog)Object.freeze(entry)
 Object.freeze(catalog)
 export function resolveRequest(request,minutes){
  if(typeof request!=='string'||!request.trim()||request.length>300)return null
- const text=request.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ł','l')
+ const text=request.trim().replace(/\s+/g,' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ł','l')
  if(/\b(nie|not|cancel|anuluj|usun|wykonaj kod|radar|stop)\b/.test(text))return null
  const exact=catalog.find(c=>c.skill===request)
  const matches=exact?[exact]:catalog.filter(c=>intents[c.skill]?.test(text))
@@ -91,7 +92,7 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   if(!record?.skill)throw Error()
   job.meta=record.skill
   if(!guard())throw Error()
-  const result=await collect({id,name,online:false,signal,enabled:guard,skill:record})
+  const result=await collect({id,name,online:name==='qa-it-report',signal,enabled:guard,skill:record})
   if(!guard()||result.state!=='completed')throw Error()
   return result.text
  }

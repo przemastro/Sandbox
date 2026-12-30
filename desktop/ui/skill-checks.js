@@ -144,6 +144,7 @@ export const reviewedOutputs=Object.freeze({
     "version": "0.1.0",
     "digest": "722fb5a45f39c4ab3640a4350fa8c36e181d154e9dd810f9ed8c7fcf64834ec7"
   },
+  "qa-it-report": {"input":"asqo-json","output":"text","version":"0.2.0","digest":"69d46b14a32015bb7f8300663d7edc7724293347b459d1f6d5367b65cb8792b4"},
   "qa-market-trends": {
     "input": "asqo-json",
     "output": "text",

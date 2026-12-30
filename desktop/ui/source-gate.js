@@ -24,7 +24,7 @@ export function binding(id,name){
 // Only known pilot sources default to a reviewed revision. Respect explicit refs.
 export function sourceSelection(name,ref,kind){
  if(kind!=='knowledge'){
-  const known=[binding('intelligence','ai-research-radar'),binding('reviewer','article-review')]
+  const known=[binding('career','qa-it-report'),binding('intelligence','ai-research-radar'),binding('reviewer','article-review')]
   const match=known.find(b=>b&&name.toLowerCase()===b.repository.toLowerCase())
   if(match)return {name:match.repository,ref:ref.trim()||match.revision}
  }

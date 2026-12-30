@@ -9,6 +9,7 @@ import {sourceAllowed} from './source-gate.js'
 import {check} from './quarantine.js'
 
 export const titles={
+ 'qa-it-report':'Compare IT and QA counters, shares and trends on Just Join IT and Pracuj.pl',
  'article-review':'Review an article, its claims, methods and supporting evidence',
  'critical-briefing':'Compare articles and trace shared sources for a critical briefing',
  'test-plan-designer':'Design a test plan','gherkin-to-appium':'Gherkin → Appium',

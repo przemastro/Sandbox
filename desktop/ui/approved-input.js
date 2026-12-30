@@ -8,6 +8,7 @@ import {roadmap} from './assistant-plan.js'
 import {reviewedOutputs} from './skill-checks.js'
 
 export const feedsFor=(id,name)=>{
+ if(id==='career'&&name==='qa-it-report')return ['Just Join IT','IT Pracuj.pl']
  if(id==='career')return ['jobs']
  if(id!=='intelligence')return []
  return ['market-brief','market-monitor'].includes(name)?['market']:name==='research-monitor'?['papers']:['news','papers']
@@ -87,6 +88,7 @@ export function localInput(id,name,source,now,storage){
  return missing
 }
 export async function approvedInput(id,name,online,signal,now=new Date(),storage=localStorage,read=hostInput){
+ if(id==='career'&&name==='qa-it-report')return read(online?'career-refresh':'career-read',id,signal)
  const snapshot=await read('local',id,signal)
  signal.throwIfAborted()
  if(id==='intelligence'||id==='career'){
