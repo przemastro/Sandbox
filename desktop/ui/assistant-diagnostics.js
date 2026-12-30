@@ -1,3 +1,4 @@
+import {webStatus} from './web-adapter.js'
 import {readConfig,activeSource} from './source-config.js'
 import {nativeState} from './source-gate.js'
 import {revisionDecision,verifiedRevision} from './quarantine.js'
@@ -37,6 +38,14 @@ export async function inspect(item,{jobs,enabled,connected,storage}){
   sessionConsent:'not_required',
   capacity:jobs.running(id)?'busy':'idle',
   modelGate:'not_required'
+ }
+ if(skill==='qa-it-report'){
+  checks.webAdapter=checks.webInstallation=checks.lastJustJoin=checks.lastPracuj='unknown'
+  try{
+   const web=await webStatus()
+   if(web)Object.assign(checks,{webAdapter:web.enabled?'enabled':'disabled',webInstallation:web.availability,
+    lastJustJoin:web.jj,lastPracuj:web.pracuj})
+  }catch{}
  }
  if(radar)checks.input='unknown'
  if(!repository)return {...checks,repository:'not_required',revision:'not_required',approval:mode==='local'?nativeState(skill):'not_required',verification:'not_required',

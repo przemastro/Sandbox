@@ -1,7 +1,7 @@
 import {readFile,writeFile,rename,unlink,mkdir,lstat} from 'node:fs/promises'
 import {join,dirname} from 'node:path'
 import {homedir} from 'node:os'
-import {collect} from './collect.mjs'
+
 
 export const folder=join(homedir(),'.asqo','career')
 export const historyFile=join(folder,'career-history.json')
@@ -21,7 +21,8 @@ async function load(file){
     return await readFile(file,'utf8')
   }catch(e){if(e.code!=='ENOENT')throw e;return null}
 }
-export async function prepare(file=historyFile,online=true,signal,get=collect,day=today()){
+export async function prepare(file=historyFile,online=true,signal,get,day=today()){
+  if(online&&typeof get!=='function')throw Error('Managed adapter required')
   const original=await load(file)
   const data=original===null?{samples:[]}:JSON.parse(original)
   const last=data.samples.at(-1)

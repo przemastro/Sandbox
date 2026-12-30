@@ -8,6 +8,7 @@ if(process.isMainFrame)contextBridge.exposeInMainWorld('desktopHost',{
   void ipcRenderer.invoke('radar:ready').catch(()=>{})
  },
  radarReply:(runId,status,report)=>ipcRenderer.invoke('radar:reply',runId,status,report),
+ adapters:change=>ipcRenderer.invoke('assistant:adapters',change),
  assistantInput:(op,id,key)=>ipcRenderer.invoke('assistant:input',op,id,key),
  keychain:process.platform==='darwin'?(op,value)=>ipcRenderer.invoke('vault:keychain',op,value):null,
  android:(op,serial,pkg,move)=>ipcRenderer.invoke('android:check',op,serial,pkg,move),

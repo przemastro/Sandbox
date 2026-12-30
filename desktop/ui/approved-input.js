@@ -88,7 +88,10 @@ export function localInput(id,name,source,now,storage){
  return missing
 }
 export async function approvedInput(id,name,online,signal,now=new Date(),storage=localStorage,read=hostInput){
- if(id==='career'&&name==='qa-it-report')return read(online?'career-refresh':'career-read',id,signal)
+ if(id==='career'&&name==='qa-it-report'){
+  try{return await read(online?'career-refresh':'career-read',{profile:id,skill:name,capability:'public-job-counters'},signal)}
+  finally{globalThis.window?.dispatchEvent(new Event('web-activity'))}
+ }
  const snapshot=await read('local',id,signal)
  signal.throwIfAborted()
  if(id==='intelligence'||id==='career'){

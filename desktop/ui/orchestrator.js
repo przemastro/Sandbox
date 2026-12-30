@@ -98,5 +98,7 @@ workflow({administration:true,
  removeSource:source=>confirmDeletion('Remove repository?',source.name+' · Remove this source from the local list?',()=>setSources(state.sources.filter(s=>s!==source))),
  sources:()=>state.sources,target:$('android-native-app')
 })
+import {installWebAdapter} from './web-adapter.js'
+installWebAdapter()
 installManager()
 installModels()

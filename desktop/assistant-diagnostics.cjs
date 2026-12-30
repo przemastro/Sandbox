@@ -13,11 +13,16 @@ const states={
  verification:['passed','required','not_required'],
  modelGate:['available','blocked','not_required']
 }
+const site=['ok','http_401','http_403','http_429','http_error','unexpected_url','timeout','network_error','invalid_counters']
+const web={webAdapter:['enabled','disabled'],webInstallation:['ready','playwright_missing','chromium_missing'],lastJustJoin:site,lastPracuj:site}
 function sanitize(value){
  const checks={}
  for(const [key,allowed] of Object.entries(states)){
   const state=value?.[key]
   checks[key]=allowed.includes(state)?state:'unknown'
+ }
+ if(value&&Object.hasOwn(value,'webAdapter')){
+  for(const [key,allowed] of Object.entries(web))checks[key]=allowed.includes(value[key])?value[key]:'unknown'
  }
  return checks
 }

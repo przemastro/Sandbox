@@ -16,9 +16,9 @@ export function counters(key, body) {
     throw Error('Missing or inconsistent counters: '+key)
   return {it,qa}
 }
-export async function collect(signal) {
-  const {chromium} = await import('playwright')
-  const browser = await chromium.launch()
+export async function collect(chromium,signal,report) {
+  signal.throwIfAborted()
+  const browser=await chromium.launch({channel:'chromium',headless:true})
   const cancel=()=>{void browser.close().catch(()=>{})}
   signal?.addEventListener("abort",cancel,{once:true})
   const date = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date())
@@ -26,14 +26,27 @@ export async function collect(signal) {
   try {
     for (const [k,url] of Object.entries(urls)) {
       signal?.throwIfAborted()
-      const page = await browser.newPage({locale:'pl-PL'})
-      const response = await page.goto(url,{waitUntil:'domcontentloaded'})
-      if(!response?.ok() || page.url().replace(/\/$/,'')!==url) throw Error('Unexpected page: '+k)
-      if(k==='pracuj' && !(await page.getByText(/QA\/Testing\s*\d/i).first().isVisible())) {
-        await page.getByText('Specjalizacje',{exact:true}).first().click({timeout:8000})
+      try {
+        const page = await browser.newPage({locale:'pl-PL'})
+        const response = await page.goto(url,{waitUntil:'domcontentloaded'})
+        if(!response?.ok()){
+          const status=response?.status()
+          throw Error([401,403,429].includes(status)?'http_'+status:'http_error')
+        }
+        if(page.url().replace(/\/$/,'')!==url)throw Error('unexpected_url')
+        if(k==='pracuj' && !(await page.getByText(/QA\/Testing\s*\d/i).first().isVisible())) {
+          await page.getByText('Specjalizacje',{exact:true}).first().click({timeout:8000})
+        }
+        await page.getByText(k==='jj'?/Testing\s*\d/i:/QA\/Testing\s*\d/i).first().waitFor({timeout:12000})
+        sample[k]=counters(k,(k==='jj'?await page.title()+' ':'')+await page.locator('body').innerText())
+        report(k,'ok')
+      }catch(error){
+        signal.throwIfAborted()
+        const state=['http_401','http_403','http_429','http_error','unexpected_url'].includes(error.message)?error.message:
+          error.name==='TimeoutError'?'timeout':error.message.startsWith('Missing or inconsistent')?'invalid_counters':'network_error'
+        report(k,state)
+        throw Error(k+': '+state)
       }
-      await page.getByText(k==='jj'?/Testing\s*\d/i:/QA\/Testing\s*\d/i).first().waitFor({timeout:12000})
-      sample[k]=counters(k,(k==='jj'?await page.title()+' ':'')+await page.locator('body').innerText())
     }
     if(sample.date!==date()) throw Error('Date changed during collection')
     return sample

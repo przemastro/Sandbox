@@ -57,7 +57,7 @@ export async function collectTask({id,name,online,signal,enabled,skill,readInput
  const output=await skill.run(result.data,signal)
  guard()
  if(id==='career'&&name==='qa-it-report'){
-  const text=await hostInput('career-save',{ticket:result.ticket,output},signal)
+  const text=await hostInput('career-save',{profile:id,skill:name,capability:'public-job-counters',ticket:result.ticket,output},signal)
   guard()
   return {state:'completed',text}
  }

@@ -1,3 +1,4 @@
+import {webReady} from './web-adapter.js'
 import {selected} from './models.js'
 import {inspect} from './assistant-diagnostics.js'
 import {roadmap,skillSource} from './assistant-plan.js'
@@ -108,8 +109,8 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   job.report=text
   return text
  }]))
- function revoke(){
-  for(const [id,job] of latest)if(!permitted(job)){
+ function revoke(skill){
+  for(const [id,job] of latest)if(job.item.skill===skill||!permitted(job)){
    latest.delete(id)
    if(job.status==='running')jobs.stop(id)
   }
@@ -132,13 +133,14 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
    if(assistant.lookup){
     if(Object.keys(assistant).length!==1)return deny()
     const job=[...latest.values()].find(j=>j.id===assistant.lookup)
-    if(!job||!permitted(job))return deny()
+    if(!job||job.item.skill==='qa-it-report'&&!await webReady()||!permitted(job))return deny()
     return reply(runId,job.status,job.status==='completed'?job.report:undefined)
    }
    if(assistant.shareResult!==true||Object.keys(assistant).some(k=>!['shareResult','skill','minutes','profile'].includes(k)))return deny()
    const command=resolveRequest(assistant.skill,assistant.minutes)
    const item=command&&catalog.find(c=>c.skill===command.skill)
    if(!item||assistant.skill!==item.skill||assistant.profile!==undefined&&assistant.profile!==item.profile||!allowed(item))return deny()
+   if(item.skill==='qa-it-report'&&(!await webReady()||!allowed(item)))return deny()
    const id=item.profile
    if(jobs.running(id))return reply(runId,'busy')
    const job={id:runId,item,status:'running',minutes:command.minutes}

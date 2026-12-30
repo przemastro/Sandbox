@@ -28,6 +28,7 @@ export function careerHost(file=historyFile,out=reportFile,get){
     const html=render(result)
     signal.throwIfAborted()
     await draft.commit()
+    signal.throwIfAborted()
     await save(out,html)
     return result.notes.join('\n')+'\n~/.asqo/career/Career-QA-IT.html'
   }

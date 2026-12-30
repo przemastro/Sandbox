@@ -100,3 +100,78 @@ test('Career rejects altered bytes before the synthetic executor runs',async()=>
  assert.match(result.reason,/differ/)
  assert.equal(executions,0)
 })
+
+import {registry} from './adapters/registry.cjs'
+import {collect} from './adapters/web.mjs'
+import {installInputs} from './assistant-inputs.cjs'
+
+const scope={profile:'career',skill:'qa-it-report',capability:'public-job-counters'}
+async function adapterDir(t){
+ const dir=await mkdtemp(join(tmpdir(),'adapter-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ return dir
+}
+test('shared registry persists opt-in, restricts grants and invalidates leases on disable',async t=>{
+ const dir=await adapterDir(t)
+ let availability='ready',runs=0
+ const providers=[{id:'playwright',capability:scope.capability,grants:[[scope.profile,scope.skill]],
+  probe:()=>availability,async run(signal){
+   runs++
+   await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}))
+   return 'stale'
+  }}]
+ const create=(connected=true)=>registry(dir,connected,providers)
+ let r=create()
+ const acquire=(args=scope)=>r.acquire(args,new AbortController().signal)
+ assert.equal(r.list()[0].enabled,false)
+ assert.throws(()=>acquire())
+ assert.throws(()=>r.configure('playwright','yes'))
+ assert.throws(()=>r.configure('other',true))
+ r.configure('playwright',true)
+ r=create()
+ assert.equal(r.list()[0].enabled,true)
+ assert.throws(()=>create(false).acquire(scope,new AbortController().signal))
+ for(const fields of [{profile:'home'},{skill:'qa-market-trends'},{capability:'browser'}])
+  assert.throws(()=>acquire({...scope,...fields}),/denied/)
+ for(availability of ['playwright_missing','chromium_missing'])assert.throws(()=>acquire())
+ availability='ready'
+ const lease=acquire(),pending=lease.run()
+ r.configure('playwright',false)
+ assert.equal(lease.signal.aborted,true)
+ await assert.rejects(pending)
+ assert.equal(create().list()[0].enabled,false)
+ r.configure('playwright',true)
+ await assert.rejects(lease.run())
+ assert.equal(runs,1)
+})
+test('host rejects old direct calls, wrong frame, profile, skill and disabled adapter',async t=>{
+ const dir=await adapterDir(t),handlers={}
+ const win={webContents:{mainFrame:{url:'ok'}}}
+ installInputs({ipcMain:{handle:(k,v)=>handlers[k]=v},app:{getPath:()=>dir},resource:()=> 'index.html',connected:true,windowRef:()=>win})
+ const frame={sender:win.webContents,senderFrame:win.webContents.mainFrame}
+ const admin=handlers['assistant:adapters']
+ const request=(op,arg)=>handlers['assistant:input'](frame,op,arg,crypto.randomUUID())
+ assert.throws(()=>admin({...frame,senderFrame:{}},{id:'playwright',enabled:true}))
+ assert.equal(admin(frame)[0].enabled,false)
+ for(const op of ['career-read','career-refresh','career-save']){
+  await assert.rejects(request(op,'career'),/Denied/)
+  await assert.rejects(request(op,scope),/unavailable/)
+ }
+ admin(frame,{id:'playwright',enabled:true})
+ for(const fields of [{profile:'home'},{skill:'cv-job-match'},{capability:'arbitrary'}])
+  await assert.rejects(request('career-refresh',{...scope,...fields}),/Denied/)
+ admin(frame,{id:'playwright',enabled:false})
+ await assert.rejects(request('career-refresh',scope),/unavailable/)
+})
+test('collector distinguishes HTTP denial from a successful redirect and closes the browser',async()=>{
+ for(const [code,reason] of [[403,'http_403'],[200,'unexpected_url']]){
+  let closed=false
+  const browser={close:async()=>{closed=true},newPage:async()=>({
+   goto:async()=>({ok:()=>code===200,status:()=>code}),url:()=> 'https://example.invalid/'
+  })}
+  const states=[]
+  await assert.rejects(collect({launch:async()=>browser},new AbortController().signal,(id,s)=>states.push([id,s])),new RegExp(reason))
+  assert.deepEqual(states,[['jj',reason]])
+  assert.equal(closed,true)
+ }
+})

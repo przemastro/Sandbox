@@ -62,7 +62,18 @@ function publicFeeds(get=globalThis.fetch,now=Date.now){
  }
 }
 function installInputs({ipcMain,app,resource,connected,windowRef}){
- let career
+ const adapters=require('./adapters/registry.cjs').registry(app.getPath('userData'),connected)
+ let career,session
+ ipcMain.handle('assistant:adapters',(event,change)=>{
+  if(event.sender!==windowRef()?.webContents||!event.senderFrame||event.senderFrame!==event.sender.mainFrame||
+     resource(event.senderFrame.url)!=='index.html'||process.argv.includes('--demo'))throw Error('Denied')
+  if(change!==undefined){
+   adapters.configure(change.id,change.enabled)
+   career=null
+   session=null
+  }
+  return adapters.list()
+ })
  const requests=new Map(),read=publicFeeds()
  ipcMain.handle('assistant:input',async(event,op,id,key)=>{
   const frame=event.senderFrame
@@ -75,9 +86,26 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
   try{
    const dir=join(app.getPath('userData'),'approved-inputs')
    if(['career-read','career-refresh','career-save'].includes(op)){
-    if(op==='career-refresh'&&!connected)throw Error('Offline')
-    career??=import('./career/host.mjs').then(m=>m.careerHost())
-    return await (await career)(op,id,controller.signal)
+    if(id?.profile!=='career'||id.skill!=='qa-it-report'||id.capability!=='public-job-counters')throw Error('Denied')
+    const lease=adapters.acquire(id,controller.signal)
+    if(op!=='career-save'){
+     if(session)throw Error('Busy')
+     const token=Symbol()
+     session=token
+     try{
+      const {careerHost}=await import('./career/host.mjs')
+      lease.signal.throwIfAborted()
+      const host=careerHost(undefined,undefined,lease.run)
+      const draft=await host(op,id.profile,lease.signal)
+      lease.signal.throwIfAborted()
+      career={host,ticket:draft.ticket}
+      return draft
+     }finally{if(session===token)session=null}
+    }
+    if(!career||career.ticket!==id.ticket)throw Error('Invalid ticket')
+    const {host}=career
+    career=null
+    return await host(op,id,lease.signal)
    }
    if(op==='local')return await snapshot(dir,id)
    if(op==='feed'&&connected)return await read(id,controller.signal)

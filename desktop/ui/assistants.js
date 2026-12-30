@@ -103,6 +103,7 @@ export function installManager(){
   storageError(){el('am-msg').textContent='Activity history is available only for this session.'}
  })
  const assistant=assistantHandler({jobs,enabled,connected:()=>globalThis.desktopHost?.connected,remind})
+ window.addEventListener('web-disabled',()=>assistant.revoke('qa-it-report'))
  Object.assign(readers,assistant.readers)
  readers.intelligence=(task,signal)=>task===radarTask?radarReader(task,signal):assistant.readers.intelligence(task,signal)
  function revoke(){
