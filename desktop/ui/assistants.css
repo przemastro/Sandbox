@@ -72,3 +72,8 @@
 #assistant-models select{min-width:170px;width:100%}
 #assistant-models th{text-align:left}
 #assistant-models tr:first-child{background:rgba(127,140,225,.12)}
+
+.am-document label:not([hidden]){display:block;margin:10px 0}
+.am-document input,.am-document textarea{display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:10px;background:#121927;color:#edf1ff;border:1px solid #536281;border-radius:8px;font:inherit}
+.am-document textarea{resize:vertical}
+.am-document [role=status]{color:var(--am);overflow-wrap:anywhere}

@@ -44,8 +44,8 @@ test('storage failure terminates monitoring',async()=>{
 import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
 test('Skill catalogue covers all assistants with exclusive skill assignments',()=>{
- assert.equal(new Set(roadmap.map(a=>a.id)).size,9)
- assert.equal(roadmap.flatMap(a=>a.skills).length,47)
+ assert.equal(new Set(roadmap.map(a=>a.id)).size,10)
+ assert.equal(roadmap.flatMap(a=>a.skills).length,48)
  for(const a of roadmap){
   assert.ok(a.owner && a.scope && a.name && a.goal && a.skills.length)
   for(const name of a.skills){
@@ -58,7 +58,7 @@ test('Skill catalogue covers all assistants with exclusive skill assignments',()
  }
 })
 import {skillSource} from './ui/assistant-plan.js'
-test('separate repositories for eight non-QA profiles and no cross-profile lookup',()=>{
+test('eight repositories for non-QA profiles and no cross-profile lookup',()=>{
  const repos=new Set()
  for(const a of roadmap.slice(1)){
   const refs=a.skills.map(skill=>skillSource(a.id,skill))
@@ -191,7 +191,7 @@ test('JSON pilot validation rejects unrecognized, malformed and incorrect exampl
 import {pins} from './ui/skill-pins.js'
 import {prepareSkill,titles} from './ui/profile-skills.js'
 test('all pinned tools have individual manager actions alongside Radar and App Inspector',()=>{
- const names=roadmap.flatMap(a=>a.skills).filter(n=>!['app-inspector','ai-research-radar'].includes(n))
+ const names=roadmap.flatMap(a=>a.skills).filter(n=>!['app-inspector','ai-research-radar','document-draft'].includes(n))
  assert.deepEqual(Object.keys(pins).sort(),names.sort())
  assert.deepEqual(Object.keys(titles).sort(),names)
  for(const {revision,blobs,digest} of Object.values(pins)){
@@ -226,7 +226,7 @@ test('all profile readers go through the queue and preserve task ownership',asyn
    await assert.rejects(jobs.start(id,name,false))
   }
  }
- assert.equal(calls.length,46)
+ assert.equal(calls.length,47)
  assert.deepEqual(jobs.history().map(j=>[j.profile,j.task]),calls.filter(([id])=>id!=='health'))
 })
 
@@ -243,7 +243,7 @@ test('skill titles and the bundled AI Radar draft use English',async()=>{
 })
 
 test('profile text, skill actions and summaries use English',()=>{
- assert.equal(roadmap.length,9)
+ assert.equal(roadmap.length,10)
  assert.equal(qaSummary({}),'Saved runs: 0 · need review: 0 · skipped records: 0')
  assert.equal(auditSummary([],'audit'),'The local ASQO audit log is empty.')
  assert.throws(()=>authorize('qa','watch',false,false),/Task unavailable for this profile/)
@@ -255,4 +255,14 @@ test('profile text, skill actions and summaries use English',()=>{
    assert.doesNotMatch(titles[name],/[^\x20-\x7e→]/)
   }
  }
+})
+
+import {draft} from './ui/document-draft.js'
+test('document drafts preserve literal input, reuse values and flag unanswered fields',()=>{
+ const values=new Map([['Imię','Łukasz $& {{City}}'],['City',' ']])
+ assert.deepEqual(draft('{{ Imię }} / {{Imię}} / {{City}}',values),{
+  fields:['Imię','City'],missing:['City'],text:'Łukasz $& {{City}} / Łukasz $& {{City}} / {{City}}'
+ })
+ assert.equal(skillSource('document','document-draft').repository,'przemastro/Sandbox')
+ for(const bad of ['plain','{{ }}','{{broken','{{{a}}}',Array.from({length:101},(_,i)=>'{{'+i+'}}').join('')])assert.throws(()=>draft(bad))
 })

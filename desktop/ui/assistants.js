@@ -1,3 +1,4 @@
+import {mountDocument} from './document-draft.js'
 import {sourceAllowed,native} from './source-gate.js'
 import {assistantHandler,profileStatus} from './assistant-dispatch.js'
 import {titles} from './profile-skills.js'
@@ -16,7 +17,7 @@ function enabled(id,unknown=false){
 }
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
 const radarTask='ai-research-radar'
-const tasks={agent:'Model delegation',...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'QA plan',custom:'QA workflow',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
+const tasks={'document-draft':'Preview document draft',agent:'Model delegation',...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'QA plan',custom:'QA workflow',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
 // Only metadata survives a restart.
 function activity(jobs,id){
  return [...jobs.tasks(),...jobs.history().reverse()].filter(job=>job.profile===id)
@@ -58,7 +59,7 @@ export function installManager(){
   if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} This profile cannot run tasks yet.</p>`
   root.querySelector('.am-grid').append(card)
  }
- let radar,readRadar
+ let radar,readRadar,syncDocument
  const ids=Object.keys(profiles)
  const readers={}
  function remind(minutes,signal,guard){
@@ -121,6 +122,7 @@ export function installManager(){
   const blocked=stopped()
   const state=JSON.stringify([blocked,...ids.flatMap(id=>[enabled(id),jobs.running(id)])])
   if(last===state)return
+  syncDocument?.()
   last=state
   el('am-count').textContent=blocked?'Emergency stop':'Enabled: '+ids.filter(id=>enabled(id)).length+' / '+ids.length+'   ·   Skills: '+roadmap.flatMap(a=>a.skills).length
   for(const id of ids){
@@ -142,6 +144,7 @@ export function installManager(){
   <button type="button" class="secondary" id="${id}-stop" hidden>Stop</button>
   <ol aria-label="Activity history" id="${id}-log"></ol>
   ${id==='qa'?'<div class="qa-links"><a href="#history">QA history</a><a href="#maintenance">Lesson permissions</a></div>':id==='security'?'<a href="#audit">Security audit</a>':''}`
+  if(id==='document')syncDocument=mountDocument(card,jobs,()=>enabled(id)&&!stopped())
   if(id==='intelligence')radar=mountRadar(runRadar)
   showHistory(id)
   el(id+'-switch').onchange=e=>{
@@ -164,6 +167,7 @@ export function installManager(){
   info.innerHTML=`<div class="am-owner">Owner · ${item.owner}</div>
    <div class="am-scope">${live?'Scope':'Planned · no access'} · ${item.scope}</div>
    <details><summary>Skills · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
+    if(skill==='document-draft')return '<code>document-draft</code><small>Local template editor · desktop only</small>'
     if(Object.hasOwn(native,skill))return '<code>'+skill+'</code><small>Built-in · managed in Sources</small>'
     const ref=skillSource(item.id,skill)
     return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · Local copy':ref.draft?'DRAFT · description only':'Catalogue')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planned')+'</small>'
