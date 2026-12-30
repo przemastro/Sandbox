@@ -182,7 +182,7 @@ test('voice starts the real free manager queue without opening the Radar tile or
  assert.deepEqual(reads,[['feed','news'],['feed','papers'],['feed','market']])
  assert.match(replies[1][2],/\+3\.00%/)
  assert.equal(nodes.get('intelligence-card').hidden,true)
- assert.match(nodes.get('intelligence-result').textContent,/Completed · AI Radar · free/)
+ assert.equal(nodes.has('intelligence-result'),false)
  assert.match(nodes.get('intelligence-log').children[0].textContent,/AI Radar · completed/)
  assert.doesNotMatch(storage.get('asqo.task-history.v1'),/NASDAQ|injected|3\.00%/)
  nodes.get('intelligence-switch').onchange({target:{checked:false}})

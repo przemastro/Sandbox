@@ -259,3 +259,46 @@ body main #models-panel .console-heading,body main #history>.panel:first-child>.
 #run #chat-form{border:1px solid #444d61;background:#171c28;padding:10px;border-radius:6px}
 #run #chat-form:focus-within{border-color:#879bd3}
 #run #chat-input{box-sizing:border-box;resize:vertical;min-height:74px;font:14px/1.5 system-ui}
+
+/* Shared dimensions for commands. Navigation tiles and switches retain their own layout. */
+:root{--command-width:152px;--control-height:36px;--control-gap:10px}
+body .layout main .shell-page button:not(.am-pick,.wf-card,.icon-button,[role=tab]),
+body #assistants .am-actions button,body dialog button,
+body #adapter-list>table>tbody>tr>td>button,body #android-card button,
+body main :is(#models-panel,#run,#audit,#credentials-panel,#history,#maintenance,#repos-panel) button:not(.wf-card,.icon-button,[role=tab]){
+ box-sizing:border-box;width:var(--command-width);max-width:100%;flex-shrink:0;
+ min-height:var(--control-height);height:auto;padding:3px 8px;
+ font:500 12px/14px system-ui;white-space:normal;overflow-wrap:anywhere;text-align:center;justify-content:center
+}
+body #desk button{height:var(--control-height);min-width:106px;justify-content:center;flex-shrink:0}
+body main .shell-page :is(select,input[type=search],input[type=text],input[type=password]){
+ box-sizing:border-box;min-height:var(--control-height)
+}
+body main :is(.am-actions,.delete-actions,.audit-shortcuts,.audit-actions,.repo-actions,.panel-actions){flex-wrap:wrap;gap:var(--control-gap)}
+#repos-panel .repo-bar,#repos-panel .native-row{
+ display:grid;grid-template-columns:minmax(0,1fr) repeat(2,var(--command-width));
+ align-items:center;gap:var(--control-gap);padding:8px 0
+}
+#repos-panel #sr-list .repo-bar{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) repeat(2,var(--command-width))}
+#repos-panel .repo-bar :is(strong,code),#repos-panel .native-row strong{
+ min-width:0;white-space:normal;overflow-wrap:anywhere
+}
+body main #repos-panel :is(.repo-bar,.native-row)>:is(input,select,button){
+ box-sizing:border-box;width:100%;min-width:0;margin:0;height:var(--control-height);padding-block:3px
+}
+#repos-panel .repo-bar .remove-source{grid-column:-2}
+#repos-panel .skills-scroll{max-width:100%;overflow-x:auto}
+#repos-panel #sr-list table{table-layout:fixed;min-width:980px}
+#repos-panel #sr-list table :is(th,td){white-space:normal;overflow-wrap:anywhere}
+#repos-panel #sr-list table th:first-child{width:24%}
+#repos-panel #sr-list table th:last-child{width:calc(2 * var(--command-width) + 32px)}
+body main #repos-panel #sr-list td button{margin:3px 4px}
+@media(max-width:900px){
+ #repos-panel .repo-bar,#repos-panel #sr-list .repo-bar,#repos-panel .native-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #repos-panel .native-row strong,#repos-panel .repo-bar #sr-search{grid-column:1/-1}
+ #repos-panel #sr-list .repo-bar button{grid-row:2}
+}
+@media(max-width:450px){
+ #repos-panel .repo-bar,#repos-panel #sr-list .repo-bar,#repos-panel .native-row{grid-template-columns:minmax(0,1fr)}
+ #repos-panel #sr-list .repo-bar button{grid-row:auto}
+}

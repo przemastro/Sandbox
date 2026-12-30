@@ -13,7 +13,7 @@ function secure(url,method,token,{signal,body}={}){
   if(method==='GET'||typeof body!=='string')deny();
   headers['Content-Type']='application/json';
  }
- const action=url.startsWith('https://api.openai.com/v1/')?'model-request':url.startsWith('https://raw.githubusercontent.com/')?'raw-read':method==='PUT'?'github-write':'github-read';
+ const action=url.startsWith('https://raw.githubusercontent.com/')?'raw-read':method==='PUT'?'github-write':'github-read';
  if(method!=='GET'){
   try{requireRunning();signal?.throwIfAborted()}
   catch(error){audit('network',action,'DENY','stopped');throw error}
@@ -49,26 +49,6 @@ export function rawSource(repo,ref,path,options){
  if(!validRepo(repo)||!validRef(ref)||!validPath(path))deny();
  return secure('https://raw.githubusercontent.com/'+repo+'/'+ref+'/'+path.split('/').map(encodeURIComponent).join('/'),'GET',null,options);
 }
-export const modelEndpoint='https://api.openai.com/v1/chat/completions';
-export function modelRequest(endpoint,key,body,signal){
- if(endpoint!==modelEndpoint||!key)deny();
- return secure(modelEndpoint,'POST',key,{body:JSON.stringify(body),signal});
-}
-
-import {supported} from './models.js'
-const radarRoutes=Object.freeze({
- access:'https://api.openai.com/v1/models/gpt-6.3-astra',
- count:'https://api.openai.com/v1/responses/input_tokens',
- analyze:'https://api.openai.com/v1/responses'
-})
-export function radarRequest(op,key,body,signal){
- if(!globalThis.desktopHost?.connected||!Object.hasOwn(radarRoutes,op)||!key)deny()
- requireRunning()
- signal.throwIfAborted()
- if(op==='access'){
-  if(body!==undefined)deny()
-  return secure(radarRoutes.access,'GET',key,{signal})
- }
- if(!supported(body?.model)||body.tools||body.previous_response_id||body.conversation)deny()
- return secure(radarRoutes[op],'POST',key,{body:JSON.stringify(body),signal})
-}
+// Legacy workflow imports remain inert in the administration host.
+export const modelEndpoint=null
+export function modelRequest(){throw Error('Model requests belong to Codex.')}

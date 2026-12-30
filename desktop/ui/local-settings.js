@@ -8,7 +8,7 @@ export function localSettings(engine,route,model,update){
  if(saved?.provider!=='ollama'&&[...model.options].some(o=>o.value===saved?.model))model.value=saved.model;
  else model.selectedIndex=0;
  get('local-panel').hidden=true;
- get('manage-model-key').hidden=false;
+ get('manage-model-key').hidden=true;
  function apply(){
   engine.value='openai';route.value='manual';
   try{localStorage.setItem('qa-routing-v1',JSON.stringify({provider:'openai',mode:'manual',model:model.value}))}catch{}

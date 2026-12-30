@@ -9,7 +9,7 @@ export const models=Object.freeze({
  [astra]:[80,4,400,100,200]
 })
 export const supported=value=>typeof value==='string'&&Object.hasOwn(models,value)
-export const label=model=>model===astra?'GPT-6.3 Astra':model==='free'?'Free · No OpenAI API':model
+export const label=model=>model===astra?'GPT-6.3 Astra':model==='free'?'Local report only':model
 export const isVersion=(name,model)=>supported(model)&&typeof name==='string'&&
  (name===model||name.startsWith(model+'-')&&/^\d{4}-\d{2}-\d{2}$/.test(name.slice(model.length+1)))
 export function prices(model){
@@ -27,7 +27,6 @@ export function preferences(storage){
  const choices={}
  for(const {id} of roadmap){
   const value=saved?.choices?.[id]
-  // Public Radar can bill on a voice request. Require a new opt-in each session.
   choices[id]=id==='intelligence'?'free':supported(value)?value:'inherit'
  }
  return {base,choices}
@@ -73,21 +72,18 @@ export function installModels(){
  }
  field('default','Default',state.base)
  for(const {id,name} of roadmap)field(id,name,state.choices[id])
- const qa=get('model-id'),radar=get('radar-model')
+ const qa=get('model-id')
  for(const name of Object.keys(models)){
   if(![...qa.options].some(o=>o.value===name))qa.add(new Option(label(name),name))
-  if(name!==astra)radar.add(new Option(label(name),name))
  }
  function sync(){
   for(const [id,{info}] of controls){
    const model=id==='default'?state.base:selected(id)
    info.textContent=model==='free'?'Local':label(model)+' · OpenAI'
   }
-  for(const [control,value] of [[qa,selected('qa')],[radar,selected('intelligence')===astra?'astra':selected('intelligence')]]){
-   if(control.value!==value){
-    control.value=value
-    control.dispatchEvent(new Event('change'))
-   }
+  if(qa.value!==selected('qa')){
+   qa.value=selected('qa')
+   qa.dispatchEvent(new Event('change'))
   }
   window.dispatchEvent(new Event('asqo-models'))
  }

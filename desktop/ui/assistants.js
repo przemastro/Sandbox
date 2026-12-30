@@ -1,7 +1,5 @@
-import {attachAnalysis} from './assistant-analysis.js'
 import {sourceAllowed,native} from './source-gate.js'
 import {assistantHandler,profileStatus} from './assistant-dispatch.js'
-import {installRoutines} from './routines.js'
 import {titles} from './profile-skills.js'
 import {mountRadar,listenForRadar} from './radar.js'
 import {runRadar} from './radar-run.js'
@@ -19,7 +17,7 @@ function enabled(id,unknown=false){
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
 const radarTask='ai-research-radar'
 const tasks={...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'QA plan',custom:'QA workflow',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
-// Only metadata survives a restart. Display the latest session result per profile.
+// Only metadata survives a restart.
 function activity(jobs,id){
  return [...jobs.tasks(),...jobs.history().reverse()].filter(job=>job.profile===id)
 }
@@ -29,7 +27,7 @@ export function installManager(){
  const root=el('assistants')
  root.innerHTML=`<div class="am-bar"><strong>ASQO AI Manager</strong><span id="am-count"></span></div>
  <div class="am-overview"></div>
- <div class="am-bar am-work"><strong>Activity history</strong><span>Latest result available this session</span></div>
+ <div class="am-bar am-work"><strong>Activity history</strong></div>
  <div class="am-grid"></div><p role="status" id="am-msg"></p>
  <p class="am-foot">Use Codex voice or chat to request work. Disabling an assistant blocks new requests. Stop all cancels work on this device.</p>`
  function selectProfile(id){
@@ -60,10 +58,9 @@ export function installManager(){
   if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} This profile cannot run tasks yet.</p>`
   root.querySelector('.am-grid').append(card)
  }
- let radar,refreshRoutines,readRadar
+ let radar,readRadar
  const ids=Object.keys(profiles)
  const readers={}
- const grants=new Set()
  function remind(minutes,signal,guard){
   return new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>{
@@ -97,11 +94,7 @@ export function installManager(){
   }
   if(!rows.length)list.textContent=id==='health'?'No history stored for this profile.':'No activity recorded.'
  }
- const jobs=manager(readers,stopped,(id,task,status,result)=>{
-  const out=el(id+'-result')
-  if(task===radarTask&&status==='Stopped'&&radar.mode!=='free')result='Check Models for pending charges if an API request had already started.'
-  out.textContent=new Date().toLocaleString('en-GB')+' · '+status+' · '+(tasks[task]||task)+(task===radarTask?' · '+radar.mode:'')+(result?'\n'+result:'')
-  out.hidden=false
+ const jobs=manager(readers,stopped,id=>{
   showHistory(id)
   render()
  },15000,3,{
@@ -109,7 +102,7 @@ export function installManager(){
   get storage(){return localStorage},
   storageError(){el('am-msg').textContent='Activity history is available only for this session.'}
  })
- const assistant=assistantHandler({jobs,enabled,modelReady:()=>Boolean(radar.voiceModel),shared:id=>grants.has(id),connected:()=>globalThis.desktopHost?.connected,remind})
+ const assistant=assistantHandler({jobs,enabled,connected:()=>globalThis.desktopHost?.connected,remind})
  Object.assign(readers,assistant.readers)
  readers.intelligence=(task,signal)=>task===radarTask?radarReader(task,signal):assistant.readers.intelligence(task,signal)
  function revoke(){
@@ -140,29 +133,19 @@ export function installManager(){
   const card=el(id+'-card')
   card.innerHTML=`<div class="am-top"><span class="am-icon">${roadmap.find(a=>a.id===id).icon}</span><div><h2>${names[id]}</h2><span class="am-status" id="${id}-state"></span></div>
   </div>
-  <label><input type="checkbox" id="${id}-share"> Allow Codex requests and sharing local results this session (including private data). Public Radar has separate access.</label>
   <button type="button" class="secondary" id="${id}-stop" hidden>Stop</button>
-  <output id="${id}-result" hidden></output>
   <ol aria-label="Activity history" id="${id}-log"></ol>
   ${id==='qa'?'<div class="qa-links"><a href="#history">QA history</a><a href="#maintenance">Lesson permissions</a></div>':id==='security'?'<a href="#audit">Security audit</a>':''}`
-  if(id==='intelligence')radar=mountRadar(card,runRadar)
-  attachAnalysis(card,id,names[id],enabled)
+  if(id==='intelligence')radar=mountRadar(runRadar)
   showHistory(id)
-  const share=el(id+'-share')
-  share.checked=false
-  share.onchange=()=>{
-   if(share.checked)grants.add(id)
-   else grants.delete(id)
-   assistant.revoke()
-  }
   el(id+'-switch').onchange=e=>{
    if(jobs.running(id)){e.target.checked=enabled(id);return}
    try{
     if(id==='health')remindersEnabled=e.target.checked
     else localStorage.setItem(key(id)+'.active',e.target.checked?'on':'off')
    }catch{e.target.checked=enabled(id);el('am-msg').textContent='Could not save changes.'}
-   if(!enabled(id)){share.checked=false;grants.delete(id);assistant.revoke()}
-   render();refreshRoutines?.()
+   if(!enabled(id))assistant.revoke()
+   render()
   }
   el(id+'-stop').onclick=()=>{
    if(jobs.running(id))jobs.stop(id)
@@ -184,7 +167,6 @@ export function installManager(){
  let initial='qa'
  try{initial=localStorage.getItem(key('selected'))}catch{}
  selectProfile(initial)
- refreshRoutines=installRoutines(root,{enabled,jobs})
  const sync=()=>{
   if(stopped()){assistant.revoke();for(const id of ids)jobs.stop(id)}
   render()

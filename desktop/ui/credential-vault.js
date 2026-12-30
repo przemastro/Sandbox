@@ -76,7 +76,8 @@ export function credentialVault(project,setToken){
   return badge
  })
  controls.querySelector('.repo-actions').before(cards)
- cards.append(el('key-scope'))
+ model.parentElement.hidden=true
+ model.parentElement.style.display='none'
  el('openai-connection').hidden=true
  controls.querySelector('p').textContent='Encrypted on this device. Keep your passphrase safe. It cannot be recovered.'
  pass.onkeydown=e=>{if(e.key==='Enter'&&!controls.disabled){e.preventDefault();el('vault-open').click()}}

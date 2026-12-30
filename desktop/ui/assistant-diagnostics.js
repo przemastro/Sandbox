@@ -26,16 +26,16 @@ async function inputState(item,storage){
  return JSON.stringify(result.data).length>100000?'too_large':'available'
 }
 
-export async function inspect(item,{jobs,enabled,shared,connected,storage,modelReady}){
+export async function inspect(item,{jobs,enabled,connected,storage}){
  const {profile:id,mode,repository,revision,skill}=item
  const radar=mode==='run_ai_radar'
  const checks={
   connection:connected()?'connected':'disconnected',
   profile:enabled(id,null)===null?'unknown':enabled(id)?'enabled':'disabled',
   emergencyStop:stopState(),
-  sessionConsent:radar?'not_required':shared(id)?'granted':'missing',
+  sessionConsent:'not_required',
   capacity:jobs.running(id)?'busy':'idle',
-  modelGate:radar?(modelReady?modelReady()?'available':'blocked':'unknown'):'not_required'
+  modelGate:'not_required'
  }
  if(radar)checks.input='unknown'
  if(!repository)return {...checks,repository:'not_required',revision:'not_required',approval:mode==='local'?nativeState(skill):'not_required',verification:'not_required',
@@ -49,10 +49,10 @@ export async function inspect(item,{jobs,enabled,shared,connected,storage,modelR
  checks.approval=revisionDecision(repository+'/'+skill,revision)
  checks.verification=checks.approval==='unknown'?'unknown':verifiedRevision(repository+'/'+skill,revision)?'passed':'required'
  if(checks.verification==='passed'&&checks.connection==='connected'&&checks.profile==='enabled'&&checks.emergencyStop==='clear'&&
-    checks.repository==='configured'&&checks.sessionConsent==='granted'&&checks.revision==='matched'&&checks.approval==='approved'){
+    checks.repository==='configured'&&checks.revision==='matched'&&checks.approval==='approved'){
   try{
    const state=await inputState(item,storage)
-   if(connected()&&enabled(id)&&shared(id)&&stopState()==='clear'&&
+   if(connected()&&enabled(id)&&stopState()==='clear'&&
       verifiedRevision(repository+'/'+skill,revision)&&revisionDecision(repository+'/'+skill,revision)==='approved'&&
       readConfig().some(s=>activeSource(s)&&s.name===repository&&s.kind!=='knowledge'&&s.ref===revision))checks.input=state
   }catch{checks.input='unknown'}

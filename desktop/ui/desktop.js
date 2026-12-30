@@ -17,7 +17,6 @@ const renderModel=()=>{usage.textContent=selectedModel()}
 renderModel()
 window.addEventListener('asqo-models',renderModel)
 el('model-id')?.addEventListener('change',renderModel)
-el('radar-model')?.addEventListener('change',renderModel)
 window.addEventListener('hashchange',renderModel)
 if(el('assistants'))new MutationObserver(renderModel).observe(el('assistants'),{subtree:true,attributes:true,attributeFilter:['hidden','aria-pressed']})
 usage.title='Models'

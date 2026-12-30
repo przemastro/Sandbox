@@ -30,3 +30,9 @@ function profiles(value){
  }))
 }
 module.exports.profiles=profiles
+
+const modelIds=['gpt-4.1-mini','gpt-4.1','gpt-5.4-mini','gpt-6.3-astra']
+module.exports.modelPreferences=value=>Object.fromEntries(Object.keys(profiles(null)).map(id=>{
+ const model=value?.[id]
+ return [id,modelIds.includes(model)||(id==='intelligence'&&model==='free')?model:null]
+}))

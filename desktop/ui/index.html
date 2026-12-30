@@ -84,8 +84,8 @@
  <small id="github-source-usage"></small>
 </section>
       <section id="models-panel" hidden class="shell-page model-runtime-section">
-        <header class="console-heading"><button type="button" class="secondary" id="manage-model-key">Open Vault</button></header>
-        <div class="routing-fields">
+        <header class="console-heading"><button type="button" class="secondary" hidden id="manage-model-key">Open Vault</button></header>
+        <div class="routing-fields" hidden style="display:none">
           <label class="routing-field">Provider
             <select id="model-engine"><option value="openai">OpenAI</option></select>
           </label>
@@ -104,22 +104,14 @@
           <button type="button" class="secondary" id="local-check">Test local QA</button>
           <p role="status" id="local-status"></p>
         </div>
-        <p id="routing-help"  role="status"></p>
+        <p hidden id="routing-help"  role="status"></p>
         <article class="panel">
           <h2>Assistant models</h2>
-          <p>Choose a default or pin a model per assistant. Local tasks stay local. Review the text on an assistant card before sending it to OpenAI. Paid public Radar runs use the selected model for this session only.</p>
-          <div class="limit-scroll"><table aria-label="Assistant models"><thead><tr><th>Assistant</th><th>Selection</th><th>In use</th></tr></thead><tbody id="assistant-models"></tbody></table></div>
+          <p>Choose a default or pin a model per assistant. Codex can read these preferences through MCP. The Hub never calls a model. Your active chat model is controlled by Codex.</p>
+          <div class="limit-scroll"><table aria-label="Assistant models"><thead><tr><th>Assistant</th><th>Selection</th><th>Preference</th></tr></thead><tbody id="assistant-models"></tbody></table></div>
           <p id="models-feedback" role="status"></p>
         </article>
-        <div hidden style="display:none">
-          <label for="radar-model">Resolved Radar model
-            <select id="radar-model" autocomplete="off" aria-describedby="radar-model-note">
-              <option value="free" selected>Free · No OpenAI API</option>
-              <option value="astra">GPT-6.3 Astra · OpenAI API</option>
-            </select>
-          </label>
-        </div>
-        <div id="radar-model-note" role="status" hidden></div>
+
         <details class="panel" hidden style="display:none"><summary>Preview routing · no API calls</summary>
           <label>Example input<textarea id="route-example" rows="3" maxlength="12000" placeholder="Paste an example story"></textarea></label>
           <label><input id="route-complex" type="checkbox" style="width:auto"> High skill complexity</label>
@@ -127,7 +119,7 @@
         </details>
         <form class="panel" id="budget-form">
           <h3>AI budget · USD</h3>
-          <p>Blank means unlimited. Zero pauses new requests. Alerts start at 80%. Limits and counters are local to this installation. Save limits here before using AI. Paid assistant analyses and Astra require positive limits in all three fields.</p>
+          <p>Local ledger for earlier runs. These limits do not govern Codex usage.</p>
           <div class="limit-scroll"><table aria-label="Local AI limits"><thead><tr><th scope="col">Period</th><th scope="col">Limit (USD)</th><th scope="col">Local usage</th><th scope="col">Used</th></tr></thead><tbody>
 <tr><th scope="row">Per mission</th><td><input aria-label="Per mission limit in USD" type="text" inputmode="decimal" name="mission" placeholder="No limit" maxlength="11"></td><td><small id="spent-mission"></small></td><td><progress hidden max="100" aria-label="Per mission" id="budget-mission"></progress></td></tr>
 <tr><th scope="row">Today</th><td><input aria-label="Today limit in USD" type="text" inputmode="decimal" name="daily" placeholder="No limit" maxlength="11"></td><td><small id="spent-daily"></small></td><td><progress hidden max="100" aria-label="Today" id="budget-daily"></progress></td></tr>
@@ -145,9 +137,9 @@
 <label>Lock after leaving the app<select id="vault-delay"><option value="0">Immediately</option><option value="1">1 minute</option><option value="5">5 minutes</option></select></label><div class="repo-actions"><button type="button" class="primary" id="vault-open">Unlock vault</button><button type="button" class="secondary" id="vault-device" hidden>Unlock with device</button><button type="button" class="secondary" id="vault-enrol" hidden>Enable fingerprint / screen lock</button><button type="button" class="secondary" id="vault-remove" hidden>Disable device unlock</button><button type="button" class="primary" id="vault-save" hidden>Save credentials</button><button type="button" class="secondary" id="vault-lock" hidden>Lock</button></div><p role="status" id="vault-status"></p></fieldset>
 <button type="button" class="secondary" id="manage-mission-sources">Manage public mission sources</button></div>
         </section>
-        <details class="panel" id="openai-connection"><summary>OpenAI · model requests</summary><div class="repo-settings-body credential-body">
+        <details class="panel" hidden id="openai-connection"><summary>OpenAI · model requests</summary><div class="repo-settings-body credential-body">
         <label class="routing-field">Existing OpenAI project key<input type="password" id="mission-model-key" autocomplete="off" spellcheck="false" aria-describedby="key-scope"></label>
-        <p id="key-scope">This device sends AI requests directly to OpenAI using your key. Only use a trusted device.</p>
+        <p id="key-scope">Legacy credential. The Hub does not send model requests.</p>
         </div></details>
       </section>
 

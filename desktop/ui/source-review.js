@@ -46,7 +46,9 @@ export function sourceReview(sources,workflow,removeSource,setActive){
   const local=disclosure('native','Built-in functions · fixed local handlers')
   for(const [name,id] of Object.entries(native)){
    const state=nativeState(name)
-   const row=make('div',id+' · '+name+' · '+state+' ')
+   const row=make('div')
+   row.className='native-row'
+   row.append(make('strong',id+' · '+name+' · '+state))
    function change(label,next){
     row.append(button(label,()=>{
      localStorage.setItem('asqo.native.v1.'+name,next)
@@ -63,8 +65,11 @@ export function sourceReview(sources,workflow,removeSource,setActive){
   for(const g of groups){
    const {source,sha,skills}=g;
    const bar=make('div');bar.className='repo-bar';
-   bar.append(make('strong',source.name),make('code',source.ref+' · '+(sha?.slice(0,9)||source.path||'')),button('Remove',()=>removeSource(source)));
+   bar.append(make('strong',source.name),make('code',source.ref+' · '+(sha?.slice(0,9)||source.path||'')));
    if(setActive&&source.kind!=='knowledge')bar.append(button(activeSource(source)?'Disable source':'Enable source',()=>setActive(source,!activeSource(source))))
+   const remove=button('Remove',()=>removeSource(source))
+   remove.className='remove-source'
+   bar.append(remove)
    list.append(bar);
    if(g.note){list.append(make('p',g.note));continue}
    const table=make('table'),head=table.createTHead().insertRow(),body=table.createTBody();
@@ -115,7 +120,10 @@ export function sourceReview(sources,workflow,removeSource,setActive){
     if(status==='held')action('Reject','rejected');
    }
    const group=disclosure(JSON.stringify([source.id,source.name,sha]),'Skills · '+body.rows.length)
-   group.append(body.rows.length?table:make('p',skills.length?'No matching skills':'No compatible skills'))
+   const scroll=make('div')
+   scroll.className='skills-scroll'
+   scroll.append(table)
+   group.append(body.rows.length?scroll:make('p',skills.length?'No matching skills':'No compatible skills'))
    list.append(group)
    if(g.skipped)group.append(make('small',g.skipped+' unsupported skill definitions skipped'));
   }

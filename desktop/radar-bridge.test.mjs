@@ -196,7 +196,7 @@ async function assistantSession(t){
  const {home,make,optIn}=await fixture(t)
  await optIn()
  let receive
- const state={grant:false,on:true,prepared:0}
+ const state={on:true,prepared:0}
  const energy=catalog.find(c=>c.skill==='energy-balance')
  const meta={id:energy.repository+'/'+energy.skill,revision:energy.revision,isolated:true,version:'1.0.0'}
  const storage={getItem:key=>storage[key]||null,setItem:(key,value)=>{storage[key]=value}}
@@ -206,7 +206,7 @@ async function assistantSession(t){
  const host={connected:true,onRadarCommand(fn){receive=fn},radarReply:(...args)=>hub.reply(...args)}
  const readers={}
  const jobs=manager(readers,()=>false,()=>{})
- const router=assistantHandler({jobs,enabled:()=>state.on,shared:()=>state.grant,connected:()=>true,storage,
+ const router=assistantHandler({jobs,enabled:()=>state.on,connected:()=>true,storage,
   prepare:async()=>{state.prepared++;return {skill:meta}},
   collect:async({id,name,online})=>{
    assert.deepEqual([id,name,online],['home','energy-balance',false])
@@ -254,12 +254,12 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
  for(const {skill} of reviewer){
   const diagnostic=await call('diagnose_assistant',{skill})
   assert.equal(diagnostic.profile,'reviewer')
-  assert.equal(diagnostic.checks.sessionConsent,'missing')
+  assert.equal(diagnostic.checks.sessionConsent,'not_required')
   assert.equal(diagnostic.checks.input,'unknown')
  }
  const initial=await diagnose()
  assert.equal(initial.checks.connection,'connected')
- assert.deepEqual(initial.blockers,['sessionConsent','repository','approval','verification'])
+ assert.deepEqual(initial.blockers,['repository','approval','verification'])
  assert.equal(initial.checks.input,'unknown')
  const source=ref=>JSON.stringify([{name:career.repository,kind:'skills',ref}])
  storage['qa-public-sources-v1']=source('HEAD')
@@ -270,7 +270,6 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
  storage['qa.chat.quarantine.v1']=decision('held')
  assert.equal((await diagnose()).checks.approval,'held')
  storage['qa.chat.quarantine.v1']=decision('approved')
- state.grant=true
  assert.equal((await diagnose()).checks.verification,'required')
  await verifyFixture({id:key,revision:career.revision,version:'0.1.0',isolated:true})
  storage['qa-safety-stop-v1']='stopped'
@@ -300,11 +299,10 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
 
 test('Polish requests through stdio, mailbox and renderer enforce consent, scope and result identity',{skip:!unix,timeout:60000},async t=>{
  const {call,close,jobs,state,storage,router,energy,meta}=await assistantSession(t)
- const request=request=>call('request_assistant',{request})
+ const request=request=>call('request_assistant',{request,shareResult:true})
  const result=runId=>call('get_assistant_result',{runId})
  const query='Podsumuj wyniki testów'
- assert.equal((await request(query)).status,'unavailable')
- state.grant=true
+ assert.equal((await call('request_assistant',{request:query})).status,'consent_required')
  for(const q of ['Podsumuj wyniki testów i bilans energii','Nie podsumowuj wyników testów','Sprawdź to','app-inspector','ai-research-radar','../../run.js']){
   assert.equal((await request(q)).status,'clarify')
  }
@@ -343,7 +341,7 @@ test('Polish requests through stdio, mailbox and renderer enforce consent, scope
  const career=catalog.find(c=>c.skill==='qa-market-trends')
  assert.equal(sourceAllowed('home','energy-balance',{...meta,id:career.repository+'/'+career.skill}),false)
  const forged=assistant=>router.handle({runId:randomUUID(),assistant},(_,status)=>status)
- assert.equal(await forged({profile:'career',skill:'energy-balance'}),'unavailable')
+ assert.equal(await forged({profile:'career',skill:'energy-balance',shareResult:true}),'unavailable')
  await assert.rejects(router.readers.career('energy-balance',new AbortController().signal))
  assert.equal(state.prepared,0)
  const homeRun=await balance()
@@ -385,9 +383,9 @@ test('Polish reviewer requests send only the assigned skill and profile through 
  assert.equal(await hub.start(),true)
  const {call,close}=await stdioSession(t,home)
  for(const [request,skill] of reviewerIntents){
-  const reply=await call('request_assistant',{request})
+  const reply=await call('request_assistant',{request,shareResult:true})
   assert.equal(reply.status,'unavailable')
-  assert.deepEqual(received.splice(0),[{profile:'reviewer',skill}])
+  assert.deepEqual(received.splice(0),[{profile:'reviewer',skill,shareResult:true}])
  }
  close()
 })

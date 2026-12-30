@@ -46,7 +46,8 @@ function createBridge({send,directory=defaultDirectory(),ackMs=5000,runMs=300000
    const {assistant,finish}=pending
    if(assistant.profiles===true){
     if(next!=='profiles'){finish(unavailable);return false}
-    finish({status:'profiles',profiles:require('./assistant-diagnostics.cjs').profiles(text)})
+    finish({status:'profiles',profiles:require('./assistant-diagnostics.cjs').profiles(text),
+     modelPreferences:require('./assistant-diagnostics.cjs').modelPreferences(text?.modelPreferences)})
     return true
    }
    if(Object.hasOwn(assistant,'diagnose')){

@@ -23,7 +23,7 @@ app.whenReady().then(()=>{
   s.setPermissionCheckHandler(()=>false);
   s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!allowedRequest(d,connected&&process.argv.includes("--publish-qa")?"publish":connected)}));
   const hash=readFileSync(join(__dirname,'frame.hash'),'utf8').trim();
-  const csp="default-src 'none'; script-src 'self' 'sha256-"+hash+"'; worker-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src "+(connected?"https://api.github.com https://raw.githubusercontent.com https://api.openai.com":"'none'")+"; base-uri 'none'; form-action 'none'";
+  const csp="default-src 'none'; script-src 'self' 'sha256-"+hash+"'; worker-src 'self' blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src "+(connected?"https://api.github.com https://raw.githubusercontent.com":"'none'")+"; base-uri 'none'; form-action 'none'";
   protocol.handle('qaapp',req=>{
     const file=resource(req.url);
     if(!file||req.method!=='GET')return new Response(null,{status:403});
@@ -74,20 +74,6 @@ if(process.platform==='darwin'&&!process.argv.includes('--demo')){
   throw Error('Keychain unlock unavailable')
  })
 }
-
-const {ollama}=require('./ollama.cjs')
-const localCalls=new Map()
-ipcMain.handle('local:model',async(event,op,id,input)=>{
- const frame=event.senderFrame
- if(process.argv.includes('--demo')||!frame||event.sender!==win?.webContents||frame!==event.sender.mainFrame||resource(frame.url)!=='index.html'||typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw Error('Access denied')
- if(op==='cancel'){localCalls.get(id)?.abort();return}
- if(localCalls.has(id)||localCalls.size>=3)throw Error('Local model busy')
- const controller=new AbortController()
- localCalls.set(id,controller)
- const timer=setTimeout(()=>controller.abort(),op==='list'?5000:60000)
- try{return await ollama(op,input,controller.signal)}
- finally{clearTimeout(timer);localCalls.delete(id)}
-})
 
 require('./assistant-inputs.cjs').installInputs({ipcMain,app,resource,connected,windowRef:()=>win})
 

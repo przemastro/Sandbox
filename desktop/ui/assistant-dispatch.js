@@ -1,3 +1,4 @@
+import {selected} from './models.js'
 import {inspect} from './assistant-diagnostics.js'
 import {roadmap,skillSource} from './assistant-plan.js'
 import {pins} from './skill-pins.js'
@@ -65,10 +66,10 @@ export function profileStatus(id,enabled,jobs,connected=true){
  return !connected||stop==='unknown'||enabled(id,null)===null?'Unknown':stop==='active'?'STOP':!enabled(id)?'Disabled':jobs.running(id)?'Running':'Ready'
 }
 
-export function assistantHandler({jobs,enabled,shared,connected,modelReady,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind}){
+export function assistantHandler({jobs,enabled,connected,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind}){
  const latest=new Map()
  function allowed(item,meta){
-  if(!connected()||stopped()||!enabled(item.profile)||!shared(item.profile))return false
+  if(!connected()||stopped()||!enabled(item.profile))return false
   return sourceAllowed(item.profile,item.skill,meta)
  }
  function permitted(job){
@@ -115,12 +116,13 @@ export function assistantHandler({jobs,enabled,shared,connected,modelReady,stora
    if(!assistant||typeof assistant!=='object')return deny()
    if(assistant.profiles===true&&Object.keys(assistant).length===1){
     const states=Object.fromEntries(roadmap.map(({id})=>[id,profileStatus(id,enabled,jobs,connected())]))
+    states.modelPreferences=Object.fromEntries(roadmap.map(({id})=>[id,selected(id)]))
     return reply(runId,'profiles',states)
    }
    if(Object.hasOwn(assistant,'diagnose')){
     const item=catalog.find(c=>c.skill===assistant.diagnose)
     if(!item||Object.keys(assistant).length!==1)return deny()
-    const checks=await inspect(item,{jobs,enabled,shared,connected,storage,modelReady})
+    const checks=await inspect(item,{jobs,enabled,connected,storage})
     return reply(runId,'diagnostic',checks)
    }
    if(assistant.lookup){
@@ -129,7 +131,7 @@ export function assistantHandler({jobs,enabled,shared,connected,modelReady,stora
     if(!job||!permitted(job))return deny()
     return reply(runId,job.status,job.status==='completed'?job.report:undefined)
    }
-   if(Object.keys(assistant).some(k=>!['skill','minutes','profile'].includes(k)))return deny()
+   if(assistant.shareResult!==true||Object.keys(assistant).some(k=>!['shareResult','skill','minutes','profile'].includes(k)))return deny()
    const command=resolveRequest(assistant.skill,assistant.minutes)
    const item=command&&catalog.find(c=>c.skill===command.skill)
    if(!item||assistant.skill!==item.skill||assistant.profile!==undefined&&assistant.profile!==item.profile||!allowed(item))return deny()

@@ -10,7 +10,7 @@ test('desktop controls resolve to packaged screens',()=>{
 })
 import {allowedRequest} from './policy.cjs'
 test('network profile is explicit and scoped',()=>{
- for(const [url,method,resourceType] of [['https://api.openai.com/v1/chat/completions','POST','xhr'],['https://api.github.com/repos/a/b','GET','xhr']]){
+ for(const [url,method,resourceType] of [['https://api.github.com/repos/a/b','GET','xhr']]){
   assert.equal(allowedRequest({url,method,resourceType},false),false)
   assert.equal(allowedRequest({url,method,resourceType},true),true)
  }
@@ -387,4 +387,15 @@ test('repository lists start closed and only the selected list stays open on ref
  events.hashchange()
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(groups().map(n=>n.open),[false,true,false])
+})
+
+test('Sources aligns optional source controls with the toolbar and isolates wide tables',()=>{
+ const css=readAsset('ui/desktop.css','utf8')
+ const view=readAsset('ui/source-review.js','utf8')
+ assert.match(css,/\.repo-bar \.remove-source\s*\{grid-column:-2/)
+ assert.match(css,/\.repo-bar[^{}]*\{[^{}]*repeat\(2,var\(--command-width\)\)/)
+ assert.match(css,/\.repo-bar[^{}]*:is\(input,select,button\)[^{]*\{[^{}]*height:var\(--control-height\)/)
+ assert.match(css,/@media\(max-width:900px\)[\s\S]*#sr-search\{grid-column:1\/-1\}/)
+ assert.match(view,/remove.className='remove-source'\s+bar.append\(remove\)/)
+ assert.match(view,/scroll.className='skills-scroll'\s+scroll.append\(table\)/)
 })
