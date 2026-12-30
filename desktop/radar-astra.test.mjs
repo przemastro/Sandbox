@@ -81,3 +81,11 @@ test('model controls update QA and Radar independently and restore overrides',t=
  assert.equal(selected('qa'),model)
  assert.equal(selected('intelligence'),'free')
 })
+
+import {configuredModel} from './ui/agent-runtime.js'
+test('a stale saved model override cannot silently become a billable default',()=>{
+ const storage={getItem:()=>JSON.stringify({base:'gpt-4.1-mini',choices:{career:'unavailable',builder:'inherit'}})}
+ assert.equal(configuredModel('career',storage,'gpt-4.1-mini'),null)
+ assert.equal(configuredModel('builder',storage,'gpt-4.1-mini'),'gpt-4.1-mini')
+ assert.equal(configuredModel('builder',storage,'gpt-4.1'),null)
+})

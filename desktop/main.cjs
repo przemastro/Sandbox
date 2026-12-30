@@ -78,3 +78,5 @@ if(process.platform==='darwin'&&!process.argv.includes('--demo')){
 require('./assistant-inputs.cjs').installInputs({ipcMain,app,resource,connected,windowRef:()=>win})
 
 require('./radar-bridge.cjs').installRadar({ipcMain,app,resource,connected,windowRef:()=>win})
+
+require('./agent-provider.cjs').install({ipcMain,resource,connected,windowRef:()=>win})

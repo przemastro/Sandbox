@@ -156,7 +156,7 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  }})
  assert.equal(await hub.start(),true)
  const {rpc,call:command,close}=await stdioSession(t,home)
- assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result'])
+ assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result','delegate_agent','agent_status','answer_agent'])
  const started=await command('run_ai_radar')
  assert.equal(started.status,'running')
  const args={runId:started.runId}
@@ -192,7 +192,7 @@ async function verifyFixture(meta){
 import {assistantHandler,catalog,resolveRequest} from './ui/assistant-dispatch.js'
 
 // Give diagnostics and execution independent client sessions and mailbox state.
-async function assistantSession(t){
+async function assistantSession(t,options={}){
  const {home,make,optIn}=await fixture(t)
  await optIn()
  let receive
@@ -211,7 +211,7 @@ async function assistantSession(t){
   collect:async({id,name,online})=>{
    assert.deepEqual([id,name,online],['home','energy-balance',false])
    return {state:'completed',text:'Synthetic balance 2 kWh'}
-  }})
+  },...options})
  Object.assign(readers,router.readers)
  listenForRadar(host,null,{assistant:router.handle,enabled:()=>false})
  assert.equal(await hub.start(),true)
@@ -428,4 +428,193 @@ test('Polish intents select fixed capabilities across profiles',()=>{
   ['Pokaż notowania Nasdaq','market-brief'],['Przypomnij o przerwie za 30 minut','activity-reminder']
  ])assert.equal(resolveRequest(text)?.skill,skill)
  assert.equal(resolveRequest('Przypomnij o przerwie za 1 minutę'),null)
+})
+
+import {provider} from './agent-provider.cjs'
+import {scenarios} from './ui/delegation.js'
+const model='gpt-4.1-mini'
+const grants={sendData:true,allowCost:true,shareResult:true}
+const goal='Przeanalizuj kierunek zmian ofert QA na Just Join IT za 7 i 14 dni.'
+const agentArgs=()=>({profile:'career',goal,context:'Polska, Testing',skills:['qa-it-report'],model,maxCalls:4,requestId:randomUUID(),...grants})
+async function modelSession(t){
+ const item=catalog.find(c=>c.skill==='qa-it-report')
+ const meta={id:item.repository+'/'+item.skill,revision:item.revision,isolated:true,version:'0.2.0'}
+ const calls=[],prompts=[],actions=[],held=[],settled=[]
+ const runtime={session:()=>true,key:()=> 'synthetic',model:()=>model,webReady:()=>true,
+  async reserve(id){held.push(id);return id},async settle(id){settled.push(id)},
+  async invoke(params,signal){
+   return provider(params,signal,async(url,options)=>{
+    calls.push(url)
+    assert.equal(options.redirect,'error')
+    if(options.method==='GET'){
+     assert.equal(url,'https://api.openai.com/v1/models/'+model)
+     return Response.json({id:model})
+    }
+    assert.equal(url,'https://api.openai.com/v1/responses')
+    const body=JSON.parse(options.body)
+    assert.equal(body.store,false)
+    assert.equal(body.model,model)
+    assert.equal(body.text.format.strict,true)
+    prompts.push(JSON.parse(body.input))
+    return Response.json({model,status:'completed',usage:{input_tokens:50,output_tokens:20},
+     output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(actions.shift())}]}]})
+   })
+  },
+  async hostInput(op,scope){
+   assert.equal(op,'career-read')
+   assert.deepEqual(scope,{profile:'career',skill:'qa-it-report',capability:'public-job-counters'})
+   return {data:{samples:[{date:'2026-01-01',jj:{qa:99,it:700}},{date:'2026-01-08',jj:{qa:100,it:800}}],archive:[{week:'2026-01-1',qa:101}]}}
+  }}
+ const session=await assistantSession(t,{agentRuntime:runtime,prepare:async(id,name)=>{
+  assert.deepEqual([id,name],['career','qa-it-report'])
+  return {skill:meta,run:async data=>JSON.stringify({rows:data.samples})}
+ }})
+ session.storage['qa-public-sources-v1']=JSON.stringify([{name:item.repository,kind:'skills',ref:item.revision}])
+ session.storage['qa.chat.quarantine.v1']=JSON.stringify([[meta.id,{status:'approved',revision:JSON.stringify([meta.id,meta.revision,meta.version,true])}]])
+ await verifyFixture(meta)
+ const poll=async runId=>{
+  for(let i=0;i<5;i++){
+   const result=await session.call('agent_status',{runId})
+   if(result.status!=='running')return result
+   await delay(50)
+  }
+  throw Error('Timed out')
+ }
+ return {...session,poll,runtime,calls,actions,prompts,held,settled}
+}
+test('model delegation via MCP stdio, scoped selection, question and same-run resumption',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,actions,prompts,held,settled,storage,jobs}=await modelSession(t)
+ actions.push({action:'use',skill:'qa-it-report',text:''},{action:'ask',skill:'',text:'Ile ofert wygaśnie i ile przybędzie?'},{action:'finish',skill:'',text:'Warunkowo spadek po tygodniu i wzrost po dwóch.'})
+ const args=agentArgs()
+ const start=await call('delegate_agent',args)
+ assert.equal(start.status,'running')
+ const {runId}=start
+ const q=await poll(runId)
+ assert.equal(q.status,'question')
+ assert.equal(q.runId,runId)
+ assert.equal(prompts[0].goal,goal)
+ assert.deepEqual(prompts[0].tools.map(t=>t.id),['qa-it-report'])
+ assert.equal(prompts[1].events[0].evidence.weekly.length,1)
+ assert.equal(prompts[1].scenarios[0].count,null)
+ const answer={...grants,runId,questionId:q.questionId,answer:'Użyj tych wartości.',flows:{asOf:'2026-01-08',expires7:5,expires14:10,incoming7:0,incoming14:16}}
+ assert.equal((await call('answer_agent',{...answer,allowCost:false})).reason,'consent_required')
+ assert.equal((await call('answer_agent',answer)).status,'running')
+ const done=await poll(runId)
+ assert.equal(done.status,'completed')
+ assert.match(done.report,/95.*106/)
+ assert.equal(prompts[2].events.at(-1).answer,answer.answer)
+ assert.deepEqual(held,[runId,runId,runId])
+ assert.deepEqual(held,settled)
+ assert.equal((await call('answer_agent',answer)).reason,'invalid_request')
+ assert.equal((await call('delegate_agent',args)).reason,'duplicate')
+ assert.equal(jobs.history()[0].task,'agent')
+ assert.doesNotMatch(JSON.stringify(jobs.history()),/Testing|Polska/)
+ storage['qa.chat.quarantine.v1']='[]'
+ assert.equal((await poll(runId)).reason,'source_denied')
+ close()
+})
+test('model MCP denies cross-profile tools, silent substitution, absent consent, over-budget and fabricated conclusions',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,runtime,calls,actions,prompts}=await modelSession(t)
+ const start=extra=>call('delegate_agent',{...agentArgs(),...extra})
+ assert.equal((await start({sendData:false})).reason,'consent_required')
+ assert.equal((await start({shareResult:false})).reason,'consent_required')
+ assert.equal((await start({profile:'home'})).reason,'unsupported_profile')
+ assert.equal((await start({model:'gpt-4.1'})).reason,'model_changed')
+ runtime.session=()=>false
+ assert.equal((await start()).reason,'session_disabled')
+ runtime.session=()=>true
+ assert.equal(calls.length,0)
+ actions.push({action:'use',skill:'energy-balance',text:''})
+ assert.equal((await poll((await start()).runId)).reason,'invalid_action')
+ actions.push({action:'use',skill:'qa-it-report',text:''},{action:'finish',skill:'',text:'Zmyślony wzrost.'})
+ const limited=await poll((await start()).runId)
+ assert.equal(limited.status,'limited')
+ assert.doesNotMatch(limited.report,/Zmyślony/)
+ runtime.reserve=async()=>{throw Error()}
+ assert.equal((await poll((await start()).runId)).reason,'budget')
+ assert.equal(prompts.length,3)
+ runtime.invoke=async()=>({error:'provider_denied'})
+ assert.equal((await poll((await start()).runId)).reason,'provider_denied')
+ close()
+})
+test('absent observations, mismatched dates and contradictory expirations never become zero',()=>{
+ const row={date:'2026-01-01',jj:{qa:10}}
+ for(const f of [undefined,{asOf:'2025-12-31',incoming7:0,expires7:0},{asOf:row.date,expires7:11,incoming7:0}])
+  assert.equal(scenarios(row,f)[0].count,null)
+})
+
+test('agent session can revoke a waiting question and forbids unapproved refresh',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,actions,runtime,prompts,jobs}=await modelSession(t)
+ const start=()=>call('delegate_agent',agentArgs())
+ actions.push({action:'refresh',skill:'qa-it-report',text:''})
+ assert.equal((await poll((await start()).runId)).reason,'invalid_action')
+ actions.push({action:'ask',skill:'',text:'Jaka data?'})
+ const q=await poll((await start()).runId)
+ assert.equal(q.status,'question')
+ assert.equal(jobs.running('career'),true)
+ assert.equal((await call('agent_status',{runId:q.runId,cancel:true})).reason,'cancelled')
+ await delay(25)
+ assert.equal(jobs.running('career'),false)
+ assert.equal((await call('answer_agent',{...grants,runId:q.runId,questionId:q.questionId,answer:'dzisiaj'})).reason,'invalid_request')
+ runtime.key=()=>''
+ assert.equal((await start()).reason,'vault_locked')
+ assert.equal(prompts.length,2)
+ close()
+})
+test('provider rejects unknown models, API denial and unexpected substitution without a fallback',async()=>{
+ const signal=new AbortController().signal
+ const params={model,key:'mock',input:{tools:[{id:'qa-it-report'}]}}
+ let attempts=0
+ const call=async(status,value)=>{attempts++;return Response.json(value,{status})}
+ assert.equal((await provider({...params,model:'other'},signal,()=>call(200,{}))).error,'model_unavailable')
+ assert.equal(attempts,0)
+ for(const [code,reason] of [[401,'provider_denied'],[403,'provider_denied'],[404,'model_unavailable'],[429,'rate_limit'],[500,'provider_error']]){
+  assert.equal((await provider(params,signal,()=>call(code,{}))).error,reason)
+ }
+ assert.equal((await provider(params,signal,()=>call(200,{model:'gpt-4.1'}))).error,'model_unavailable')
+ assert.equal(attempts,6)
+})
+
+test('same delegation engine runs the Home skill chosen by the model and blocks after session revocation',{skip:!unix,timeout:60000},async t=>{
+ let granted=true
+ const seen=[]
+ const rt={session:()=>granted,key:()=> 'fixture-key',model:()=>model,
+  async reserve(){return {}},async settle(){},
+  async invoke({input}){
+   if(!input)return {ok:true}
+   seen.push(structuredClone(input))
+   return {decision:input.events.length?{action:'finish',skill:'',text:'Bilans energii wynosi 2 kWh.'}:{action:'use',skill:'energy-balance',text:''}}
+  }}
+ const {call,close,storage,energy,meta,state,router}=await assistantSession(t,{agentRuntime:rt})
+ storage['qa-public-sources-v1']=JSON.stringify([{name:energy.repository,kind:'skills',ref:energy.revision}])
+ storage['qa.chat.quarantine.v1']=JSON.stringify([[meta.id,{status:'approved',revision:JSON.stringify([meta.id,meta.revision,meta.version,true])}]])
+ await verifyFixture(meta)
+ const {runId}=await call('delegate_agent',{...agentArgs(),goal:'Porównaj produkcję i zużycie energii',context:'Próbka',profile:'home',skills:['energy-balance']})
+ const result=await call('agent_status',{runId})
+ assert.equal(result.status,'completed')
+ assert.equal(state.prepared,1)
+ assert.equal(seen[1].events[0].evidence,'Synthetic balance 2 kWh')
+ granted=false
+ router.revoke()
+ assert.equal((await call('agent_status',{runId})).reason,'revoked')
+ close()
+})
+test('model-selected authorized adapter and single seven-day horizon with real zeros',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,actions,runtime,prompts}=await modelSession(t)
+ const read=runtime.hostInput
+ let reads=0
+ runtime.hostInput=async(op,scope)=>{
+  assert.equal(op,'career-refresh')
+  reads++
+  return read('career-read',scope)
+ }
+ actions.push({action:'refresh',skill:'qa-it-report',text:''},{action:'finish',skill:'',text:'Bez zmiany w tym scenariuszu.'})
+ const a=await call('delegate_agent',{...agentArgs(),goal:'Policz scenariusz na 7 dni',refresh:true,flows:{asOf:'2026-01-08',expires7:0,incoming7:0}})
+ const result=await poll(a.runId)
+ assert.equal(result.status,'completed')
+ assert.equal(reads,1)
+ assert.equal(prompts[1].events[0].evidence.changes[0].change,1)
+ assert.equal(prompts[1].events[0].evidence.changes[1].change,null)
+ assert.deepEqual(prompts[1].scenarios,[{days:7,expires:0,incoming:0,count:100}])
+ close()
 })

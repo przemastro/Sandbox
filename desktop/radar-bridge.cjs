@@ -44,6 +44,12 @@ function createBridge({send,directory=defaultDirectory(),ackMs=5000,runMs=300000
   if(pending){
    if(closing||!await registered(directory)||closing||requests.get(id)!==pending)return false
    const {assistant,finish}=pending
+   if(assistant.agent){
+    if(next!=='agent'){finish(unavailable);return false}
+    const {view}=await import('./ui/agent-contract.js')
+    finish(view(text))
+    return true
+   }
    if(assistant.profiles===true){
     if(next!=='profiles'){finish(unavailable);return false}
     finish({status:'profiles',profiles:require('./assistant-diagnostics.cjs').profiles(text),

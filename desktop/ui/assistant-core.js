@@ -18,7 +18,7 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
   const saved=JSON.parse(options.storage?.getItem(historyKey)||'[]')
   if(Array.isArray(saved))for(const j of saved.slice(-1000)){
    if(j && j.profile!=='health' && typeof j.id==='string' && j.id.length<=64 && Object.hasOwn(profiles,j.profile)
-    && profiles[j.profile].includes(j.task) && terminal.includes(j.status)
+    && (profiles[j.profile].includes(j.task)||j.task==='agent') && terminal.includes(j.status)
     && Number.isFinite(j.priority) && Number.isFinite(j.createdAt)
     && (j.startedAt===null||Number.isFinite(j.startedAt)) && Number.isFinite(j.finishedAt))history.push(snapshot(j))
   }
@@ -93,8 +93,12 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
   if(typeof execute!=='function'||id==='health'||!roadmap.some(a=>a.id===id&&a.skills.includes(task))||task==='app-inspector')throw Error('Unsupported routine')
   return enqueue(id,task,enabled,-1,execute,true)
  }
- async function enqueue(id,task,enabled,priority,execute,routine=false){
-  authorize(id,task,enabled,halted())
+ function agent(id,execute){
+  if(typeof execute!=='function'||!Object.hasOwn(profiles,id)||id==='health'||halted())throw Error('Denied')
+  return enqueue(id,'agent',true,0,execute,false,true)
+ }
+ async function enqueue(id,task,enabled,priority,execute,routine=false,delegated=false){
+  if(!delegated)authorize(id,task,enabled,halted())
   if(jobs.has(id)||(!execute&&(['map','plan','custom'].includes(task)||typeof readers[id]!=='function'))||!Number.isFinite(priority))throw Error('Task unavailable.')
   const order=++sequence
   let resolve
@@ -105,7 +109,7 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
   pump()
   return done
  }
- return {start,mission,routine,stop,running:id=>jobs.has(id),tasks:()=>[...jobs.values()].map(snapshot),history:()=>history.map(j=>({...j}))}
+ return {start,mission,routine,agent,stop,running:id=>jobs.has(id),tasks:()=>[...jobs.values()].map(snapshot),history:()=>history.map(j=>({...j}))}
 }
 export function auditSummary(rows,task){
  const denied=rows.filter(r=>r.decision==='DENY')

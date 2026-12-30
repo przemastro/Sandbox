@@ -107,8 +107,9 @@
         <p hidden id="routing-help"  role="status"></p>
         <article class="panel">
           <h2>Assistant models</h2>
-          <p>Choose a default or pin a model per assistant. Codex can read these preferences through MCP. The Hub never calls a model. Your active chat model is controlled by Codex.</p>
+          <p>Choose a default or pin a model per assistant. Codex can read these preferences through MCP. Model delegation uses the selected OpenAI API model and the Vault key. Legacy local tasks remain local. Your active chat model is controlled by Codex.</p>
           <div class="limit-scroll"><table aria-label="Assistant models"><thead><tr><th>Assistant</th><th>Selection</th><th>Preference</th></tr></thead><tbody id="assistant-models"></tbody></table></div>
+          <label><input id="agent-session" type="checkbox" autocomplete="off"> Allow delegated OpenAI calls this session with separate user consent per job. Goals, answers and approved tool evidence leave this device. Uncheck to stop and revoke access.</label>
           <p id="models-feedback" role="status"></p>
         </article>
 
@@ -119,7 +120,7 @@
         </details>
         <form class="panel" id="budget-form">
           <h3>AI budget · USD</h3>
-          <p>Local ledger for earlier runs. These limits do not govern Codex usage.</p>
+          <p>Delegated jobs require positive mission, daily and monthly limits. Estimated costs use local rates. These limits do not govern Codex usage.</p>
           <div class="limit-scroll"><table aria-label="Local AI limits"><thead><tr><th scope="col">Period</th><th scope="col">Limit (USD)</th><th scope="col">Local usage</th><th scope="col">Used</th></tr></thead><tbody>
 <tr><th scope="row">Per mission</th><td><input aria-label="Per mission limit in USD" type="text" inputmode="decimal" name="mission" placeholder="No limit" maxlength="11"></td><td><small id="spent-mission"></small></td><td><progress hidden max="100" aria-label="Per mission" id="budget-mission"></progress></td></tr>
 <tr><th scope="row">Today</th><td><input aria-label="Today limit in USD" type="text" inputmode="decimal" name="daily" placeholder="No limit" maxlength="11"></td><td><small id="spent-daily"></small></td><td><progress hidden max="100" aria-label="Today" id="budget-daily"></progress></td></tr>
@@ -139,7 +140,7 @@
         </section>
         <details class="panel" hidden id="openai-connection"><summary>OpenAI · model requests</summary><div class="repo-settings-body credential-body">
         <label class="routing-field">Existing OpenAI project key<input type="password" id="mission-model-key" autocomplete="off" spellcheck="false" aria-describedby="key-scope"></label>
-        <p id="key-scope">Legacy credential. The Hub does not send model requests.</p>
+        <p id="key-scope">Required for consented OpenAI delegation.</p>
         </div></details>
       </section>
 

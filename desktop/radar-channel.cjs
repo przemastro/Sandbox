@@ -70,7 +70,7 @@ async function listen(root,dispatch){
  const handling=new Set()
  async function accept(name){
   const request=join(root,name),answer=join(root,name.replace(/^(request|assistant)-/,'answer-'))
-  const data=await metadata(request)
+  const data=await metadata(request,name.startsWith('assistant-')?32768:1024)
   if(!data)return
   if(!Number.isSafeInteger(data.expires)||data.expires<=Date.now()||data.expires>Date.now()+8500||data.session!==session){
    await fs.unlink(request).catch(()=>{})

@@ -1,3 +1,4 @@
+import {delegation} from './delegation.js'
 import {webReady} from './web-adapter.js'
 import {selected} from './models.js'
 import {inspect} from './assistant-diagnostics.js'
@@ -71,7 +72,7 @@ export function profileStatus(id,enabled,jobs,connected=true){
  return !connected||stop==='unknown'||enabled(id,null)===null?'Unknown':stop==='active'?'STOP':!enabled(id)?'Disabled':jobs.running(id)?'Running':'Ready'
 }
 
-export function assistantHandler({jobs,enabled,connected,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind}){
+export function assistantHandler({jobs,enabled,connected,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind,agentRuntime}){
  const latest=new Map()
  function allowed(item,meta){
   if(!connected()||stopped()||!enabled(item.profile))return false
@@ -109,7 +110,9 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   job.report=text
   return text
  }]))
+ const agents=delegation({catalog,jobs,enabled,connected,allowed,prepare,collect,rt:agentRuntime})
  function revoke(skill){
+  agents.revoke(skill)
   for(const [id,job] of latest)if(job.item.skill===skill||!permitted(job)){
    latest.delete(id)
    if(job.status==='running')jobs.stop(id)
@@ -119,6 +122,7 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   const deny=()=>reply(runId,'unavailable')
   try{
    if(!assistant||typeof assistant!=='object')return deny()
+   if(assistant.agent&&Object.keys(assistant).length===1)return await agents.handle(runId,assistant.agent,reply)
    if(assistant.profiles===true&&Object.keys(assistant).length===1){
     const states=Object.fromEntries(roadmap.map(({id})=>[id,profileStatus(id,enabled,jobs,connected())]))
     states.modelPreferences=Object.fromEntries(roadmap.map(({id})=>[id,selected(id)]))

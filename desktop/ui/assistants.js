@@ -16,7 +16,7 @@ function enabled(id,unknown=false){
 }
 const names=Object.fromEntries(roadmap.map(item=>[item.id,item.name]))
 const radarTask='ai-research-radar'
-const tasks={...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'QA plan',custom:'QA workflow',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
+const tasks={agent:'Model delegation',...titles,[radarTask]:'AI Radar',map:'App Inspector · Map an application',plan:'QA plan',custom:'QA workflow',summary:'Summarize QA runs',audit:'Summarize the audit log',denied:'Review denied actions',watch:'Monitor every 15 seconds'}
 // Only metadata survives a restart.
 function activity(jobs,id){
  return [...jobs.tasks(),...jobs.history().reverse()].filter(job=>job.profile===id)
@@ -108,8 +108,13 @@ export function installManager(){
  readers.intelligence=(task,signal)=>task===radarTask?radarReader(task,signal):assistant.readers.intelligence(task,signal)
  function revoke(){
   assistant.revoke()
-  for(const job of jobs.tasks())if(!sourceAllowed(job.profile,job.task))jobs.stop(job.profile)
+  for(const job of jobs.tasks())if(job.task!=='agent'&&!sourceAllowed(job.profile,job.task))jobs.stop(job.profile)
  }
+ el('agent-session').checked=false
+ el('agent-session').addEventListener('change',revoke)
+ el('app-key').addEventListener('vaultchange',revoke)
+ el('mission-model-key').addEventListener('input',revoke)
+ el('assistant-models').addEventListener('change',revoke)
  for(const event of ['mission-sources-changed','skill-decisions-changed','storage'])window.addEventListener(event,revoke)
  let last=''
  function render(){

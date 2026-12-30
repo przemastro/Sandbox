@@ -43,7 +43,7 @@ export function reserve(row,mission,body){
  (row.usage??=[]).push(hold);return hold;
 }
 function reserveBudget(mission,body){return update('ledger',row=>reserve(row,mission,body))}
-function settleBudget(hold,usage){
+export function settleBudget(hold,usage){
  if(!usage||![usage.prompt_tokens,usage.completion_tokens].every(n=>Number.isSafeInteger(n)&&n>=0))return;
  return update('ledger',row=>{
   const item=row.usage.find(v=>v.id===hold.id);

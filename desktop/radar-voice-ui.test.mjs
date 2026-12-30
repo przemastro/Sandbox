@@ -135,7 +135,7 @@ test('voice starts the real free manager queue without opening the Radar tile or
   addEventListener(){}
   setAttribute(){}
  }
- for(const id of ['assistants','qa-stop-all','radar-model','radar-model-note','app-key'])new Element().id=id
+ for(const id of ['assistants','qa-stop-all','radar-model','radar-model-note','app-key','agent-session','mission-model-key','assistant-models'])new Element().id=id
  const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10)
  const host={
   connected:true,
