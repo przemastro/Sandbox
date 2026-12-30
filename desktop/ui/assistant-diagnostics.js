@@ -40,11 +40,11 @@ export async function inspect(item,{jobs,enabled,connected,storage}){
   modelGate:'not_required'
  }
  if(skill==='qa-it-report'){
-  checks.webAdapter=checks.webInstallation=checks.lastJustJoin=checks.lastPracuj='unknown'
+  checks.webAdapter=checks.webInstallation=checks.lastJustJoin='unknown'
   try{
    const web=await webStatus()
    if(web)Object.assign(checks,{webAdapter:web.enabled?'enabled':'disabled',webInstallation:web.availability,
-    lastJustJoin:web.jj,lastPracuj:web.pracuj})
+    lastJustJoin:web.jj})
   }catch{}
  }
  if(radar)checks.input='unknown'

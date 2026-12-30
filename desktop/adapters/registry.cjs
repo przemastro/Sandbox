@@ -20,7 +20,7 @@ const providers=[{
 function registry(dir,connected,implementations=providers){
  const entries=implementations.map(provider=>{
   const file=join(dir,'adapter-'+provider.id+'.json')
-  let enabled=false,epoch=new AbortController(),last={jj:'unknown',pracuj:'unknown'}
+  let enabled=false,epoch=new AbortController(),last={jj:'unknown'}
   try{enabled=JSON.parse(fs.readFileSync(file,'utf8')).enabled===true}catch{}
   const describe=()=>({id:provider.id,capability:provider.capability,enabled,connected,
    availability:provider.probe(),...last})
@@ -40,7 +40,7 @@ function registry(dir,connected,implementations=providers){
    scope.throwIfAborted()
    return {signal:scope,async run(){
     scope.throwIfAborted()
-    const result={jj:'unknown',pracuj:'unknown'}
+    const result={jj:'unknown'}
     last=result
     const data=await provider.run(scope,(site,state)=>{
      if(!scope.aborted&&Object.hasOwn(result,site))result[site]=state

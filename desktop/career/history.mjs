@@ -26,24 +26,27 @@ export async function prepare(file=historyFile,online=true,signal,get,day=today(
   const original=await load(file)
   const data=original===null?{samples:[]}:JSON.parse(original)
   const last=data.samples.at(-1)
+  const valid=j=>Number.isSafeInteger(j?.it)&&j.it>0&&j.it<=1e8&&Number.isSafeInteger(j.qa)&&j.qa>=0&&j.qa<=j.it
+  const prior=data.samples.findLast(s=>valid(s.jj))
   if(last?.date>day)throw Error('Future date in history')
   let warning='',changed=false
-  if(online&&!(last?.date===day&&last.jj&&last.pracuj)){
+  if(online&&!(last?.date===day&&valid(last.jj))){
     try{
       const row=await get(signal)
-      if(row.date!==day||!row.jj||!row.pracuj)throw Error('Incomplete collection')
-      if(last?.date===day)Object.assign(last,row)
-      else data.samples.push(row)
-      if(data.forecast)data.forecast=data.forecast.filter(x=>x.date>day)
+      if(row.date!==day||!valid(row.jj))throw Error('Incomplete collection')
+      const jj={it:row.jj.it,qa:row.jj.qa}
+      if(last?.date===day)last.jj=jj
+      else data.samples.push({date:day,jj})
       changed=true
     }catch(error){
       signal?.throwIfAborted()
-      if(!last)throw error
-      warning='Nie udało się odświeżyć obu portali. Raport z zapisanych danych z dnia '+last.date+'.'
+      if(!prior)throw error
+      warning='Nie udało się odświeżyć Just Join IT. Raport z zapisanych danych z dnia '+prior.date+'.'
     }
   }
-  if(!data.samples.length)throw Error('No observations')
-  return {data,warning,async commit(){
+  const samples=data.samples.filter(s=>valid(s.jj)).map(({date,jj})=>({date,jj:{it:jj.it,qa:jj.qa}}))
+  if(!samples.length)throw Error('No Just Join IT observations')
+  return {data:{samples:samples.slice(-380)},warning,async commit(){
     if(!changed)return
     await mkdir(dirname(file),{recursive:true,mode:0o700})
     const lock=file+'.lock'

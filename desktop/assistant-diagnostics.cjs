@@ -14,7 +14,7 @@ const states={
  modelGate:['available','blocked','not_required']
 }
 const site=['ok','http_401','http_403','http_429','http_error','unexpected_url','timeout','network_error','invalid_counters']
-const web={webAdapter:['enabled','disabled'],webInstallation:['ready','playwright_missing','chromium_missing'],lastJustJoin:site,lastPracuj:site}
+const web={webAdapter:['enabled','disabled'],webInstallation:['ready','playwright_missing','chromium_missing'],lastJustJoin:site}
 function sanitize(value){
  const checks={}
  for(const [key,allowed] of Object.entries(states)){

@@ -1,7 +1,7 @@
 import {prepare,historyFile,reportFile,save} from './history.mjs'
-import {render} from './report.mjs'
+import {render,summary} from './report.mjs'
 
-// Only fixed host paths and two fixed public pages. No caller-supplied URLs or HTML.
+// Only fixed host paths and one fixed public page. No caller-supplied URLs or HTML.
 export function careerHost(file=historyFile,out=reportFile,get){
   const pending=new Map()
   return async function handle(op,id,signal){
@@ -13,17 +13,17 @@ export function careerHost(file=historyFile,out=reportFile,get){
       pending.set(ticket,draft)
       setTimeout(()=>pending.delete(ticket),60000).unref()
       // Keep the full history on disk and bound the isolated worker response.
-      const data={...draft.data,samples:draft.data.samples.slice(-380)}
+      const data=structuredClone(draft.data)
       return {data,ticket,warning:draft.warning}
     }
     const draft=pending.get(id?.ticket)
     if(op!=='career-save'||!draft||typeof id.output!=='string'||id.output.length>128000)throw Error('Invalid report')
     pending.delete(id.ticket)
-    const result=JSON.parse(id.output,(key,value)=>{
+    const output=JSON.parse(id.output,(key,value)=>{
       if(typeof value==='string'&&/[<>&"']/.test(value))throw Error('Unexpected markup')
       return value
     })
-    if(result.rows.at(-1).date!==draft.data.samples.at(-1).date)throw Error('Wrong report date')
+    const result=summary(output.rows,draft.data.samples)
     if(draft.warning)result.notes.unshift(draft.warning)
     const html=render(result)
     signal.throwIfAborted()

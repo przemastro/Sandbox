@@ -22,7 +22,7 @@ export function installWebAdapter(){
    current=item
    button.textContent=item.enabled?'Disable':'Enable'
    status.textContent=(item.enabled?'Enabled':'Disabled')+' · '+(item.connected?'Connected':'Offline')
-   detail.textContent='Installation: '+item.availability.replaceAll('_',' ')+'. Last check this session · Just Join IT: '+item.jj+' · Pracuj.pl: '+item.pracuj
+   detail.textContent='Installation: '+item.availability.replaceAll('_',' ')+'. Last check this session · Just Join IT: '+item.jj
    button.disabled=false
    if(change&&!item.enabled)window.dispatchEvent(new Event('web-disabled'))
   }catch{

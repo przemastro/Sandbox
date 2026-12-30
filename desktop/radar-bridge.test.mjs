@@ -248,19 +248,19 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
   return snapshot
  }}
  t.after(()=>delete globalThis.desktopHost)
- const web={capability:'public-job-counters',enabled:false,connected:true,availability:'ready',jj:'ok',pracuj:'http_403'}
+ const web={capability:'public-job-counters',enabled:false,connected:true,availability:'ready',jj:'ok'}
  globalThis.desktopHost.adapters=async()=>[web]
  const reportStatus=()=>call('diagnose_assistant',{skill:'qa-it-report'})
  const off=await reportStatus()
  assert.ok(off.blockers.includes('webAdapter'))
- assert.equal(off.checks.lastPracuj,'http_403')
+ assert.ok(!Object.hasOwn(off.checks,'lastPracuj'))
  assert.equal(off.checks.lastJustJoin,'ok')
  web.enabled=true
  web.availability='chromium_missing'
- web.pracuj='private/path'
+ web.jj='private/path'
  const missing=await reportStatus()
  assert.ok(missing.blockers.includes('webInstallation'))
- assert.equal(missing.checks.lastPracuj,'unknown')
+ assert.equal(missing.checks.lastJustJoin,'unknown')
  assert.doesNotMatch(JSON.stringify(missing),/private/)
  const profiles=async()=> (await call('list_assistant_profiles')).profiles
  const readyProfiles=await profiles()

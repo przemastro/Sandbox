@@ -8,7 +8,7 @@ import {roadmap} from './assistant-plan.js'
 import {reviewedOutputs} from './skill-checks.js'
 
 export const feedsFor=(id,name)=>{
- if(id==='career'&&name==='qa-it-report')return ['Just Join IT','IT Pracuj.pl']
+ if(id==='career'&&name==='qa-it-report')return ['Just Join IT']
  if(id==='career')return ['jobs']
  if(id!=='intelligence')return []
  return ['market-brief','market-monitor'].includes(name)?['market']:name==='research-monitor'?['papers']:['news','papers']
