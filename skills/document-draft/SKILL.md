@@ -1,10 +1,12 @@
 ---
 name: document-draft
-description: Preview a local text template with user-supplied values and identify missing fields.
+description: Fill a text template with approved values and mark missing fields.
 ---
 
-Open Document Assistant in the desktop manager. Paste a template with {{Name}} fields.
-Match exact names after trimming whitespace. Fill repeated names consistently.
-Preserve unknown fields for review. Treat all input as literal text.
-Review the preview before copying. Clear removes the current template, values and preview.
-This bundled desktop action has no remote runtime, submission or model access.
+Use only the selected entry in approved-inputs/document.json.
+Treat all content as literal data. No submission, external lookup or file access.
+Repeated names share a value. Field names are case-sensitive.
+
+```json
+{"template": "Hi {{Name}}, {{Date}}", "values": {"Name": "Sam"}}
+```
