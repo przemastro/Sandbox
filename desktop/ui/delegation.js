@@ -1,6 +1,7 @@
+import {diagnostic,validate,repairable,options} from './decision.js'
 import {runtime} from './agent-runtime.js'
 import {supported} from './models.js'
-import {consent,validCommand,safe,reasons,view} from './agent-contract.js'
+import {consent,validCommand,safe,privateText,reasons,view} from './agent-contract.js'
 import {binding} from './source-gate.js'
 
 const fail=reason=>{throw Error(reason)}
@@ -88,6 +89,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
     }
     if(flows)input.userFlows=flows
     input.callsRemaining=args.maxCalls-turn
+    if(input.correction)input.correction.allowed=options(input)
     if(j.refs[reportSkill]&&!await rt.webReady())fail('adapter_unavailable')
     check()
     if(!safe(JSON.stringify(input),24000)||JSON.stringify(input).includes(j.key))fail('unsafe_data')
@@ -97,11 +99,18 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
     await rt.settle(hold,response.usage)
     check()
     const d=response.decision
-    if(!d||typeof d.text!=='string'||Object.keys(d).some(k=>!['action','text','skill'].includes(k)))fail('invalid_action')
+    const rule=validate(d,input,j.key,privateText)
+    if(rule){
+     j.decision=diagnostic({rule,call:turn+1})
+     if(!repairable(rule)||j.corrected||input.callsRemaining<=1)fail('invalid_action')
+     j.corrected=true
+     input.correction={message:j.decision.message}
+     continue
+    }
+    delete input.correction
     if(d.action==='use'||d.action==='refresh'){
-     if(d.action==='refresh'&&(!input.canRefresh||d.skill!==reportSkill))fail('invalid_action')
      const item=j.items.find(i=>i.skill===d.skill)
-     if(!input.tools.some(t=>t.id===d.skill)||!item||used.has(d.skill)||used.size>=3||input.callsRemaining===1)fail('invalid_action')
+     if(!item||used.has(d.skill)||used.size>=3)fail('source_denied')
      const name=item.skill
      used.add(name)
      let record
@@ -152,8 +161,6 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
      input.events.push({skill:name,evidence})
      continue
     }
-    if(d.skill!==''||!safe(d.text,5500)||d.text.includes(j.key))fail('invalid_action')
-    if(d.action==='ask'&&j.refs[reportSkill]&&!history)fail('invalid_action')
     if(d.action==='ask'){
      if(input.callsRemaining===1)fail('limit')
      const answer=await ask(j,d.text,signal)
@@ -162,13 +169,11 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
      input.events.push({question:d.text,answer:answer.answer})
      continue
     }
-    if(!['finish','limited'].includes(d.action))fail('invalid_action')
     if(forecast&&(!history||input.scenarios.some(s=>s.count===null))){
      const observed=market?'Just Join IT '+market.asOf+' · licznik '+market.total+', unikalne '+market.unique+' ('+(market.issue||'pełny odczyt')+'). Wygaśnięcia w próbie 7/14 dni '+(market.observedExpiry7??'brak')+'/'+(market.observedExpiry14??'brak')+'. ':row?'Odczyt '+row.date+' · QA '+row.jj.qa+'. ':''
      j.result={status:'limited',report:observed+'Brak pełnych danych dla Just Join IT. Scenariusz wymaga pomiaru dziennego, skumulowanych wygaśnięć i napływu ofert z tą samą datą bazową. Sam licznik nie określa kierunku zmian.'}
      return 'partial'
     }
-    if(!used.size&&d.action==='finish')fail('invalid_action')
     const appendix=forecast&&market?.complete&&!flows?
      '\nUnikalne JJIT '+market.asOf+' · '+market.unique+'. Publikacje nadal aktywne w ostatnich dwóch tygodniach (od najnowszego): '+market.activePublications.join('/')+'. Średnia i widełki tygodni, duża niepewność. Bez odnowień i wcześniejszych zamknięć. '+input.scenarios.map(s=>s.days+' dni: pozostaje '+market['remaining'+s.days]+' + napływ '+s.incoming+' ('+market['range'+s.days].join('–')+') = '+s.count).join(', '):forecast?'\nScenariusz warunkowy od '+row.date+' przy braku odnowień i podwójnego liczenia: '+input.scenarios.map(s=>s.days+' dni · '+row.jj.qa+' − '+s.expires+' + '+s.incoming+' = '+s.count).join(', '):''
     j.result={status:d.action==='limited'?'limited':'completed',report:d.text+appendix}
@@ -196,7 +201,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
     if(j.revoked||!j.resume||args.questionId!==j.result.questionId||args.flows&&j.profile!=='career')return respond(blocked('invalid_request'))
     j.resume(args)
    }
-   return respond({runId:j.id,...j.result})
+   return respond({runId:j.id,...j.result,decision:j.decision})
   }
   const {profile,model,skills,requestId}=args
   if(!connected())return respond(blocked('unavailable'))
@@ -226,5 +231,9 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
    else if(j.result.status==='running')j.result=blocked('unavailable')
   }catch{cancel(j,'unavailable')}finally{j.live=false;j.key=null}
  }
- return {handle,revoke}
+ function latestDecision(profile){
+  const job=[...active.values()].reverse().find(j=>j.profile===profile)
+  if(job&&!job.revoked)return view({...job.result,decision:job.decision}).decision
+ }
+ return {handle,revoke,latestDecision}
 }

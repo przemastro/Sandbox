@@ -640,3 +640,76 @@ test('Career selects refresh and receives distinct listing evidence without user
  assert.equal(prompts[3].scenarios,undefined)
  close()
 })
+
+import {validate as decisionRule,options as decisionOptions} from './ui/decision.js'
+import {privateText as sensitive,view as agentView} from './ui/agent-contract.js'
+test('decision rules and schema options share evidence, scope and limit boundaries',()=>{
+ const input={tools:[{id:'a'},{id:'b'},{id:'c'}],events:[],callsRemaining:3,requirement:'history'}
+ const check=(action,skill='',text='')=>decisionRule({action,skill,text},input,'private-marker',sensitive)
+ assert.equal(decisionRule({},input,'key',sensitive),'shape')
+ assert.equal(check('execute'),'unknown_action')
+ assert.equal(check('refresh','a'),'refresh_denied')
+ assert.equal(check('use','other'),'scope')
+ assert.equal(check('use'),'missing_skill')
+ assert.equal(check('use','a','comment'),'tool_text')
+ assert.equal(check('use','a','private-marker'),'unsafe_text')
+ assert.equal(check('ask','','why'),'premature_question')
+ assert.equal(check('finish','','done'),'missing_evidence')
+ assert.equal(check('limited','a','report'),'unexpected_skill')
+ assert.equal(check('limited'),'empty_text')
+ assert.equal(check('limited','','x'.repeat(5501)),'long_text')
+ assert.deepEqual(decisionOptions(input).actions,['limited','use'])
+ input.events.push({skill:'a'},{question:'one'},{question:'two'})
+ assert.equal(check('ask','','why'),'question_limit')
+ assert.equal(check('use','a'),'repeated_skill')
+ input.events.push({skill:'b'},{skill:'c'})
+ assert.equal(check('use','a'),'tool_limit')
+ input.callsRemaining=1
+ assert.equal(check('ask','','why'),'final_call')
+ assert.deepEqual(decisionOptions(input),{actions:['limited','finish'],skills:[]})
+ for(const decision of [{rule:'scope',call:7},{rule:'__proto__',call:1},{rule:'secret',call:2}]){
+  assert.equal(agentView({status:'blocked',reason:'invalid_action',decision}).decision,undefined)
+ }
+})
+
+test('MCP decision correction stays in one run, spends only approved calls and never repeats tools',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,actions,runtime,prompts,held,settled}=await modelSession(t)
+ const read=runtime.hostInput
+ let reads=0
+ runtime.hostInput=(...a)=>{reads++;return read(...a)}
+ const use={action:'use',skill:'qa-it-report',text:''}
+ const finish={action:'finish',skill:'',text:'Porównanie.'}
+ const run=async maxCalls=>poll((await call('delegate_agent',{...agentArgs(),goal:'Porównaj lata QA',maxCalls})).runId)
+ actions.push(use,use,finish)
+ const result=await run(3)
+ assert.equal(result.status,'completed')
+ assert.equal(result.decision.rule,'repeated_skill')
+ assert.equal(result.decision.call,2)
+ assert.equal(reads,1)
+ assert.equal(new Set(held).size,1)
+ assert.equal(held.length,3)
+ assert.deepEqual(held,settled)
+ assert.deepEqual(prompts[2].correction.allowed,{actions:['limited','finish'],skills:[]})
+ actions.push(use,use)
+ const exhausted=await run(2)
+ assert.equal(exhausted.reason,'invalid_action')
+ assert.deepEqual(exhausted.decision,{stage:'limit',rule:'final_call',message:'Last call cannot start a tool or question.',call:2})
+ assert.equal(reads,2)
+ actions.push({...use,text:'discard-this'},finish)
+ const twice=await run(4)
+ assert.equal(twice.decision.rule,'missing_evidence')
+ assert.equal(twice.decision.call,2)
+ assert.doesNotMatch(JSON.stringify([prompts,twice]),/discard-this/)
+ actions.push({...finish,text:'synthetic'})
+ const denied=await run(4)
+ assert.equal(denied.decision.rule,'unsafe_text')
+ assert.equal(denied.decision.call,1)
+ assert.doesNotMatch(JSON.stringify(denied),/synthetic/)
+ let reserves=0
+ runtime.reserve=async()=>{if(++reserves>1)throw Error('budget');return 'hold'}
+ actions.push(finish)
+ assert.equal((await run(4)).reason,'budget')
+ assert.equal(prompts.length,9)
+ assert.equal(reads,2)
+ close()
+})

@@ -158,5 +158,5 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
    if(job.status!=='completed')delete job.report
   }catch{return deny()}
  }
- return {readers,handle,revoke}
+ return {readers,handle,revoke,latestDecision:agents.latestDecision}
 }

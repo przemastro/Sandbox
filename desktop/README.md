@@ -171,3 +171,9 @@ MCP flows remain optional, explicit user assumptions only, based on the location
 ### Scope
 
 QA, Security, Intelligence, Career, Builder, Privacy, Home and Reviewer share the loop for approved-input skills. Except for the explicit Career refresh option these use approved local evidence only. Intelligence needs a supported API model instead of its default free selection. Public Radar, App Inspector, native summaries, security counters and Health reminders do not become model tools. Health stays local. Legacy Reviewer instructions apply only to local requests. No model can write files or invoke shell commands through this interface.
+
+### Delegated decision validation
+
+Read agent_status for the original runId. The optional decision object describes the latest rejected decision in this session. Its call is the one-based model decision number (excluding model lookup), with a fixed stage, rule and message. A completed result can retain an earlier corrected issue. Follow status, never restart a run to correct it. Manager activity shows the latest issue for the profile while available. No raw action, answer, goal, credential or provider body is added to diagnostics. Old failures cannot be reconstructed.
+
+A single recoverable formatting, selection or evidence error can consume one of the remaining approved calls. The model receives a fixed explanation and current options alongside the original authorized context and evidence. Every call passes the original checks, reservation and settlement path. No tool repeats. Final calls cannot ask or run tools. Unsupported actions, malformed structures, privacy violations, unauthorized refresh or selection and hard limits stop execution. Budget denial and revocation retain their own status. This mechanism never retries a provider request.
