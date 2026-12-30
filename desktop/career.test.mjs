@@ -256,3 +256,32 @@ test('daily and weekly values remain separate and the worker cannot change a wee
  assert.match(html,/QA 3 ·/)
  assert.throws(()=>combined({...result,history:[{...week,qa:8}]},data))
 })
+
+import {projection,forecast,calibration} from './career/forecast.mjs'
+import {annual} from './career/archive.mjs'
+test('weekly projections respect missing slots, year boundaries and optional private calibration',()=>{
+ const rows=Array.from({length:60},(_,i)=>({week:'2026-'+String(1+Math.floor(i/5)).padStart(2,'0')+'-'+(i%5+1),qa:100+i*2}))
+ assert.equal(forecast(rows.slice(0,8),1),null)
+ assert.equal(projection(rows,2).week,'2027-01-2')
+ assert.equal(projection([...rows.slice(0,4),rows.at(-1)],1),null)
+ const one=forecast(rows,1)
+ assert.equal(one.n,55)
+ assert.equal(one.baseline,2)
+ assert.equal(one.trend,1)
+ assert.equal(one.rolling,(6*2+49)/55)
+ assert.equal(one.qa,219)
+ const two=forecast(rows,2)
+ assert.equal(two.rolling,(7*4+47*2)/54)
+ const sparse=rows.filter((_,i)=>i!==15)
+ assert.equal(forecast(sparse,1).n,53)
+ const base={week:rows.at(-1).week,total:218,unique:99}
+ assert.throws(()=>calibration({...base,unique:999},rows))
+ assert.throws(()=>calibration({...base,total:217},rows))
+ assert.equal(calibration(undefined,rows),undefined)
+ assert.doesNotMatch(annual(rows).html,/Szacowana liczba/)
+ const html=annual(sparse,calibration(base,rows)).html
+ assert.match(html,/Szacowana liczba/)
+ assert.match(html,/sty · II 2027/)
+ assert.equal(html.match(/<rect /g).length,61)
+ assert.equal(html.match(/stroke-width="4"/g).length,59)
+})

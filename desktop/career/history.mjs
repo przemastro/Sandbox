@@ -1,5 +1,6 @@
 import {readFile,writeFile,rename,unlink,mkdir,lstat} from 'node:fs/promises'
 import {join,dirname} from 'node:path'
+import {calibration} from './forecast.mjs'
 import {mergeArchive} from './archive.mjs'
 import {homedir} from 'node:os'
 
@@ -27,7 +28,9 @@ export async function prepare(file=historyFile,online=true,signal,get,day=today(
   const original=await load(file)
   const data=original===null?{samples:[]}:JSON.parse(original)
   const imported=await load(join(dirname(file),'career-archive-2026.json'))
-  const archive=mergeArchive(data.archive===undefined?[]:data.archive,imported===null?[]:JSON.parse(imported).archive)
+  const extra=imported===null?{archive:[]}:JSON.parse(imported)
+  const archive=mergeArchive(data.archive===undefined?[]:data.archive,extra.archive)
+  const uniqueBase=calibration(extra.uniqueBase,archive)
   if(data.samples===undefined)data.samples=[]
   const last=data.samples.at(-1)
   const valid=j=>Number.isSafeInteger(j?.it)&&j.it>0&&j.it<=1e8&&Number.isSafeInteger(j.qa)&&j.qa>=0&&j.qa<=j.it
@@ -50,7 +53,7 @@ export async function prepare(file=historyFile,online=true,signal,get,day=today(
   }
   const samples=data.samples.filter(s=>valid(s.jj)).map(({date,jj})=>({date,jj:{it:jj.it,qa:jj.qa}}))
   if(!samples.length&&!archive.length)throw Error('No Just Join IT observations')
-  return {data:{samples:samples.slice(-380),...(archive.length?{archive}:{})},warning,async commit(){
+  return {uniqueBase,data:{samples:samples.slice(-380),...(archive.length?{archive}:{})},warning,async commit(){
     if(!changed)return
     await mkdir(dirname(file),{recursive:true,mode:0o700})
     const lock=file+'.lock'

@@ -134,3 +134,9 @@ Use diagnose_assistant with qa-it-report. webAdapter and webInstallation describ
 Copy the private file named `career-archive-2026.json` into `~/.asqo/career/` alongside the daily history. Keep it there. Do not replace career-history.json. On the next Career report the host reads the top-level archive array from both files. Each entry has a week string YYYY-MM-N (N is 1 through 5 within the month) and qa, a nonnegative integer up to 100000000. Omit missing weeks. Equal duplicates count once and conflicting counts stop the report.
 
 Weekly and daily observations stay separate. With daily data the host checks the isolated skill’s history against the imported observations. If daily collection fails and only weekly observations exist, the host renders the validated archive directly because the pinned skill requires a daily row. The same source, adapter and authorization checks apply. No dates or counts are inferred.
+
+### Two-week Testing outlook
+
+The desktop projects the next two monthly week positions after the last 2026 archive entry. Missing positions are gaps. Each horizon requires ten observed backtest targets and five recent observations within nine positions. The report compares persistence with half the recent least-squares slope. The rolling selector uses only errors already observable at each origin, defaults to persistence for the first six errors and breaks ties in its favour. The error band uses the nearest-rank 80th percentile of absolute rolling errors, without a coverage guarantee. The chart and estimates never become historical observations.
+
+Optionally add a top-level uniqueBase object in the private import file with week, total and unique. The week must exist in the archive and total must equal its QA count. Unique must be a positive integer no greater than total. This ratio is applied only to the weekly chart and estimates. Omit the object to hide the estimate. The daily sample and isolated worker input remain unchanged.

@@ -23,7 +23,7 @@ export function careerHost(file=historyFile,out=reportFile,get){
       if(typeof value==='string'&&/[<>&"']/.test(value))throw Error('Unexpected markup')
       return value
     })
-    const result=combined(output,draft.data)
+    const result=combined(output,draft.data,draft.uniqueBase)
     if(draft.warning)result.notes.unshift(draft.warning)
     const html=render(result)
     signal.throwIfAborted()
