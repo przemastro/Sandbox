@@ -1,3 +1,4 @@
+import {annual} from './archive.mjs'
 const blue='#1763ae', green='#00806c'
 const fmt = x => x.toLocaleString('pl-PL',{maximumFractionDigits:2})
 const line = (x,y,u,v,c='#dce6ee') => `<path d="M${x} ${y}L${u} ${v}" stroke="${c}" stroke-width="1.6"/>`
@@ -25,7 +26,16 @@ export function summary(output,samples){
   }
   return {rows,notes,base:base.date}
 }
-export function render({rows,notes,base}) {
+export function combined(output,data){
+  const archive=data.archive??[]
+  const daily=data.samples.length?summary(output.rows,data.samples):{rows:[],notes:[]}
+  if(!archive.length)return daily
+  if(data.samples.length&&(!Array.isArray(output.history)||output.history.length!==archive.length||
+     archive.some(({week,qa},i)=>week!==output.history[i].week||qa!==output.history[i].qa)))throw Error('Unexpected weekly observations')
+  const weekly=annual(archive)
+  return {...daily,weekly}
+}
+export function render({rows,notes,base,weekly}) {
   const colors=[blue,green]
   const end = rows.at(-1)
   function panel(title,metric) {
@@ -74,8 +84,9 @@ export function render({rows,notes,base}) {
   section{background:white;border-radius:14px;padding:18px;min-width:0;break-inside:avoid}
   .wide{grid-column:1/-1}.scroll{overflow:auto}span{font-size:13px;font-weight:650;margin-right:13px;white-space:nowrap}
   svg{display:block;width:100%;margin-top:12px}text{fill:#294458;font:12px system-ui}.wide text{font:10px system-ui}
-  </style><b>CAREER ASSISTANT &nbsp; / &nbsp; ${end.date}</b><h1>Just Join IT · QA na tle IT</h1>
-  <p>${notes.join('<br>')}</p><main>${panel('01 · Wszystkie pozycje IT','it')}${panel('02 · Pozycje QA','qa')}
-  ${panel('03 · Udział QA w IT','share')}${rows.length>1?panel('04 · Dynamika · '+base+' = 100','index'):''}</main>
+  table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:5px;border-bottom:1px solid #e1e9ef}th:first-child{text-align:left}summary{cursor:pointer;color:#1763ae}
+  </style><b>CAREER ASSISTANT &nbsp; / &nbsp; 2026</b><h1>Just Join IT · oferty QA</h1>
+  <main>${weekly?.html||''}${end?`<div class="wide"><h2>Pomiary dzienne · QA na tle IT</h2><p>${notes.join('<br>')}</p></div>${panel('01 · Wszystkie pozycje IT','it')}${panel('02 · Pozycje QA','qa')}
+  ${panel('03 · Udział QA w IT','share')}${rows.length>1?panel('04 · Dynamika · '+base+' = 100','index'):''}`:'<p>'+notes.join('<br>')+'</p>'}</main>
   <p>Just Join IT · Testing, wszystkie lokalizacje. Jedno ogłoszenie może obejmować wiele lokalizacji.</p></html>`
 }

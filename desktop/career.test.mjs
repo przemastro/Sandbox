@@ -226,3 +226,33 @@ test('mixed history is preserved, only JJ measurements reach the worker, HTML an
  await writeFile(file,JSON.stringify({samples:[{date:'2026-01-02',pracuj:other}]}))
  await assert.rejects(prepare(file,true,signal,fail,'2026-01-03'),/offline/)
 })
+
+import {mergeArchive} from './career/archive.mjs'
+import {combined} from './career/report.mjs'
+test('weekly import validates, orders, preserves gaps and works without a daily row',async t=>{
+ const dir=await adapterDir(t),file=join(dir,'history.json'),out=join(dir,'report.html')
+ const a={week:'2026-01-1',qa:0},b={week:'2026-03-4',qa:31}
+ for(const row of [{...a,qa:-1},{...a,qa:null},{...a,week:'2026-13-1'},{...a,week:'2026-01-6'}])
+  assert.throws(()=>mergeArchive([row]))
+ assert.throws(()=>mergeArchive([a],[{...a,qa:2}]))
+ await writeFile(file,JSON.stringify({archive:[a]}))
+ await writeFile(join(dir,'career-archive-2026.json'),JSON.stringify({archive:[b,a]}))
+ const host=careerHost(file,out,async()=>{throw Error('offline')})
+ const signal=new AbortController().signal
+ const {ticket,data}=await host('career-refresh','career',signal)
+ assert.deepEqual(data,{samples:[],archive:[a,b]})
+ await host('career-save',{ticket,output:'{}'},signal)
+ const html=await readFile(out,'utf8')
+ assert.equal(html.match(/<rect /g).length,2)
+ assert.doesNotMatch(html,/Pomiary dzienne|NaN|Infinity/)
+ assert.deepEqual(JSON.parse(await readFile(file,'utf8')),{archive:[a]})
+})
+test('daily and weekly values remain separate and the worker cannot change a week',()=>{
+ const sample={date:'2026-01-07',jj:{qa:3,it:10}},week={week:'2026-01-1',qa:7}
+ const data={samples:[sample],archive:[week]}
+ const result={rows:[{...sample,jj:{...sample.jj,share:30}}],history:[week]}
+ const html=render(combined(result,data))
+ assert.match(html,/sty · I · 7/)
+ assert.match(html,/QA 3 ·/)
+ assert.throws(()=>combined({...result,history:[{...week,qa:8}]},data))
+})

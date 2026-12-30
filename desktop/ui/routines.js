@@ -54,7 +54,10 @@ export async function collectTask({id,name,online,signal,enabled,skill,readInput
  guard()
  if(result.missing)return {state:'blocked',text:result.missing}
  if(!result.data||JSON.stringify(result.data).length>100000)throw Error('No valid data')
- const output=await skill.run(result.data,signal)
+ // The reviewed worker requires a daily row. For archive-only input the
+ // host renders its own validated ticket data without fabricating a sample.
+ const archiveOnly=id==='career'&&name==='qa-it-report'&&result.data.samples?.length===0&&result.data.archive?.length
+ const output=archiveOnly?'{}':await skill.run(result.data,signal)
  guard()
  if(id==='career'&&name==='qa-it-report'){
   const text=await hostInput('career-save',{profile:id,skill:name,capability:'public-job-counters',ticket:result.ticket,output},signal)

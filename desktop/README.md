@@ -128,3 +128,9 @@ In Connected mode open **Adapters → Web → Details**. Playwright starts disab
 The shared host registry selects a provider by capability and enforces the profile and skill grant. Only Career / qa-it-report can use public-job-counters. There is no general browser command, user-defined URL or script. Android remains separately managed and iOS remains planned. Disabling Web aborts current collection, invalidates the report ticket and blocks Career report requests and retrieval. The other five Career skills do not require Web. Source review, session verification, assistant switches, stop and sharing consent still apply.
 
 Use diagnose_assistant with qa-it-report. webAdapter and webInstallation describe local gates. lastJustJoin describes the last Just Join IT attempt. unknown means no verified observation. http_403 means access was denied. Do not retry automatically or bypass the refusal. With no saved sample, a failed collection cannot produce a report. With prior history, a dated fallback may be shown with a warning. No diagnostics trigger a browser request.
+
+### Import weekly Just Join IT observations for 2026
+
+Copy the private file named `career-archive-2026.json` into `~/.asqo/career/` alongside the daily history. Keep it there. Do not replace career-history.json. On the next Career report the host reads the top-level archive array from both files. Each entry has a week string YYYY-MM-N (N is 1 through 5 within the month) and qa, a nonnegative integer up to 100000000. Omit missing weeks. Equal duplicates count once and conflicting counts stop the report.
+
+Weekly and daily observations stay separate. With daily data the host checks the isolated skill’s history against the imported observations. If daily collection fails and only weekly observations exist, the host renders the validated archive directly because the pinned skill requires a daily row. The same source, adapter and authorization checks apply. No dates or counts are inferred.

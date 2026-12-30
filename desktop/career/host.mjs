@@ -1,5 +1,5 @@
 import {prepare,historyFile,reportFile,save} from './history.mjs'
-import {render,summary} from './report.mjs'
+import {render,combined} from './report.mjs'
 
 // Only fixed host paths and one fixed public page. No caller-supplied URLs or HTML.
 export function careerHost(file=historyFile,out=reportFile,get){
@@ -23,13 +23,13 @@ export function careerHost(file=historyFile,out=reportFile,get){
       if(typeof value==='string'&&/[<>&"']/.test(value))throw Error('Unexpected markup')
       return value
     })
-    const result=summary(output.rows,draft.data.samples)
+    const result=combined(output,draft.data)
     if(draft.warning)result.notes.unshift(draft.warning)
     const html=render(result)
     signal.throwIfAborted()
     await draft.commit()
     signal.throwIfAborted()
     await save(out,html)
-    return result.notes.join('\n')+'\n~/.asqo/career/Career-QA-IT.html'
+    return [...(result.weekly?.notes??[]),...result.notes].join('\n')+'\n~/.asqo/career/Career-QA-IT.html'
   }
 }
