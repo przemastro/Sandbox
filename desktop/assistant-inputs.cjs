@@ -2,7 +2,7 @@
 const fs=require('node:fs/promises')
 const {constants}=require('node:fs')
 const {join}=require('node:path')
-const profiles=new Set(['qa','intelligence','builder','career','security','privacy','home','reviewer'])
+const profiles=new Set(['qa','intelligence','builder','career','security','privacy','home','reviewer','document'])
 const feeds=Object.freeze({
  jobs:'https://remotive.com/api/remote-jobs?search=QA&limit=50',
  news:'https://openai.com/news/rss.xml',

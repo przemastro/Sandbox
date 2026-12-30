@@ -23,6 +23,8 @@ export const catalog=roadmap.flatMap(({id,skills})=>[
  return {...base,mode:'approved-input',repository:skillSource(id,skill).repository,revision:pins[skill].revision,...(id==='career'?{supportedRevisions:careerRevisions}:{})}
 }))
 const intents={
+ 'document-fields':/^(?:misiek[, ]+)?(?:pokaz pola dokumentu|list document fields)[.!?]?$/i,
+ 'document-draft':/^(?:misiek[, ]+)?(?:wypelnij dokument|przygotuj szkic dokumentu|draft document)[.!?]?$/i,
  'qa-it-report':/^(?:misiek[, ]+)?(?:uruchom|odpal|wywolaj)(?: mi)? (?:ai )?career (?:asystent|assistant|assystent)a?[.!?]?$/i,
  'article-review':/^(?:misiek[, ]+)?(?:uruchom recenzenta|(?:sprawdz|zweryfikuj|przeanalizuj|zrecenzuj|stresc) (?:ten )?artykul(?: naukowy)?|run reviewer|review (?:this |the |an )?article)[.!?]?$/i,
  'critical-briefing':/^(?:misiek[, ]+)?(?:(?:(?:przygotuj|zrob) )?krytyczna prasowke|krytyczna prasowka|porownaj artykuly|critical briefing|compare articles)[.!?]?$/i,

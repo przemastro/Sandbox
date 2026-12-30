@@ -7,6 +7,8 @@ export async function matchesDigest(sources,digest){
 // Reviewed blob IDs in SKILL.md, runtime.json, run.js order. No remote code embedded.
 export const careerRelease='8a846777eb13e68b31bf1ab914da225b36a6ec0a'
 export const pins=Object.freeze({
+  "document-fields": {"revision": "26089ccf447f2677475c96bcb594e939eafbb568", "blobs": ["937cf7e452899f382c9bb707750005159ca34237", "71a5ac84e4757a2a1011f7939be2689eb01496ee", "57257a540c9d07206bfd3fd078d31efd22b3f7ce"], "digest": "ec8bc49465c7b2acdf347126504aa7a5ecc513404a6607bb69235e00364d750b"},
+  "document-draft": {"revision": "26089ccf447f2677475c96bcb594e939eafbb568", "blobs": ["f0c38ac8d544705603c2c58ddcd39a92f219b538", "3fd642ccfcefab75dec78f2dafac600b83b44ae6", "d8b522927c036951c84df8d9e94669daae52add7"], "digest": "9a6a8439262d846e0f84840eaca5a5e4b4fdd8a29317ffb4f7dcc65cb55a9c82"},
   "test-plan-designer": {
     "revision": "3830a37078aec79d6a8963b76445af075759dc91",
     "blobs": [

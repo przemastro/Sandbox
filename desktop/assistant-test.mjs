@@ -45,7 +45,7 @@ import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
 test('Skill catalogue covers all assistants with exclusive skill assignments',()=>{
  assert.equal(new Set(roadmap.map(a=>a.id)).size,10)
- assert.equal(roadmap.flatMap(a=>a.skills).length,48)
+ assert.equal(roadmap.flatMap(a=>a.skills).length,49)
  for(const a of roadmap){
   assert.ok(a.owner && a.scope && a.name && a.goal && a.skills.length)
   for(const name of a.skills){
@@ -191,7 +191,7 @@ test('JSON pilot validation rejects unrecognized, malformed and incorrect exampl
 import {pins} from './ui/skill-pins.js'
 import {prepareSkill,titles} from './ui/profile-skills.js'
 test('all pinned tools have individual manager actions alongside Radar and App Inspector',()=>{
- const names=roadmap.flatMap(a=>a.skills).filter(n=>!['app-inspector','ai-research-radar','document-draft'].includes(n))
+ const names=roadmap.flatMap(a=>a.skills).filter(n=>!['app-inspector','ai-research-radar'].includes(n))
  assert.deepEqual(Object.keys(pins).sort(),names.sort())
  assert.deepEqual(Object.keys(titles).sort(),names)
  for(const {revision,blobs,digest} of Object.values(pins)){
@@ -226,7 +226,7 @@ test('all profile readers go through the queue and preserve task ownership',asyn
    await assert.rejects(jobs.start(id,name,false))
   }
  }
- assert.equal(calls.length,47)
+ assert.equal(calls.length,48)
  assert.deepEqual(jobs.history().map(j=>[j.profile,j.task]),calls.filter(([id])=>id!=='health'))
 })
 

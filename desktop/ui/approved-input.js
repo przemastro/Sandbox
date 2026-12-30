@@ -55,6 +55,18 @@ function fromHistory(storage){
 }
 export function localInput(id,name,source,now,storage){
  const input=source[name]
+ if(id==='document'){
+  const item=input??source
+  const missing={missing:'Provide a template and optional named values in approved-inputs/document.json.'}
+  if(!['document-draft','document-fields'].includes(name)||typeof item?.template!=='string'||!item.template.trim()||item.template.length>50000)return missing
+  const data={template:item.template}
+  if(name==='document-draft'){
+   const values=item.values??{}
+   if(typeof values!=='object'||Array.isArray(values)||Object.keys(values).length>100||Object.values(values).some(v=>typeof v!=='string'||v.length>1000))return missing
+   data.values=values
+  }
+  return {data}
+ }
  if(id==='reviewer')return reviewerInput(name,input)
  const today=now.toISOString().slice(0,10)
  const missing={missing:'The approved source is missing required data.'}

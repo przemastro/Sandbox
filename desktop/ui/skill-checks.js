@@ -1,5 +1,7 @@
 // SHA-256 digests of the reviewed synthetic results for isolated skills.
 export const reviewedOutputs=Object.freeze({
+  "document-fields": {"input": "asqo-json", "output": "text", "version": "1.0.0", "digest": "e9f29034cdd5c987f13e4d5989fb037b22e4fa53c892bc90dfb1e9aedabc9a24"},
+  "document-draft": {"input": "asqo-json", "output": "text", "version": "1.0.0", "digest": "22a533660d4cd539bbf5d47bdfa1938a7a173901011b0ff2b29a8a580a98e218"},
   "gherkin-to-appium": {
     "input": "asqo-json",
     "output": "text",

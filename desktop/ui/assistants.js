@@ -167,7 +167,6 @@ export function installManager(){
   info.innerHTML=`<div class="am-owner">Owner · ${item.owner}</div>
    <div class="am-scope">${live?'Scope':'Planned · no access'} · ${item.scope}</div>
    <details><summary>Skills · ${item.skills.length}</summary><div>${item.skills.map(skill=>{
-    if(skill==='document-draft')return '<code>document-draft</code><small>Local template editor · desktop only</small>'
     if(Object.hasOwn(native,skill))return '<code>'+skill+'</code><small>Built-in · managed in Sources</small>'
     const ref=skillSource(item.id,skill)
     return '<code>'+skill+'</code><small>'+(ref?(ref.pilot?'PILOT · Local copy':ref.draft?'DRAFT · description only':'Catalogue')+'</small><small class="am-repo" title="'+ref.path+'">'+ref.repository:'Planned')+'</small>'
