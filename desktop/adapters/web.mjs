@@ -10,7 +10,7 @@ export function counters(body) {
     throw Error('Missing or inconsistent counters')
   return {it,qa}
 }
-export async function collect(chromium,signal,report) {
+export async function collect(chromium,signal,report,details=false) {
   signal.throwIfAborted()
   const browser=await chromium.launch({channel:'chromium',headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE justjoin.it, EXCLUDE *.justjoin.it']})
   const cancel=()=>{void browser.close().catch(()=>{})}
@@ -30,6 +30,7 @@ export async function collect(chromium,signal,report) {
       if(page.url().replace(/\/$/,'')!==url)throw Error('unexpected_url')
       await page.getByText(/Testing\s*\d/i).first().waitFor({timeout:12000})
       sample.jj=counters(await page.title()+' '+await page.locator('body').innerText())
+      if(details)sample.market=await (await import('./testing.mjs')).scan(browser,sample.jj.qa,signal)
       report(k,'ok')
     }catch(error){
       signal.throwIfAborted()

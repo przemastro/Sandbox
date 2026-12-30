@@ -223,7 +223,7 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
  const {call,close,jobs,state,storage}=await assistantSession(t)
  const {skills}=await call('list_assistant_skills')
  assert.deepEqual(skills,catalog)
- assert.equal(new Set(skills.map(s=>s.profile)).size,9)
+ assert.equal(new Set(skills.map(s=>s.profile)).size,10)
  const reviewer=skills.filter(s=>s.profile==='reviewer')
  assert.deepEqual(reviewer.map(s=>s.skill).sort(),['article-review','critical-briefing'])
  for(const item of reviewer){
@@ -548,7 +548,7 @@ test('agent session can revoke a waiting question and forbids unapproved refresh
  const start=()=>call('delegate_agent',agentArgs())
  actions.push({action:'refresh',skill:'qa-it-report',text:''})
  assert.equal((await poll((await start()).runId)).reason,'invalid_action')
- actions.push({action:'ask',skill:'',text:'Jaka data?'})
+ actions.push({action:'use',skill:'qa-it-report',text:''},{action:'ask',skill:'',text:'Jaka data?'})
  const q=await poll((await start()).runId)
  assert.equal(q.status,'question')
  assert.equal(jobs.running('career'),true)
@@ -558,7 +558,7 @@ test('agent session can revoke a waiting question and forbids unapproved refresh
  assert.equal((await call('answer_agent',{...grants,runId:q.runId,questionId:q.questionId,answer:'dzisiaj'})).reason,'invalid_request')
  runtime.key=()=>''
  assert.equal((await start()).reason,'vault_locked')
- assert.equal(prompts.length,2)
+ assert.equal(prompts.length,3)
  close()
 })
 test('provider rejects unknown models, API denial and unexpected substitution without a fallback',async()=>{
@@ -568,7 +568,7 @@ test('provider rejects unknown models, API denial and unexpected substitution wi
  const call=async(status,value)=>{attempts++;return Response.json(value,{status})}
  assert.equal((await provider({...params,model:'other'},signal,()=>call(200,{}))).error,'model_unavailable')
  assert.equal(attempts,0)
- for(const [code,reason] of [[401,'provider_denied'],[403,'provider_denied'],[404,'model_unavailable'],[429,'rate_limit'],[500,'provider_error']]){
+ for(const [code,reason] of [[401,'provider_denied'],[403,'provider_denied'],[404,'model_unavailable'],[429,'rate_limit'],[500,'provider_http']]){
   assert.equal((await provider(params,signal,()=>call(code,{}))).error,reason)
  }
  assert.equal((await provider(params,signal,()=>call(200,{model:'gpt-4.1'}))).error,'model_unavailable')
@@ -606,7 +606,7 @@ test('model-selected authorized adapter and single seven-day horizon with real z
  runtime.hostInput=async(op,scope)=>{
   assert.equal(op,'career-refresh')
   reads++
-  return read('career-read',scope)
+  const {listings,...grant}=scope;assert.equal(listings,true);return read('career-read',grant)
  }
  actions.push({action:'refresh',skill:'qa-it-report',text:''},{action:'finish',skill:'',text:'Bez zmiany w tym scenariuszu.'})
  const a=await call('delegate_agent',{...agentArgs(),goal:'Policz scenariusz na 7 dni',refresh:true,flows:{asOf:'2026-01-08',expires7:0,incoming7:0}})
@@ -616,5 +616,27 @@ test('model-selected authorized adapter and single seven-day horizon with real z
  assert.equal(prompts[1].events[0].evidence.changes[0].change,1)
  assert.equal(prompts[1].events[0].evidence.changes[1].change,null)
  assert.deepEqual(prompts[1].scenarios,[{days:7,expires:0,incoming:0,count:100}])
+ close()
+})
+
+test('Career selects refresh and receives distinct listing evidence without user flows',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,actions,runtime,prompts}=await modelSession(t)
+ const read=runtime.hostInput
+ runtime.hostInput=async(op,{listings,...scope})=>{
+  assert.equal(op,'career-refresh')
+  assert.equal(listings,true)
+  return {...await read('career-read',scope),market:{complete:true,total:100,unique:60,asOf:'2026-01-08',activePublications:[6,4],expires7:10,expires14:20,incoming7:5,incoming14:10,range7:[4,6],range14:[8,12],remaining7:50,remaining14:40}}
+ }
+ actions.push({action:'refresh',skill:'qa-it-report',text:''},{action:'finish',skill:'',text:'Scenariusz spadkowy.'})
+ const result=await poll((await call('delegate_agent',{...agentArgs(),refresh:true})).runId)
+ assert.equal(result.status,'completed')
+ assert.match(result.report,/Unikalne/)
+ assert.equal(prompts[1].userFlows,undefined)
+ assert.deepEqual(prompts[1].scenarios.map(x=>x.count),[55,50])
+ actions.push({action:'refresh',skill:'qa-it-report',text:''},{action:'limited',skill:'',text:'Brakuje IT za poprzedni rok. Możliwa stabilizacja.'})
+ const annual=await poll((await call('delegate_agent',{...agentArgs(),goal:'Porównaj lata QA i IT i prognozuj przyszły rok',refresh:true})).runId)
+ assert.match(annual.report,/Brakuje IT/)
+ assert.equal(prompts[3].events[0].evidence.annual[0].days,2)
+ assert.equal(prompts[3].scenarios,undefined)
  close()
 })

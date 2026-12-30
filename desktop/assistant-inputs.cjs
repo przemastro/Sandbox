@@ -95,7 +95,7 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
      try{
       const {careerHost}=await import('./career/host.mjs')
       lease.signal.throwIfAborted()
-      const host=careerHost(undefined,undefined,lease.run)
+      const host=careerHost(undefined,undefined,lease.run,id.listings===true)
       const draft=await host(op,id.profile,lease.signal)
       lease.signal.throwIfAborted()
       career={host,ticket:draft.ticket}

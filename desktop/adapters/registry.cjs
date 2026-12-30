@@ -12,9 +12,9 @@ const providers=[{
   try{fs.accessSync(chromium.executablePath(),fs.constants.X_OK);return 'ready'}
   catch{return 'chromium_missing'}
  },
- async run(signal,report){
+ async run(signal,report,details){
   const {collect}=await import('./web.mjs')
-  return collect(require('playwright').chromium,signal,report)
+  return collect(require('playwright').chromium,signal,report,details)
  }
 }]
 function registry(dir,connected,implementations=providers){
@@ -38,13 +38,13 @@ function registry(dir,connected,implementations=providers){
    if(!enabled||!connected||provider.probe()!=='ready')throw Error('Adapter unavailable')
    const scope=AbortSignal.any([signal,epoch.signal])
    scope.throwIfAborted()
-   return {signal:scope,async run(){
+   return {signal:scope,async run(_signal,details=false){
     scope.throwIfAborted()
     const result={jj:'unknown'}
     last=result
     const data=await provider.run(scope,(site,state)=>{
      if(!scope.aborted&&Object.hasOwn(result,site))result[site]=state
-    })
+    },details)
     scope.throwIfAborted()
     return data
    }}

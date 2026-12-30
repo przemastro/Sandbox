@@ -68,10 +68,13 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
   const input={profile:j.profile,goal:args.goal,context:args.context||'',tools:j.items.map(i=>({id:i.skill,description:i.description})),events:[]}
   input.canRefresh=args.refresh===true&&!!j.refs[reportSkill]
   const used=new Set()
-  let flows=args.flows,row,history
+  let flows=args.flows,row,history,market
   const horizons=[7,14].filter(d=>args.goal.match(/\d+/g)?.includes(String(d)))
-  const forecast=j.profile==='career'&&(/\b(7|14)\b|progno|forecast|wygas|wygaś|napływ|naplyw|tygod/i.test(args.goal)||!!flows)
-  if(forecast)input.requirement='Use qa-it-report for JJIT. Weekly archive and daily observations are separate. Missing values are null. Never estimate flows from counter differences. Use only computed conditional scenarios.'
+  const forecast=j.profile==='career'&&(horizons.length>0||!!flows)
+  if(j.refs[reportSkill]){
+   input.tools=input.tools.filter(t=>t.id===reportSkill)
+   input.requirement='Just Join IT only. Choose your approach. Saved daily IT/QA counters and weekly QA archive via use. Authorized refresh also reads public Testing listing dates across locations. Prefer refresh when current evidence is needed. Distinguish unique GUIDs from location counters.'
+  }
   try{
    check()
    if(forecast&&!j.refs[reportSkill])fail('source_denied')
@@ -79,7 +82,10 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
    if(!(await invoke()).ok)fail('model_unavailable')
    for(let turn=0;turn<args.maxCalls;turn++){
     check()
-    if(history)input.scenarios=scenarios(row,flows).filter(s=>!horizons.length||horizons.includes(s.days))
+    if(history&&forecast){
+     const automatic=market?.complete&&!flows
+     input.scenarios=scenarios(automatic?{date:row.date,jj:{qa:market.unique}}:row,automatic?market:flows).filter(s=>!horizons.length||horizons.includes(s.days))
+    }
     if(flows)input.userFlows=flows
     input.callsRemaining=args.maxCalls-turn
     if(j.refs[reportSkill]&&!await rt.webReady())fail('adapter_unavailable')
@@ -95,7 +101,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
     if(d.action==='use'||d.action==='refresh'){
      if(d.action==='refresh'&&(!input.canRefresh||d.skill!==reportSkill))fail('invalid_action')
      const item=j.items.find(i=>i.skill===d.skill)
-     if(!item||used.has(d.skill)||used.size>=3||input.callsRemaining===1)fail('invalid_action')
+     if(!input.tools.some(t=>t.id===d.skill)||!item||used.has(d.skill)||used.size>=3||input.callsRemaining===1)fail('invalid_action')
      const name=item.skill
      used.add(name)
      let record
@@ -108,24 +114,34 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
       if(!await rt.webReady())fail('adapter_unavailable')
       check()
       const refresh=d.action==='refresh'
+      if(refresh)params.listings=true
       let draft
       try{draft=await rt.hostInput(refresh?'career-refresh':'career-read',params,signal)}
       finally{if(refresh)globalThis.window?.dispatchEvent(new Event('web-activity'))}
       check()
       const {samples,archive=[]}=draft.data
       row=samples.at(-1)
-      if(!row)fail('input_missing')
+      if(!row&&!archive.length)fail('input_missing')
       const out=JSON.parse(await record.run(draft.data,signal))
       const measured=out.rows?.at(-1)
-      if(measured?.jj?.qa!==row.jj.qa||measured.date!==row.date||measured.jj.it!==row.jj.it)fail('input_missing')
+      if(row&&(measured?.jj?.qa!==row.jj.qa||measured.date!==row.date||measured.jj.it!==row.jj.it))fail('input_missing')
       history=true
-      const changes=[7,14].map(days=>{
+      const changes=row?[7,14].map(days=>{
        const date=new Date(Date.parse(row.date)-days*86400000).toISOString().slice(0,10)
        const prior=samples.find(s=>s.date===date)
        return {days,date,change:prior?row.jj.qa-prior.jj.qa:null}
-      })
-      evidence={source:'Just Join IT',daily:samples.slice(-30),weekly:archive.slice(-60),changes,qaShare:measured.jj.share,warning:draft.warning||null,
-       note:'No listing expirations or new arrivals from these aggregate counters. Only explicit user flows are usable.'}
+      }):[]
+      if(refresh&&row&&draft.market?.asOf===row.date&&draft.market.total===row.jj.qa)market=draft.market
+      const years=new Map()
+      for(const {date,jj} of samples){
+       const year=date.slice(0,4)
+       if(!years.has(year))years.set(year,{year,days:0,it:0,qa:0,first:date})
+       const y=years.get(year)
+       y.days++;y.it+=jj.it;y.qa+=jj.qa;y.last=date
+      }
+      const annual=[...years.values()].slice(-10).map(y=>({...y,it:y.it/y.days,qa:y.qa/y.days}))
+      evidence={source:'Just Join IT',daily:samples.slice(-30),weekly:archive.slice(-60),annual,changes,qaShare:measured?.jj?.share,warning:draft.warning||null,
+       market:market||null,note:'Annual means of observed days only. Weekly QA separate. Market: Warsaw, activePublications by publishedAt for preceding 7 days then prior 7, survivors only. Expiry through end of day +N including today, not closure. Incoming proxy scales mean of those weeks, range scales min/max, not confidence bounds. Never extrapolate incomplete coverage.'}
      }else{
       const data=await collect({id:j.profile,name,online:false,signal,enabled:guard,skill:record})
       if(data.state!=='completed')fail('input_missing')
@@ -137,6 +153,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
      continue
     }
     if(d.skill!==''||!safe(d.text,5500)||d.text.includes(j.key))fail('invalid_action')
+    if(d.action==='ask'&&j.refs[reportSkill]&&!history)fail('invalid_action')
     if(d.action==='ask'){
      if(input.callsRemaining===1)fail('limit')
      const answer=await ask(j,d.text,signal)
@@ -147,12 +164,13 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
     }
     if(!['finish','limited'].includes(d.action))fail('invalid_action')
     if(forecast&&(!history||input.scenarios.some(s=>s.count===null))){
-     const observed=row?'Odczyt '+row.date+' · QA '+row.jj.qa+'. ':''
+     const observed=market?'Just Join IT '+market.asOf+' · licznik '+market.total+', unikalne '+market.unique+' ('+(market.issue||'pełny odczyt')+'). Wygaśnięcia w próbie 7/14 dni '+(market.observedExpiry7??'brak')+'/'+(market.observedExpiry14??'brak')+'. ':row?'Odczyt '+row.date+' · QA '+row.jj.qa+'. ':''
      j.result={status:'limited',report:observed+'Brak pełnych danych dla Just Join IT. Scenariusz wymaga pomiaru dziennego, skumulowanych wygaśnięć i napływu ofert z tą samą datą bazową. Sam licznik nie określa kierunku zmian.'}
      return 'partial'
     }
     if(!used.size&&d.action==='finish')fail('invalid_action')
-    const appendix=forecast?'\nScenariusz warunkowy od '+row.date+' przy braku odnowień i podwójnego liczenia: '+input.scenarios.map(s=>s.days+' dni · '+row.jj.qa+' − '+s.expires+' + '+s.incoming+' = '+s.count).join(', '):''
+    const appendix=forecast&&market?.complete&&!flows?
+     '\nUnikalne JJIT '+market.asOf+' · '+market.unique+'. Publikacje nadal aktywne w ostatnich dwóch tygodniach (od najnowszego): '+market.activePublications.join('/')+'. Średnia i widełki tygodni, duża niepewność. Bez odnowień i wcześniejszych zamknięć. '+input.scenarios.map(s=>s.days+' dni: pozostaje '+market['remaining'+s.days]+' + napływ '+s.incoming+' ('+market['range'+s.days].join('–')+') = '+s.count).join(', '):forecast?'\nScenariusz warunkowy od '+row.date+' przy braku odnowień i podwójnego liczenia: '+input.scenarios.map(s=>s.days+' dni · '+row.jj.qa+' − '+s.expires+' + '+s.incoming+' = '+s.count).join(', '):''
     j.result={status:d.action==='limited'?'limited':'completed',report:d.text+appendix}
     return d.action==='limited'?'partial':'completed'
    }

@@ -23,7 +23,7 @@ async function load(file){
     return await readFile(file,'utf8')
   }catch(e){if(e.code!=='ENOENT')throw e;return null}
 }
-export async function prepare(file=historyFile,online=true,signal,get,day=today()){
+export async function prepare(file=historyFile,online=true,signal,get,day=today(),details=false){
   if(online&&typeof get!=='function')throw Error('Managed adapter required')
   const original=await load(file)
   const data=original===null?{samples:[]}:JSON.parse(original)
@@ -37,10 +37,12 @@ export async function prepare(file=historyFile,online=true,signal,get,day=today(
   const prior=data.samples.findLast(s=>valid(s.jj))
   if(last?.date>day)throw Error('Future date in history')
   let warning='',changed=false
-  if(online&&!(last?.date===day&&valid(last.jj))){
+  let market
+  if(online&&(details||!(last?.date===day&&valid(last.jj)))){
     try{
-      const row=await get(signal)
+      const row=await get(signal,details)
       if(row.date!==day||!valid(row.jj))throw Error('Incomplete collection')
+      if(details&&row.market?.asOf===day&&row.market.total===row.jj.qa)market=row.market
       const jj={it:row.jj.it,qa:row.jj.qa}
       if(last?.date===day)last.jj=jj
       else data.samples.push({date:day,jj})
@@ -53,7 +55,7 @@ export async function prepare(file=historyFile,online=true,signal,get,day=today(
   }
   const samples=data.samples.filter(s=>valid(s.jj)).map(({date,jj})=>({date,jj:{it:jj.it,qa:jj.qa}}))
   if(!samples.length&&!archive.length)throw Error('No Just Join IT observations')
-  return {uniqueBase,data:{samples:samples.slice(-380),...(archive.length?{archive}:{})},warning,async commit(){
+  return {market,uniqueBase,data:{samples:samples.slice(-380),...(archive.length?{archive}:{})},warning,async commit(){
     if(!changed)return
     await mkdir(dirname(file),{recursive:true,mode:0o700})
     const lock=file+'.lock'

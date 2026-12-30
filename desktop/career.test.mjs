@@ -285,3 +285,17 @@ test('weekly projections respect missing slots, year boundaries and optional pri
  assert.equal(html.match(/<rect /g).length,61)
  assert.equal(html.match(/stroke-width="4"/g).length,59)
 })
+
+import {summarize,listings} from './adapters/testing.mjs'
+test('Warsaw calendar horizons, survivor windows, duplicate and coverage gates',()=>{
+ const now=Date.parse('2026-03-26T14:00:00Z')
+ const a=listings('"publishedAt":"2026-03-25T10:00:00Z","expiredAt":"2026-04-02T21:59:59Z","guid":"abcdefgh","multilocation":[{"slug":"a"},{"slug":"b"}]')[0]
+ const b={...a,guid:'other-id',start:now-10*86400000,end:a.end+1000}
+ const m=summarize([a,b],4,now,null,true)
+ assert.deepEqual([m.unique,m.expires7,m.expires14,m.incoming7,m.incoming14],[2,1,2,1,2])
+ for(const rows of [[a],[a,a],[a,{...b,end:NaN}]]){
+  assert.equal(summarize(rows,4,now,null,true).expires7,undefined)
+ }
+ assert.equal(summarize([a],2,now,null,true).incoming7,undefined)
+ assert.equal(summarize([a,b],4,now).complete,false)
+})

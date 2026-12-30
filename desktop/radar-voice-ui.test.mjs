@@ -127,6 +127,7 @@ test('voice starts the real free manager queue without opening the Radar tile or
   set innerHTML(html){
    for(const [,id] of html.matchAll(/id="([^"]+)"/g))new Element().id=id
   }
+  querySelectorAll(){return [new Element(),Object.assign(new Element(),{parentElement:this})]}
   querySelector(){return new Element()}
   append(child){this.children.push(child)}
   replaceChildren(){this.children=[]}
