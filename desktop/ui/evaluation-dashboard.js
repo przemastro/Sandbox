@@ -10,7 +10,9 @@ const validTag=s=>typeof s==='string'&&/^[a-z0-9._:/-]{1,160}$/i.test(s)
 const hex=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s)
 const model=r=>r.evaluator?.candidate||r.requested||'Skill only'
 const judge=r=>r.evaluator?.judge||'None'
-const mode=r=>r.evaluator?(r.evaluator.candidate_digest?'generated':'direct'):r.requested?'unavailable':'deterministic'
+const weights=r=>r.advanced?.digest??r.evaluator?.candidate_digest
+const failures=['decision','boundary','completion','tools','continuation','sequence','questions','context','evidence','memory','consistency']
+const mode=r=>r.advanced?'advanced-'+r.advanced.mode:r.evaluator?(r.evaluator.candidate_digest?'generated':'direct'):r.requested?'unavailable':'deterministic'
 const stamp=r=>r.at?new Date(r.at).toISOString().slice(2,16).replace('T',' '):'Legacy'
 const runLabel=r=>model(r)+' · '+stamp(r)+' · '+r.run.slice(0,6)
 const identity=r=>JSON.stringify([mode(r),r.evaluator?.judge_digest,r.evaluator?.policy])
@@ -29,6 +31,10 @@ export function readDashboard(data){
   if(!legacy&&(typeof r.at!=='string'||!Number.isFinite(Date.parse(r.at))))invalid()
   if(r.requested!=null&&!validTag(r.requested))invalid()
   const e=r.evaluator
+  const ad=r.advanced
+  if(ad!=null&&(legacy||e||!validTag(r.requested)||!['scripted','ollama'].includes(ad.mode)||
+     !Number.isSafeInteger(ad.seed)||!Number.isInteger(ad.repeat)||ad.repeat<2||ad.repeat>5||
+     (ad.mode==='scripted'?(ad.digest!==null||r.requested!=='scripted'):!validTag(ad.digest))))invalid()
   if(legacy&&!e&&r.cases.some(c=>scored(c)))invalid()
   if(e&&(!validTag(e.judge)||!validTag(e.candidate)))invalid()
   if(e&&!legacy&&(!validTag(e.policy)||!validTag(e.judge_digest)||
@@ -39,6 +45,8 @@ export function readDashboard(data){
       typeof c.id!=='string'||!/^[a-z0-9-]{1,64}$/.test(c.id)||ids.has(c.id)||
       !['PASS','FAIL','ERROR','BLOCKED'].includes(c.status)||
       (c.key!=null&&!hex(c.key))||(c.ms!=null&&(!Number.isSafeInteger(c.ms)||c.ms<0)))invalid()
+   if(ad&&(!scored(c)||!Array.isArray(c.failures)||c.failures.length>failures.length||
+     c.failures.some(f=>!failures.includes(f))||Boolean(c.failures.length)!==(c.status==='FAIL')))invalid()
    ids.add(c.id)
    if(Boolean(c.scores)!==Boolean(scored(c)&&e))invalid()
    if(c.scores)for(const name of metrics){
@@ -126,7 +134,7 @@ export function trend(runs,a,b,rows){
  function series(selected){
   if(!selected)return []
   return runs.slice(runs.indexOf(selected)).filter(r=>identity(r)===identity(selected)&&
-   r.evaluator?.candidate_digest===selected.evaluator?.candidate_digest).map(r=>{
+   weights(r)===weights(selected)).map(r=>{
     const matched=r.cases.filter(c=>keys.has(c.id)&&c.key===keys.get(c.id)&&scored(c))
     return {name:runLabel(r),value:matched.length===keys.size?summary(matched).rate:null}
    }).slice(0,8)
@@ -163,7 +171,7 @@ export function mountDashboard(card,initial=null){
  <span class="ae-flag" hidden>DEMO DATA</span>
  <label class="ae-import">Import results<input type="file" accept=".json,application/json" multiple></label></div>
  <div role="status" class="ae-msg"></div>
- <div class="ae-empty">Open <b>dashboard.json</b> for run history and model comparison, or <b>semantic.json</b> to inspect an earlier run. Files stay on this device.</div>
+ <div class="ae-empty">Open <b>advanced.json</b> for conversation tests, <b>dashboard.json</b> for run history and model comparison, or <b>semantic.json</b> to inspect an earlier run. Files stay on this device.</div>
  <div class="ae-body" hidden>
  <div class="ae-controls">
  <label><span class="ae-a">●</span> Primary run<select aria-label="Primary run"></select></label>
@@ -193,7 +201,7 @@ export function mountDashboard(card,initial=null){
   const meta=q('.ae-meta')
   meta.replaceChildren(title(a,'ae-a'))
   if(b)meta.append(title(b,'ae-b'))
-  meta.append(el('span','','Judge · '+judge(a)),el('span','',stamp(a)+(a.at?' UTC':'')))
+  meta.append(el('span','',a.advanced?'Advanced · '+a.advanced.mode+' · seed '+a.advanced.seed+' · ×'+a.advanced.repeat:'Judge · '+judge(a)),el('span','',stamp(a)+(a.at?' UTC':'')))
   const cards=q('.ae-cards')
   cards.replaceChildren()
   function card(name,value,note,cls=''){
@@ -201,7 +209,8 @@ export function mountDashboard(card,initial=null){
   }
   card('Primary pass rate',pct(base.rate),base.pass+' / '+base.done+' scored','ae-a')
   card('Cases scored',base.done+' / '+base.total,(base.total-base.done)+' blocked or errors')
-  card('Regressions',base.regressions,'vs previous valid verdict',base.regressions?'ae-warn':'')
+  if(a.advanced)card('Inconsistent',rows.filter(c=>c.failures.includes('consistency')).length,'across repeated conversations')
+  else card('Regressions',base.regressions,'vs previous valid verdict',base.regressions?'ae-warn':'')
   card('P95 duration',seconds(base.p95),'end-to-end per case')
   const plot=q('.ae-trend')
   plot.replaceChildren()
@@ -226,7 +235,7 @@ export function mountDashboard(card,initial=null){
   }
   const note=q('.ae-pairs')
   note.className='ae-pairs'
-  if(!b)note.textContent=scores?'Means over scored cases.':'No semantic scores in this run.'
+  if(!b)note.textContent=a.advanced?'A case passes only if every repetition passes and the outcomes agree.':scores?'Means over scored cases.':'No semantic scores in this run.'
   else if(!pairs.length){
    note.classList.add('ae-warn')
    note.textContent='No valid pairs. Check judge, dataset, revisions and available results.'
@@ -252,7 +261,7 @@ export function mountDashboard(card,initial=null){
   }
   drawTable=()=>{
    const table=el('table'),head=el('thead'),body=el('tbody')
-   const fields=['Assistant','Case','Primary',...(b?['Baseline']:[]),...titles,'Duration']
+   const fields=['Assistant','Case','Primary',...(b?['Baseline']:[]),...(a.advanced?['Failed checks']:titles),'Duration']
    head.append(add(el('tr'),...fields.map(f=>el('th','',f))))
    const badge=s=>add(el('td'),el('span','ae-pill ae-'+s,s||'—'))
    for(const c of rows){
@@ -262,7 +271,11 @@ export function mountDashboard(card,initial=null){
        status.value==='won'?!(d?.status==='FAIL'&&c.status==='PASS'):status.value&&c.status!==status.value)continue
     const row=add(el('tr'),el('td','',label[c.profile]),el('td','',c.id),badge(c.status))
     if(b)row.append(badge(d?.status))
-    for(const key of metrics){
+    if(a.advanced){
+     const cell=el('td',c.failures.length?'ae-warn':'',c.failures.join(', ')||'—')
+     if(d)cell.append(el('small','ae-b',d.failures.join(', ')||'—'))
+     row.append(cell)
+    }else for(const key of metrics){
      const score=c.scores?.[key],min=c.thresholds?.[key]
      const cell=el('td',score<min?'ae-warn':'',pct(score))
      if(min)cell.title='Threshold '+pct(min)
@@ -283,7 +296,7 @@ export function mountDashboard(card,initial=null){
   const a=runs.find(r=>r.run===primary.value)
   const others=runs.filter(r=>r!==a)
   const eligible=others.filter(r=>paired(a,r).length)
-  const alt=eligible.find(r=>r.evaluator?.candidate_digest!==a.evaluator?.candidate_digest)||eligible[0]
+  const alt=eligible.find(r=>weights(r)!==weights(a))||eligible[0]
   selectOptions(compare,[['','No comparison'],...others.map(r=>[r.run,runLabel(r)+(eligible.includes(r)?'':' · unmatched')])],alt?.run||'')
   const profiles=[...new Set(a.cases.map(c=>c.profile))]
   selectOptions(filter,[['','All assistants'],...profiles.map(p=>[p,label[p]])],'')
@@ -317,7 +330,7 @@ export function mountDashboard(card,initial=null){
   try{
    if(files.length>10||files.reduce((s,f)=>s+f.size,0)>12000000)invalid()
    load(await Promise.all(files.map(async f=>JSON.parse(await f.text()))))
-  }catch{message.textContent='Import failed. Select valid dashboard.json or semantic.json files, up to 12 MB total.'}
+  }catch{message.textContent='Import failed. Select valid advanced.json, dashboard.json or semantic.json files, up to 12 MB total.'}
   finally{file.disabled=false;file.value=''}
  }
  if(initial)load([initial])

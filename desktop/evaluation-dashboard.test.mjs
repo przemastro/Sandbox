@@ -61,3 +61,22 @@ test('legacy reports can be inspected without claiming comparability',()=>{
  assert.equal(summary(legacy.cases).done,3)
  assert.deepEqual(paired(legacy,run(2)),[])
 })
+
+test('advanced reports validate failure codes and separate scripted from live decisions',()=>{
+ const make=(n,mode='ollama')=>{
+  const r=run(n)
+  r.evaluator=null
+  r.requested=mode==='ollama'?'model'+n:'scripted'
+  r.advanced={seed:42,repeat:2,mode,digest:mode==='ollama'?'digest'+n:null}
+  r.cases=r.cases.map(({scores,thresholds,...c})=>({...c,failures:c.status==='FAIL'?['memory']:[]}))
+  return r
+ }
+ const [a,b,c]=validate([make(1),make(2),make(3,'scripted')])
+ assert.equal(paired(a,b).length,3)
+ assert.equal(paired(a,c).length,0)
+ assert.equal(trend([a,b,c],a,null,a.cases).length,1)
+ for(const value of [[],['unknown'],null]){
+  a.cases[0].failures=value
+  assert.throws(()=>validate([a]))
+ }
+})

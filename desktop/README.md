@@ -276,3 +276,7 @@ Use the [evaluation framework](https://github.com/przemastro/asqo-agent-evaluati
 Open **Agent Evaluation Assistant → Import results** and choose the framework's artifacts/dashboard.json. This replaces the preview with the latest completed runs. The dashboard reads local files in memory. A standalone dashboard.html works offline with no server. Previous semantic.json files remain readable, but have no verified pairing keys.
 
 Select a primary run, a comparison and an assistant. The top cards cover the primary selection. The two charts compare only shared, scored cases. Run offsets count backwards from each selected run, independently of calendar time. Missing history leaves gaps. The model table intersects cases across the selected candidates and latest compatible runs for up to six distinct weights. Duration covers the entire request, including polling and optional judging. Search and verdict filters affect only the case table. Violet values show the comparison run.
+
+### Advanced agent testing
+
+Import advanced.json from the evaluation framework in Agent Evaluation Assistant. The run lists the seed, repetition count, provider mode and failed checks per conversation. Scripted decisions exercise the Manager without inference. Ollama runs use a local candidate. Comparisons require matching scenarios and execution mode. Duration includes every repetition.

@@ -1,5 +1,5 @@
 b3f9e7a1e2296a2855f88c510da640c9d747897ceabc04f740f22ef00730e0b2  ./CLASSIC.md
-3f2a7bcee647f1eafa7eca87be116489dfc7729cfac4a737a72d73dec1433a0c  ./README.md
+31c0f0c65b8fca06d6b2fad0dc229cd6fc6c2e0e6c8f55e7ace1292c33cb8982  ./README.md
 435218e7b70ac7fc2f2e37b266b06dfb6d8a4228efc078fad85be9dcc39132ab  ./Start.command
 e6acc566d9e8c774d55067605b25402003a4907a3821f7b27de41d7b600f0c50  ./adapters/registry.cjs
 4b8cd6624c617d5f812bb832340842615ccd377da8a30d060771ea769a99b188  ./adapters/testing.mjs
@@ -24,7 +24,7 @@ a2c9e43cff37b6513d8d224c2e35a30d8a08f8925c9fcce033a6eb6be425a99e  ./career/repor
 d5d535ee32d46ef7a628068d4a52c4cb8115f4f26167eb82f5bb51d199d9b5bf  ./defensive-sources.test.mjs
 80909f87defc62578c1346bdd5951094f7919173bdd1a30345b697136020486d  ./desktop-test.mjs
 48c023d243ec4a15c899999f74bc36b6259260e55aaaa46850413ad4c7183fdf  ./desktop.css
-034dd6675afbe5c6df40dd206a3a1a5059ee34a30311530ffef9fcf8d0eca719  ./evaluation-dashboard.test.mjs
+9c433516e9db68635e6d137e36c352355fd22eaed9e6239ac33f80c350c01e1c  ./evaluation-dashboard.test.mjs
 4f48412cc0e9cdaff81ee700ce45f811050b11bbb4e3b61cee6ed91326837389  ./evaluation.test.mjs
 a0d7dc5afb88b90b24d153ed9a54bdb3510c6ae15bd24a75805643d50322c719  ./frame.hash
 04e66ae16a940f0b9f86ecbde6222b10b9910cf6a4f9d3331ddebda7c86ee82f  ./google-host.cjs
@@ -92,7 +92,7 @@ fc3ed0390a17069a0241b11b90eeeaf360950b5df3388ffd2610a0ce56aaa616  ./ui/desktop.j
 4be4936de81b65ee2a2fcac8e6b88b9417595421a796f7faf1c7f2af14505daa  ./ui/device-store.js
 7c9798d51e967f6fdbe1ffa0fd983f75c888e686b620ca6fd056ca0e36b07392  ./ui/document-draft.js
 5fc49a250c225db1be46ce51f95019833a86cc006f7ab6ed20f582547bdd5d94  ./ui/evaluation-dashboard.css
-a2af71efa8de57da3e8f4960574d1d64b116411fb01bb0cac742d635c0cc1d36  ./ui/evaluation-dashboard.js
+ce08f0c61f43fc11eff75bbcc7b690df4f32d7f2b3d483b12c4f3415717955ed  ./ui/evaluation-dashboard.js
 81e2652b0b5753918dce75e58ab9f2b02daf1479f0b1accfd0b16fdc175e1081  ./ui/evaluation.js
 51da2464073102b1c3ff7764b9b85cda7199a8cc562499aad1ae5886934761a9  ./ui/evidence.js
 8f935972f47512afef354934914053257bd041522a36bfd0b345990e83fd76d6  ./ui/execution-snapshot.js
