@@ -158,7 +158,7 @@ The runtime checks the selected ID through [Retrieve model](https://developers.o
 
 ### Career market analysis
 
-Delegate the business goal with qa-it-report, the selected API model, explicit sharing and cost approvals and a call cap. Enable Web Playwright and approve refresh separately for live evidence. The specialist chooses saved observations or a fresh read. Only a delegated refresh reads listing dates, including when a daily sample exists. No report or measurement is committed. A local HTML report keeps the counter workflow.
+Delegate the business goal with qa-it-report, the selected API model, explicit sharing and cost approvals and a call cap. Enable Web Playwright and approve refresh separately for live evidence. The specialist chooses saved observations or a fresh read. Only a delegated refresh reads listing dates, including when a daily sample exists. A consented refresh saves only approved aggregate measurements and deterministic outlooks locally. A local HTML report keeps the counter workflow.
 
 Compare only overlapping coverage. The model sees up to 30 daily samples, the latest 120 weekly QA observations and observed-week averages for up to 20 years, and observed-day IT and QA means from the last 380 valid rows (up to ten years). Sparse years cannot establish seasonality. Next-year scenarios may be qualitative. Ask only for unresolved blockers.
 
@@ -187,3 +187,34 @@ When connection is unreachable, issue distinguishes missing or invalid registrat
 Use agent_status on the same run. api.call 0 identifies model lookup. Calls 1–6 identify model decisions. api.code includes max_output_tokens, content_filter, refusal, failed or response validation issues. The latest API operation and rejected decision are separate. A paidAttempt records only an attempt, never proof of delivery or billing. usage_confirmed means accepted token counts priced locally, not an invoice. not_sent refers only to the indicated operation. Unknown usage or pending settlement leaves the reservation counted against limits. Review provider accounting before taking further paid action. No automatic retries or higher limits.
 
 Manager activity retains safe per-run diagnostics alongside the last 1000 local records under existing retention rules. Older entries may have only a status. Live reports remain session-scoped. No raw error, credential, model text or prompt is copied to the history.
+
+### Career memory and reviewed lessons
+
+Use diagnose_assistant with {"skill":"qa-it-report","delegation":true} to check checks.inventory without starting the model or contacting the portal. The summary gives first and last dates, counts and internal gaps (five ordinal positions per month for weekly data), scan quality, lessons and forecast counts. A gap does not mean zero. Ready, enabled Web Playwright and verified source gates still apply. The model sees inventory before choosing a skill only with delegation approvals. The skill then supplies bounded recent evidence, reviewed comparisons, forecast errors and summaries. Long series may be shortened to fit the existing evidence budget.
+
+With explicit refresh permission and the agent's refresh decision, the approved host writes career-scans-v1.json in ~/.asqo/career after validating the worker result. One aggregate per Warsaw date, most recent 400 calendar days, pruned on the next write. Repeating identical data is harmless. A complete scan may replace a partial one. Conflicting readings fail closed. No listing IDs, text, contacts, prompts or raw answers are retained. The older daily series remains separate and takes precedence for daily counters. Incomplete scans never establish an actual unique total. An empty partial scan has unknown coverage. An older scan is historical evidence only. No automatic refresh or retry.
+
+Optional local import in ~/.asqo/career/career-evidence.json (synthetic format example):
+
+```json
+{
+  "observations": [
+    {"metric":"unique","date":"2024-12-23","value":35},
+    {"metric":"unique","date":"2024-12-31","value":42}
+  ],
+  "forecasts": [
+    {"metric":"unique","issued":"2024-12-23","target":"2024-12-31","value":40}
+  ],
+  "lessons": [
+    {"metric":"unique","from":"2024-12-23","to":"2024-12-31","finding":"increase","status":"verified"}
+  ]
+}
+```
+
+All arrays optional. Each allows at most 5000 entries, file limit 2 MB. Dates are Warsaw calendar days. Use qa for location counts or unique for distinct listings. Import only dated measurements of this same JJIT Testing population. For ordinal weekly QA continue using career-archive-YYYY.json. Optional estimates entries such as {"week":"2024-12-4","value":33} require that weekly QA entry and represent estimated unique counts only. The existing uniqueBase calibration remains separate. Never import inferred estimates as observations. Equal keys deduplicate, inconsistent values stop import. Fix the source file and repeat diagnosis. Files remain user-controlled and are reread on the next request.
+
+Review a comparison locally before setting verified. Only increase, decrease or flat matching two exact observations can enter memory. Change status to rejected or revoked, or remove the entry, to withdraw it for subsequent analyses. No free-form model instruction or unreviewed narrative can become a lesson. Review and remove obsolete lessons when their source observations expire. Historical import provenance and original issue dates are user attestations.
+
+Generated unique scenarios freeze the survivor-based method, point and range on the acquisition date for 7 and 14 days. Imported forecasts preserve actual 1–365 day intervals including 8 and 15. Only a matching metric and exact completed target day can score. Error is forecast minus actual. Scores group by source, metric and horizon with sample size, bias and mean absolute error. Small samples and survivor bias limit interpretation. Expiration schedules do not establish observed closures. The two publication windows count surviving listings, not all past arrivals.
+
+Local HTML report forecasts use a separate career-weekly-outlooks.json ledger (latest 240 projections). Only targets strictly after the issue month can be frozen without assuming an exact week date. Score only after the target month with an exact ordinal match, separately by slot horizon. Missing and immature outcomes never score. These files are local data. Removing them forgets their respective histories. Do not edit generated ledgers or place private files in Git.

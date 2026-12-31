@@ -14,9 +14,14 @@ export function careerHost(file=historyFile,out=reportFile,get,details=false){
       setTimeout(()=>pending.delete(ticket),60000).unref()
       // Keep the full history on disk and bound the isolated worker response.
       const data=structuredClone(draft.data)
-      return {...(draft.market?{market:draft.market}:{}),data,ticket,warning:draft.warning}
+      return {memory:draft.evidence,fresh:draft.fresh,...(draft.market?{market:draft.market}:{}),data,ticket,warning:draft.warning}
     }
     const draft=pending.get(id?.ticket)
+    if(op==='career-remember'&&details&&draft?.fresh){
+      pending.delete(id.ticket)
+      await draft.persist(signal)
+      return true
+    }
     if(op!=='career-save'||!draft||typeof id.output!=='string'||id.output.length>128000)throw Error('Invalid report')
     pending.delete(id.ticket)
     const output=JSON.parse(id.output,(key,value)=>{
@@ -30,6 +35,7 @@ export function careerHost(file=historyFile,out=reportFile,get,details=false){
     await draft.commit()
     signal.throwIfAborted()
     await save(out,html)
+    if(result.weekly)await draft.rememberWeekly(result.weekly.predictions,signal)
     return [...(result.weekly?.notes??[]),...result.notes].join('\n')+'\n~/.asqo/career/Career-QA-IT.html'
   }
 }

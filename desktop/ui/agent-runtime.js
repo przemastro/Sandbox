@@ -19,6 +19,7 @@ export function configuredModel(profile,storage,choice){
 export const runtime={
  key:savedModelKey,model:id=>configuredModel(id,localStorage,selected(id)),session:()=>globalThis.document?.getElementById('agent-session')?.checked===true,
  webReady,hostInput,vault:modelVaultState,
+ inventory:signal=>hostInput('career-check',{profile:'career',skill:'qa-it-report',capability:'public-job-counters'},signal),
  async budget(model,skill){
   const body=payload(model,{tools:[{id:skill}],events:[],callsRemaining:2})
   return update('ledger',row=>{

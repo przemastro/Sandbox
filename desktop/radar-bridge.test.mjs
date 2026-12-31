@@ -809,3 +809,69 @@ test('delegated archive-only review uses verified source and separate weekly yea
  assert.deepEqual(evidence.daily,[])
  close()
 })
+
+test('Career inventory through MCP, authorized refresh, restart and consented recall without web',{skip:!unix,timeout:30000},async t=>{
+ const {call,close,poll,runtime,prompts,actions,calls,state}=await modelSession(t)
+ const {careerHost}=await import('./career/host.mjs')
+ const {prepare,today}=await import('./career/history.mjs')
+ const dir=await mkdtemp(join(tmpdir(),'career-memory-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ const file=join(dir,'history.json'),disk=join(dir,'career-scans-v1.json')
+ let network=0,host
+ const reset=()=>{host=careerHost(file,join(dir,'unused'),async()=>{
+  network++
+  return {date:today(),jj:{it:150,qa:75},market:{asOf:today(),total:75,unique:36,complete:true,activePublications:[6,4],observedExpiry7:6,observedExpiry14:10,raw:'private text'}}
+ },true)}
+ reset()
+ runtime.inventory=async signal=>{
+  try{
+   const {evidence}=await prepare(file,false,signal)
+   return {state:'daily',inventory:evidence.inventory}
+  }catch{return 'no_history'}
+ }
+ runtime.hostInput=async(op,scope,signal)=>{
+  assert.equal(scope.profile,'career')
+  assert.equal(scope.skill,'qa-it-report')
+  if(op==='career-check')return runtime.inventory(signal)
+  return host(op,op==='career-remember'?scope:'career',signal)
+ }
+ const probe=()=>call('diagnose_assistant',{skill:'qa-it-report',delegation:true})
+ const run=async extra=>poll((await call('delegate_agent',{...agentArgs(),...extra})).runId)
+ assert.equal((await probe()).checks.savedInput,'no_history')
+ assert.equal(calls.length,0)
+ actions.push({action:'refresh',skill:'qa-it-report',text:''})
+ assert.equal((await run({refresh:false})).reason,'invalid_action')
+ assert.equal(network,0)
+ await assert.rejects(readFile(disk),/ENOENT/)
+ const plan=action=>actions.push({action,skill:'qa-it-report',text:''},{action:'finish',skill:'',text:'Porównanie.'})
+ plan('refresh')
+ assert.equal((await run({refresh:true})).status,'completed')
+ const from='2020-12-30',to='2021-01-07'
+ await writeFile(join(dir,'career-evidence.json'),JSON.stringify({
+  observations:[{metric:'unique',date:from,value:50},{metric:'unique',date:to,value:40}],
+  forecasts:[{metric:'unique',issued:from,target:to,value:41}],
+  lessons:[{metric:'unique',from,to,finding:'decrease',status:'verified'}]
+ }))
+ reset()
+ assert.equal(network,1)
+ const before=calls.length
+ const report=await probe()
+ assert.equal(report.checks.inventory.unique.count,3)
+ assert.equal(report.checks.inventory.forecasts,3)
+ assert.doesNotMatch(JSON.stringify(report),/private text|activePublications/)
+ assert.equal((await call('delegate_agent',{...agentArgs(),sendData:false})).reason,'consent_required')
+ assert.equal(calls.length,before)
+ plan('use')
+ assert.equal((await run({refresh:false})).status,'completed')
+ assert.equal(network,1)
+ assert.equal(prompts.at(-2).saved.inventory.scans.count,1)
+ assert.equal(prompts.at(-1).events[0].evidence.memory.scans[0].unique,36)
+ assert.equal(prompts.at(-1).scenarios[0].count,35)
+ const memory=prompts.at(-1).events[0].evidence.memory
+ assert.equal(memory.lessons[0].finding,'decrease')
+ assert.equal(memory.scores[0].horizon,8)
+ assert.equal(memory.scores[0].mae,1)
+ assert.doesNotMatch(JSON.stringify(prompts),/private text/)
+ state.on=false
+ assert.equal((await probe()).checks.inventory,undefined)
+})

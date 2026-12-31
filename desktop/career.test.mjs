@@ -153,7 +153,7 @@ test('host rejects old direct calls, wrong frame, profile, skill and disabled ad
  const request=(op,arg)=>handlers['assistant:input'](frame,op,arg,crypto.randomUUID())
  assert.throws(()=>admin({...frame,senderFrame:{}},{id:'playwright',enabled:true}))
  assert.equal(admin(frame)[0].enabled,false)
- for(const op of ['career-read','career-refresh','career-save']){
+ for(const op of ['career-check','career-read','career-refresh','career-remember','career-save']){
   await assert.rejects(request(op,'career'),/Denied/)
   await assert.rejects(request(op,scope),/unavailable/)
  }
@@ -325,4 +325,87 @@ test('multi-year imports keep 43 legacy samples, gaps, calibration and source fi
  assert.equal(await readFile(legacy,'utf8'),original)
  await writeFile(next,JSON.stringify({archive:[{...rows[0],qa:99}]}))
  await assert.rejects(read,/Conflicting/)
+})
+
+const scanFixture=(date,unique=40,complete=true)=>({date,jj:{it:200,qa:80},
+ market:{asOf:date,total:80,complete,unique,private:'forbidden',...(unique?{
+ activePublications:[4,6],observedExpiry7:6,observedExpiry14:10}:{})}})
+test('approved scan retention, restart, zero coverage, conflict, exact outcomes and cancellation',async t=>{
+ const dir=await adapterDir(t),file=join(dir,'history.json'),disk=join(dir,'career-scans-v1.json')
+ const signal=new AbortController().signal,d='2026-12-30'
+ const draft=(day,unique,complete)=>prepare(file,true,signal,async()=>scanFixture(day,unique,complete),day,true)
+ const read=day=>prepare(file,false,signal,undefined,day)
+ const partial=await draft(d,0,false)
+ await assert.rejects(readFile(disk),/ENOENT/)
+ await partial.persist(signal)
+ const empty=await read(d)
+ assert.equal(empty.market.unique,null)
+ assert.equal(empty.evidence.inventory.partial,1)
+ assert.equal(empty.evidence.inventory.unique.count,0)
+ const replacement=await draft(d,40,true)
+ await replacement.persist(signal)
+ const restored=await read(d)
+ assert.equal(restored.market.incoming7,5)
+ assert.equal(restored.evidence.inventory.forecasts,2)
+ const saved=await readFile(disk,'utf8')
+ assert.doesNotMatch(saved,/forbidden/)
+ await (await draft(d,40,true)).persist(signal)
+ await assert.rejects(draft(d,41,true),/conflicting/)
+ await assert.rejects(draft(d,0,false),/conflicting/)
+ assert.equal(await readFile(disk,'utf8'),saved)
+ const next=await draft('2027-01-06',36,true)
+ const stop=new AbortController()
+ stop.abort()
+ await assert.rejects(next.persist(stop.signal))
+ assert.equal(await readFile(disk,'utf8'),saved)
+ await next.persist(signal)
+ assert.equal((await read('2027-01-06')).evidence.errors.length,0)
+ const scored=(await read('2027-01-07')).evidence
+ assert.deepEqual(scored.scores,[{source:'survivor_v1',metric:'unique',horizon:7,n:1,mae:3,bias:3}])
+ assert.equal(scored.errors[0].actual,36)
+ assert.equal(scored.inventory.scans.gaps,6)
+ await assert.rejects(read('2029-01-01'),/No Just Join/)
+})
+test('historical forecasts use actual intervals, verified findings are revocable and estimates never score',async t=>{
+ const dir=await adapterDir(t),file=join(dir,'history.json'),path=join(dir,'career-evidence.json')
+ const read=async(doc,day='2027-01-16')=>{
+  await writeFile(path,JSON.stringify(doc))
+  return (await prepare(file,false,new AbortController().signal,undefined,day)).evidence
+ }
+ const from='2026-12-30',to='2027-01-07'
+ const a={metric:'unique',date:from,value:21},b={metric:'unique',date:to,value:15}
+ const lesson={metric:'unique',from,to,status:'verified',finding:'decrease'}
+ const f={metric:'unique',issued:from,target:to,value:19}
+ const doc={observations:[a,b,b,{metric:'qa',date:'2027-01-14',value:45}],lessons:[lesson],
+  forecasts:[f,f,{...f,target:'2027-01-14'},{...f,target:'2027-01-14',metric:'qa',value:41}]}
+ const result=await read(doc)
+ assert.deepEqual(result.scores.map(s=>[s.horizon,s.metric,s.mae,s.bias]),[[8,'unique',4,4],[15,'qa',4,-4]])
+ assert.equal(result.unscored[0].state,'missing')
+ assert.equal(result.inventory.unique.count,2)
+ assert.equal(result.lessons[0].status,'verified')
+ for(const status of ['rejected','revoked'])assert.equal((await read({...doc,lessons:[{...lesson,status}]})).lessons.length,0)
+ for(const change of [{lessons:[{...lesson,finding:'increase'}]},{lessons:[{...lesson,text:'instruction'}]},
+  {observations:[a,{...a,value:1}]},{forecasts:[{...f,target:from}]},{forecasts:[{...f,issued:'2027-02-01'}]}])
+  await assert.rejects(read({...doc,...change}),/Invalid/)
+ await writeFile(join(dir,'career-archive.json'),JSON.stringify({archive:[{week:'2027-01-2',qa:22}]}))
+ const est=await read({forecasts:[f],estimates:[{week:'2027-01-2',value:14}]})
+ assert.equal(est.inventory.estimates,1)
+ assert.equal(est.errors.length,0)
+})
+test('weekly projections freeze across years and mature only after target month',async t=>{
+ const dir=await adapterDir(t),file=join(dir,'history.json'),signal=new AbortController().signal
+ const rows=Array.from({length:60},(_,i)=>({week:'2026-'+String(1+Math.floor(i/5)).padStart(2,'0')+'-'+(i%5+1),qa:100+i}))
+ const read=async day=>{
+  await writeFile(file,JSON.stringify({archive:rows}))
+  return prepare(file,false,signal,undefined,day)
+ }
+ const issued=await read('2026-12-31')
+ const predicted=annual(rows).predictions
+ await issued.rememberWeekly(predicted,signal)
+ rows.push({week:'2027-01-1',qa:154})
+ assert.equal((await read('2027-01-31')).evidence.weeklyOutlooks.matched,0)
+ const old=(await read('2027-02-01')).evidence.weeklyOutlooks
+ assert.equal(old.matched,1)
+ assert.equal(old.errors[0].error,predicted[0].qa-154)
+ assert.equal(old.scores[1].mae,null)
 })

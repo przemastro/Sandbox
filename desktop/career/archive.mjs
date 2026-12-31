@@ -104,5 +104,5 @@ export function annual(rows,cal){
  <p>Każdy miesiąc ma pięć pozycji I–V. Cele bez odczytu pominięto. Odstępy są przybliżone, bo archiwum nie zawiera dokładnych dat tygodniowych.</p>`:''}
  <p>Jeden portal nie opisuje całej branży. Ten szereg nie pozwala ustalić przyczyn zmian ani potwierdzić sezonowości.</p>
  <details><summary>Odczyty tygodniowe</summary><table><tr><th>Tydzień</th><th>Oferty</th>${ratio?'<th>Szacowane unikalne</th>':''}</tr>${body}</table></details></section>`
- return {notes:notes.concat(outlook),html}
+ return {notes:notes.concat(outlook),html,predictions}
 }

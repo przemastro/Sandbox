@@ -22,7 +22,19 @@ function sanitize(value){
   checks[key]=allowed.includes(state)?state:'unknown'
  }
  if(value&&Object.hasOwn(value,'delegation')){
-  if(Object.hasOwn(value,'savedInput'))checks.savedInput=['daily','weekly_only','no_history','invalid_history'].includes(value.savedInput)?value.savedInput:'unknown'
+  if(Object.hasOwn(value,'savedInput'))checks.savedInput=['daily','weekly_only','import_only','no_history','invalid_history'].includes(value.savedInput)?value.savedInput:'unknown'
+  if(value.inventory){
+   const inv=value.inventory,clean={}
+   const number=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000?n:null
+   for(const name of ['daily','weekly','qa','unique','scans','publications','scheduled']){
+    const row=inv[name]
+    const pattern=name==='weekly'?/^\d{4}-(0[1-9]|1[012])-[1-5]$/:/^\d{4}-\d\d-\d\d$/
+    const label=s=>typeof s==='string'&&pattern.test(s)?s:null
+    clean[name]={first:label(row?.first),last:label(row?.last),count:number(row?.count),gaps:number(row?.gaps)}
+   }
+   for(const k of ['complete','partial','estimates','lessons','forecasts','matched','weeklyForecasts','weeklyMatched'])clean[k]=number(inv[k])
+   checks.inventory=clean
+  }
   const gates={delegation:['supported','blocked'],agentSession:['granted','missing'],vault:['available','locked','missing','key_unavailable'],agentModel:['configured','blocked'],budget:['minimum_available','blocked'],providerAccess:[],taskConsent:['required']}
   for(const [key,allowed] of Object.entries(gates))checks[key]=allowed.includes(value[key])?value[key]:'unknown'
  }

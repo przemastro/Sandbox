@@ -85,21 +85,21 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
   requests.set(key,controller)
   try{
    const dir=join(app.getPath('userData'),'approved-inputs')
-   if(['career-check','career-read','career-refresh','career-save'].includes(op)){
+   if(['career-check','career-remember','career-read','career-refresh','career-save'].includes(op)){
     if(id?.profile!=='career'||id.skill!=='qa-it-report'||id.capability!=='public-job-counters')throw Error('Denied')
     const lease=adapters.acquire(id,controller.signal)
     if(op==='career-check'){
      const {prepare}=await import('./career/history.mjs')
      try{
-      const {data}=await prepare(undefined,false,lease.signal)
+      const {data,evidence}=await prepare(undefined,false,lease.signal)
       lease.signal.throwIfAborted()
-      return data.samples.length?'daily':'weekly_only'
+      return {state:data.samples.length?'daily':data.archive?.length?'weekly_only':'import_only',inventory:evidence.inventory}
      }catch(e){
       lease.signal.throwIfAborted()
       return e.message==='No Just Join IT observations'?'no_history':'invalid_history'
      }
     }
-    if(op!=='career-save'){
+    if(op!=='career-save'&&op!=='career-remember'){
      if(session)throw Error('Busy')
      const token=Symbol()
      session=token
