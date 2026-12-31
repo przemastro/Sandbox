@@ -26,7 +26,7 @@ export function sourceSelection(name,ref,kind){
  if(kind!=='knowledge'){
   const career=binding('career','qa-it-report')
   if(name.toLowerCase()===career.repository.toLowerCase())name=career.repository
-  const known=[binding('intelligence','ai-research-radar'),binding('reviewer','article-review')]
+  const known=[binding('intelligence','ai-research-radar'),binding('reviewer','article-review'),binding('evaluation','agent-evaluation')]
   const match=known.find(b=>b&&name.toLowerCase()===b.repository.toLowerCase())
   if(match)return {name:match.repository,ref:ref.trim()||match.revision}
  }

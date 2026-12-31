@@ -55,6 +55,23 @@ function fromHistory(storage){
 }
 export function localInput(id,name,source,now,storage){
  const input=source[name]
+ if(id==='evaluation'){
+  const {cases} = input ?? source
+  const fields = {
+   'agent-evaluation':['expected','actual'],
+   'agent-workflow':['expectedTools','tools'],
+   'agent-regression':['expected','actual','baseline','ms','baselineMs']
+  }
+  const missing={missing:'Check the cases in approved-inputs/evaluation.json against the skill example.'}
+  if(!Object.hasOwn(fields,name)||!Array.isArray(cases)||!cases.length||cases.length>100)return missing
+  const valid=(key,v)=>{
+   if(key.endsWith('Tools')||key==='tools')return Array.isArray(v)&&v.length<=64&&v.every(s=>typeof s==='string'&&s.trim()&&s.length<=100)
+   if(key==='ms'||key==='baselineMs')return Number.isInteger(v)&&v>=0&&v<=86400000
+   return typeof v==='string'&&v.length<=4000&&(key!=='expected'||v.trim())
+  }
+  if(!cases.every(row=>fields[name].every(key=>valid(key,row?.[key]))))return missing
+  return {data:{cases:cases.map(row=>Object.fromEntries(fields[name].map(key=>[key,row[key]])))}}
+ }
  if(id==='document'){
   const item=input??source
   const missing={missing:'Provide a template and optional named values in approved-inputs/document.json.'}

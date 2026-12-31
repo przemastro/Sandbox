@@ -9,6 +9,9 @@ import {sourceAllowed} from './source-gate.js'
 import {check} from './quarantine.js'
 
 export const titles={
+ 'agent-regression':'Find answer regressions and compare p95 latency against a baseline',
+ 'agent-workflow':'Compare observed tool calls with the required sequence',
+ 'agent-evaluation':'Check answers against reference text and count empty responses',
  'qa-it-report':'Compare IT and QA counters, shares and trends on Just Join IT',
  'document-fields':'List unique template fields',
  'document-draft':'Fill a template and flag missing values',

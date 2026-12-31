@@ -25,6 +25,7 @@ export const roadmap=[
  ['home','HA','Home Assistant','Check solar energy use and plan cabin maintenance.','Meter readings and maintenance schedules',['energy-balance','seasonal-check','offgrid-planner','cabin-trip-brief','cabin-readings']],
  ['health','HT','Health Assistant','Set a one-time break reminder.','Only while the app is open · no history',['activity-reminder']],
  ['document','DA','Document Assistant','Fill repeated fields in text templates and flag missing values.','Local templates and approved inputs · no submission',['document-draft','document-fields']],
+ ['evaluation','AE','Agent Evaluation Assistant','Check answers, tool sequences and regressions against recorded cases.','Approved local evaluation data · no live model calls',['agent-evaluation','agent-workflow','agent-regression']],
  ['reviewer','RV','Reviewer','Summarize articles and check claims against the evidence.','Approved local articles and sources only · no live browsing',['article-review','critical-briefing']]
 ].map(([id,icon,name,goal,scope,skills])=>({id,icon,name,goal,scope,skills,owner:'Local user'}))
 
@@ -37,6 +38,7 @@ export const draftRepos=Object.freeze({
  privacy:'asqo-privacy-skills',
  home:'asqo-home-skills',
  health:'asqo-health-skills',
+ evaluation:'asqo-agent-evaluation-skills',
  document:'Sandbox',
  reviewer:'Sandbox'
 })

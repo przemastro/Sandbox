@@ -23,6 +23,9 @@ export const catalog=roadmap.flatMap(({id,skills})=>[
  return {...base,mode:'approved-input',repository:skillSource(id,skill).repository,revision:pins[skill].revision,...(id==='career'?{supportedRevisions:careerRevisions}:{})}
 }))
 const intents={
+ 'agent-evaluation':/^(?:misiek[, ]+)?(?:ocen agenta|uruchom (?:ewaluacje agenta|agent evaluation assistant)|evaluate agent)[.!?]?$/i,
+ 'agent-workflow':/^(?:misiek[, ]+)?(?:sprawdz kroki agenta|check agent workflow)[.!?]?$/i,
+ 'agent-regression':/^(?:misiek[, ]+)?(?:sprawdz regresje agenta|check agent regression)[.!?]?$/i,
  'document-fields':/^(?:misiek[, ]+)?(?:pokaz pola dokumentu|list document fields)[.!?]?$/i,
  'document-draft':/^(?:misiek[, ]+)?(?:wypelnij dokument|przygotuj szkic dokumentu|draft document)[.!?]?$/i,
  'qa-it-report':/^(?:misiek[, ]+)?(?:uruchom|odpal|wywolaj)(?: mi)? (?:ai )?career (?:asystent|assistant|assystent)a?[.!?]?$/i,

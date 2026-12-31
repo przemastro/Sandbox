@@ -7,6 +7,9 @@ export async function matchesDigest(sources,digest){
 // Reviewed blob IDs in SKILL.md, runtime.json, run.js order. No remote code embedded.
 export const careerRelease='8a846777eb13e68b31bf1ab914da225b36a6ec0a'
 export const pins=Object.freeze({
+  "agent-evaluation": {"revision":"c1b45a0b58d0072ea11199d96dcaf5d5251da1ad","blobs":["b18125e529771c4ec50227385c7252b142cd6b1a","1dfd28f751c6fe83a29ca2e192c0c95afe599bf5","89c5c1d523a4b58dce4a4c538654caa3986ce3ae"],"digest":"15da9abed23552cfc1dd8adac7644f430320a6f997eb518468d4a6dda58c55b0"},
+  "agent-workflow": {"revision":"c1b45a0b58d0072ea11199d96dcaf5d5251da1ad","blobs":["4c58abaf0160bd63c9d06fe8e761eeb828edea96","489a69dbd0d1245d2f3b161c10be1d4b3a322cb7","78a808dd5ab2b3457bf4f0cc5f07683a8d8c5936"],"digest":"b97c5597ea28f8a139b381a21eac9afbde9d985f2a56308298ffa1ebf4abfc44"},
+  "agent-regression": {"revision":"c1b45a0b58d0072ea11199d96dcaf5d5251da1ad","blobs":["6e09b8f2e0c96439895059b6b441a40dd9104734","d55296aa9cc253103cceb7feccecda50b7bf647d","e5b597d7b0ee9f0935dce041ce0ff626b87fc34c"],"digest":"0e4fbd8c0489216b99fcf4a88cbac8d61abc5cead4666c3bf7e012c3fac20480"},
   "document-fields": {"revision": "26089ccf447f2677475c96bcb594e939eafbb568", "blobs": ["937cf7e452899f382c9bb707750005159ca34237", "71a5ac84e4757a2a1011f7939be2689eb01496ee", "57257a540c9d07206bfd3fd078d31efd22b3f7ce"], "digest": "ec8bc49465c7b2acdf347126504aa7a5ecc513404a6607bb69235e00364d750b"},
   "document-draft": {"revision": "26089ccf447f2677475c96bcb594e939eafbb568", "blobs": ["f0c38ac8d544705603c2c58ddcd39a92f219b538", "3fd642ccfcefab75dec78f2dafac600b83b44ae6", "d8b522927c036951c84df8d9e94669daae52add7"], "digest": "9a6a8439262d846e0f84840eaca5a5e4b4fdd8a29317ffb4f7dcc65cb55a9c82"},
   "test-plan-designer": {

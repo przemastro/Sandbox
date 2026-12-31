@@ -244,3 +244,11 @@ Run commands inside desktop in a Git checkout. Ordinary `npm test` works during 
 3. Verification checks working bytes against staged blobs and independently compares both copies of the manifest with the computed list. It never rewrites files. Check the same command in a clean checkout of the commit.
 
 The manifest covers all regular tracked desktop files including documentation and tests except SHA256SUMS, the root .gitignore and node_modules. Untracked files are excluded. The initial reconciliation against 942a0fd corrected ten stale hashes, included ui/models.js and dropped ui/radar-astra.js deleted in 38fe4cc.
+
+## Agent Evaluation Assistant
+
+1. Under Sources add the private repository [przemastro/asqo-agent-evaluation-skills](https://github.com/przemastro/asqo-agent-evaluation-skills) with Vault read access. Verify and activate revision `c1b45a0b58d0072ea11199d96dcaf5d5251da1ad`. Enable the assistant and approve the skills you need.
+2. Copy the [synthetic dataset](https://github.com/przemastro/asqo-agent-evaluation-skills/blob/c1b45a0b58d0072ea11199d96dcaf5d5251da1ad/evaluation.json) to `approved-inputs/evaluation.json` in Electron userData. Replace it with anonymized paired observations from one agent before measuring performance. Use 1–100 cases and at most 256000 bytes. Keep private datasets outside Git.
+3. In connected mode use the existing Codex bridge. Ask “Misiek, oceń agenta” for exact answers, “Sprawdź kroki agenta” for ordered tool names or “Sprawdź regresję agenta” for losses, recoveries and baseline/current p95 latency. The demo has one mismatch in each of the first two checks and one regression, one recovery and p95 of 200 → 300 ms.
+
+These checks evaluate recorded results locally. They do not call an agent, judge semantic equivalence or verify factual claims. Use the same tasks and measurement conditions for both runs.

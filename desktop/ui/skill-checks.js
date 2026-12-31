@@ -1,5 +1,8 @@
 // SHA-256 digests of the reviewed synthetic results for isolated skills.
 export const reviewedOutputs=Object.freeze({
+  "agent-evaluation": {"version":"1.0.0","input":"asqo-json","output":"text","digest":"0402bc1a736e7cf82d57018ea53402e3a068a0a9deafa1f7ab6bf83ac36b00ac"},
+  "agent-workflow": {"version":"1.0.0","input":"asqo-json","output":"text","digest":"2965a081b16ea93013c94703823cb7d4230a81a429049a988bcc47d1159e0243"},
+  "agent-regression": {"version":"1.0.0","input":"asqo-json","output":"text","digest":"403f6d28e54ebc43f0f6c0fcdf2af8dd0bae211030fb5518727bb135dec34b22"},
   "document-fields": {"input": "asqo-json", "output": "text", "version": "1.0.0", "digest": "e9f29034cdd5c987f13e4d5989fb037b22e4fa53c892bc90dfb1e9aedabc9a24"},
   "document-draft": {"input": "asqo-json", "output": "text", "version": "1.0.0", "digest": "22a533660d4cd539bbf5d47bdfa1938a7a173901011b0ff2b29a8a580a98e218"},
   "gherkin-to-appium": {
