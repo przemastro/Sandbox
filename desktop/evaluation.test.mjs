@@ -31,3 +31,33 @@ for(const [skill,phrase,fields] of [
  assert.deepEqual(Object.keys(result.data.cases[0]),fields)
  for(const cases of [[],[{}],[null],Array(101).fill(row)])assert.ok(localInput(profile,skill,{cases}).missing)
 })
+
+import {validProbe,targets} from './ui/evaluation.js'
+import {assistantHandler} from './ui/assistant-dispatch.js'
+import {createHandler} from './radar-mcp.cjs'
+test('synthetic probes cannot trigger native, mail, payment or self-evaluation actions',()=>{
+ const probe={revision:'a'.repeat(40),input:{body:'example'}}
+ for(const [id,name] of Object.entries(targets))assert.equal(validProbe(id,name,probe),true)
+ for(const [id,skill] of [['evaluation','agent-evaluation'],['career','qa-it-report'],['health','activity-reminder'],['google','gmail-draft'],['qa','device-baseline'],['__proto__','x']])
+  assert.equal(validProbe(id,skill,probe),false)
+ assert.equal(validProbe('google','google-chat-draft',{...probe,input:{text:'a'.repeat(12001)}}),false)
+})
+test('evaluations require consent and a dedicated MCP call, never regular dispatch',async()=>{
+ const calls=[]
+ const invoke=createHandler(async(op,arg)=>{calls.push(arg);return {status:'unavailable'}})
+ const request=arg=>invoke({id:1,jsonrpc:'2.0',method:'tools/call',params:{
+  _meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}},
+  name:'evaluate_assistant',arguments:arg}})
+ const arg={profile:'home',skill:'energy-balance',input:{days:[]},revision:'a'.repeat(40),shareResult:true}
+ await request({...arg,shareResult:false})
+ await request({...arg,skill:'qa-it-report'})
+ await request({...arg,googleDraft:{}})
+ await request(arg)
+ assert.deepEqual(calls,[{profile:'home',skill:'energy-balance',shareResult:true,probe:{revision:arg.revision,input:arg.input}}])
+})
+test('smoke ignores disabled targets and disabled evaluator',async()=>{
+ for(const disabled of ['home','evaluation']){
+  const handler=assistantHandler({jobs:{running:()=>false,routine:assert.fail},storage:{},connected:()=>true,enabled:id=>id!==disabled})
+  assert.equal(await handler.smoke('home','energy-balance',new AbortController().signal),'BLOCKED')
+ }
+})

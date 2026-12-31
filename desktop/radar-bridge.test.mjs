@@ -156,7 +156,7 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  }})
  assert.equal(await hub.start(),true)
  const {rpc,call:command,close}=await stdioSession(t,home)
- assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result','delegate_agent','get_agent_artifact','agent_status','answer_agent'])
+ assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result','delegate_agent','get_agent_artifact','agent_status','answer_agent','evaluate_assistant'])
  const started=await command('run_ai_radar')
  assert.equal(started.status,'running')
  const args={runId:started.runId}

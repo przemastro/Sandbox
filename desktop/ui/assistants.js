@@ -1,5 +1,6 @@
 import {stateLabel,cause,mountHistory,renderReadiness} from './administration.js'
 import {selected as modelFor} from './models.js'
+import {mountEvaluation} from './evaluation.js'
 import {mountGoogle} from './google.js'
 import {mountDocument} from './document-draft.js'
 import {sourceAllowed,native} from './source-gate.js'
@@ -178,6 +179,7 @@ export function installManager(){
   <div class="admin-checks" id="${id}-readiness">Checking local conditions…</div>
   <h3>Recent activity</h3><ol aria-label="Activity history"  id="${id}-log"></ol>
   ${id==='qa'?'<div class="qa-links"><a href="#history">QA history</a><a href="#maintenance">Lesson permissions</a></div>':id==='security'?'<a href="#audit">Security audit</a>':''}`
+  if(id==='evaluation')mountEvaluation(card,assistant.smoke,()=>enabled(id)&&!stopped()&&globalThis.desktopHost?.connected)
   if(id==='google')google=mountGoogle(card,()=>enabled(id)&&!stopped())
   if(id==='document')syncDocument=mountDocument(card,jobs,()=>enabled(id)&&!stopped())
   if(id==='intelligence')radar=mountRadar(runRadar)

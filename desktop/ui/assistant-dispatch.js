@@ -1,3 +1,4 @@
+import {validProbe,matchesSample} from './evaluation.js'
 import {googleInput} from './google.js'
 import {delegation} from './delegation.js'
 import {webReady} from './web-adapter.js'
@@ -84,8 +85,30 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   if(!connected()||stopped()||!enabled(item.profile))return false
   return sourceAllowed(item.profile,item.skill,meta)
  }
+ const evaluating=()=>connected()&&!stopped()&&enabled('evaluation')
+ async function smoke(profile,skill,abort){
+  const item=catalog.find(c=>c.profile===profile&&c.skill===skill)
+  if(!item||!validProbe(profile,skill,{revision:item.revision,input:{}})||!evaluating()||!allowed(item)||jobs.running(profile))return 'BLOCKED'
+  let verdict='BLOCKED'
+  const stop=()=>jobs.stop(profile)
+  try{
+   abort.throwIfAborted()
+   abort.addEventListener('abort',stop,{once:true})
+   const result=await jobs.routine(profile,skill,true,async signal=>{
+    const guard=()=>!abort.aborted&&!signal.aborted&&evaluating()&&allowed(item)
+    const record=await prepare(profile,skill,null,signal,guard)
+    if(!guard())throw Error()
+    const output=await record.run(record.example,signal)
+    if(!guard())throw Error()
+    const text=record.skill.output==='text'?output:JSON.stringify(JSON.parse(output))
+    verdict=await matchesSample(skill,text)?'PASS':'FAIL'
+    return {state:verdict==='PASS'?'completed':'blocked'}
+   })
+   return verdict==='FAIL'?'FAIL':result.status==='completed'?verdict:result.status.toUpperCase()
+  }catch{return 'BLOCKED'}finally{abort.removeEventListener('abort',stop)}
+ }
  function permitted(job){
-  return catalog.includes(job.item)&&latest.get(job.item.profile)===job&&allowed(job.item,job.meta)
+  return (!job.probe||evaluating())&&catalog.includes(job.item)&&latest.get(job.item.profile)===job&&allowed(job.item,job.meta)
  }
  async function execute(job,signal){
   const {item,minutes}=job,{profile:id,skill:name}=item
@@ -103,6 +126,12 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   if(!record?.skill)throw Error()
   job.meta=record.skill
   if(!guard())throw Error()
+  if(job.probe){
+   if(job.probe.revision!==record.skill.revision)throw Error('Target revision changed')
+   const text=await record.run(job.probe.input,signal)
+   if(!guard())throw Error()
+   return text
+  }
   if(id==='google'&&job.googleDraft){
    const data=googleInput(name,job.googleDraft).data
    delete job.googleDraft
@@ -156,15 +185,17 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
     if(!job||job.item.skill==='qa-it-report'&&!await webReady()||!permitted(job))return deny()
     return reply(runId,job.status,job.status==='completed'?job.report:undefined)
    }
-   if(assistant.shareResult!==true||Object.keys(assistant).some(k=>!['shareResult','skill','minutes','profile','googleDraft'].includes(k)))return deny()
+   if(assistant.shareResult!==true||Object.keys(assistant).some(k=>!['shareResult','skill','minutes','profile','googleDraft','probe'].includes(k)))return deny()
    const command=resolveRequest(assistant.skill,assistant.minutes)
    const item=command&&catalog.find(c=>c.skill===command.skill)
    if(!item||assistant.skill!==item.skill||assistant.profile!==undefined&&assistant.profile!==item.profile||!allowed(item))return deny()
+   if(Object.hasOwn(assistant,'probe')&&(!evaluating()||assistant.googleDraft!==undefined||
+      !validProbe(item.profile,item.skill,assistant.probe)||assistant.probe.revision!==binding(item.profile,item.skill)?.revision))return deny()
    if(item.skill==='qa-it-report'&&(!await webReady()||!allowed(item)))return deny()
    const id=item.profile
    if(jobs.running(id))return reply(runId,'busy')
    if(assistant.googleDraft!==undefined&&(id!=='google'||!googleInput(item.skill,assistant.googleDraft).data))return deny()
-   const job={id:runId,item,status:'running',minutes:command.minutes,googleDraft:assistant.googleDraft}
+   const job={id:runId,item,probe:assistant.probe,status:'running',minutes:command.minutes,googleDraft:assistant.googleDraft}
    if(await reply(runId,'running')!==true)return
    if(!allowed(item)||jobs.running(id))return
    latest.set(id,job)
@@ -186,5 +217,5 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   }
   return skills
  }
- return {readers,handle,revoke,readiness}
+ return {readers,handle,revoke,readiness,smoke}
 }
