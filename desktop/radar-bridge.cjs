@@ -135,6 +135,16 @@ function installRadar({app,ipcMain,resource,connected,windowRef}){
   const frame=event.senderFrame
   return !!frame&&event.sender===windowRef()?.webContents&&frame===event.sender.mainFrame&&resource(frame.url)==='index.html'
  }
+ ipcMain.handle('radar:health',async event=>{
+  if(!authorized(event))return 'unknown'
+  const root=defaultDirectory()
+  if(!await registered(root))return 'registration'
+  try{
+   const info=await require('./radar-channel.cjs').live(root,true)
+   if(info?.issue==='process_exited')return 'exited'
+   return info?.pid===process.pid&&owner===event.sender&&bridge?'listening':'absent'
+  }catch{return 'invalid'}
+ })
  ipcMain.handle('radar:ready',async event=>{
   if(!authorized(event)||bridge)return false
   const target=event.sender

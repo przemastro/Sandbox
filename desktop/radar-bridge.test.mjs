@@ -946,3 +946,78 @@ test('illustrated Career through stdio MCP reassembles immutable HTML and checks
  assert.equal((await get(0)).status,'blocked')
  close()
 })
+
+test('D5 real input IPC, adapter, B persistence, C multipart delivery, revocation and STOP',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,runtime,actions,prompts,held,storage}=await modelSession(t)
+ const {installInputs}=await import('./assistant-inputs.cjs')
+ const {hostInput}=await import('./ui/approved-input.js')
+ const {collect}=await import('./adapters/web.mjs')
+ const {createHash}=await import('node:crypto')
+ const dir=await mkdtemp(join(tmpdir(),'asqo-full-'))
+ t.after(async()=>{delete globalThis.desktopHost;await rm(dir,{recursive:true,force:true})})
+ const file=join(dir,'history.json')
+ const archive=Array.from({length:60},(_,i)=>({week:'2024-'+String(1+Math.floor(i/5)).padStart(2,'0')+'-'+(i%5+1),qa:700+i}))
+ await writeFile(file,JSON.stringify({samples:[],archive}))
+ const handlers={},ops=[],visits=[]
+ const win={webContents:{mainFrame:{url:'ok'}}}
+ const frame={sender:win.webContents,senderFrame:win.webContents.mainFrame}
+ const iso=n=>new Date(Date.now()+n*86400000).toISOString()
+ const html=[2,10].map(n=>JSON.stringify({publishedAt:iso(-n),expiredAt:iso(n),guid:'testing-id-'+n,multilocation:[{slug:'example'}]})).join(',')
+ const chromium={launch:async()=>({close:async()=>{},newPage:async()=>({
+  async goto(url){visits.push(url);return {ok:()=>true,text:async()=>html}},route:async()=>{},
+  url:()=>visits.at(-1),title:async()=>visits.length===1?'100 job offers':'Jobs Testing - 2 job offers',
+  getByText:()=>({first:()=>({waitFor:async()=>{}})}),locator:()=>({innerText:async()=>'Testing 2'})
+ })})}
+ const implementations=[{id:'playwright',capability:'public-job-counters',grants:[['career','qa-it-report']],probe:()=> 'ready',
+  run:(signal,report,details)=>collect(chromium,signal,report,details)}]
+ installInputs({ipcMain:{handle:(k,v)=>handlers[k]=v},app:{getPath:()=>dir},resource:()=> 'index.html',connected:true,windowRef:()=>win},
+  {implementations,historyFile:file,reportFile:join(dir,'unused')})
+ handlers['assistant:adapters'](frame,{id:'playwright',enabled:true})
+ globalThis.desktopHost={assistantInput:(op,id,key)=>{ops.push(op);return handlers['assistant:input'](frame,op,id,key)}}
+ runtime.hostInput=hostInput
+ runtime.inventory=signal=>hostInput('career-check',{profile:'career',skill:'qa-it-report',capability:'public-job-counters'},signal)
+ const start=async refresh=>{
+  actions.push({action:refresh?'refresh':'use',skill:'qa-it-report',text:''},
+   {action:'finish',skill:'',text:'Porównanie.',sections:[{basis:'weekly',chart:'timeline',heading:'Archiwum',finding:'Obserwacje.'}]})
+  const result=await poll((await call('delegate_agent',{...agentArgs(),format:'html',refresh})).runId)
+  assert.equal(result.status,'completed',JSON.stringify(result))
+  return offset=>call('get_agent_artifact',{runId:result.runId,artifactId:result.artifact.id,offset,shareResult:true})
+ }
+ const first=await start(true)
+ assert.equal(visits.length,2)
+ const saved=await readFile(join(dir,'career-scans-v1.json'),'utf8')
+ assert.equal(JSON.parse(saved)[0].unique,2)
+ assert.doesNotMatch(saved,/testing-id/)
+ const parts=[]
+ let offset=0,meta
+ do{
+  const c=await first(offset)
+  assert.equal(c.status,'artifact')
+  meta=c.artifact
+  parts.push(Buffer.from(c.data,'base64'))
+  offset=c.next
+ }while(offset!==null)
+ const buf=Buffer.concat(parts)
+ assert.ok(parts.length>1)
+ assert.equal(buf.length,meta.bytes)
+ assert.equal(createHash('sha256').update(buf).digest('hex'),meta.sha256)
+ assert.match(buf.toString(),/<svg/)
+ runtime.session=()=>false
+ assert.equal((await first(0)).status,'blocked')
+ runtime.session=()=>true
+ assert.equal((await first(0)).status,'blocked')
+ const next=await start(false)
+ const chunk=await next(0)
+ assert.ok(chunk.next)
+ assert.equal(prompts.at(-1).events[0].evidence.memory.inventory.complete,1)
+ storage['qa-safety-stop-v1']='stopped'
+ assert.equal((await next(chunk.next)).status,'blocked')
+ delete storage['qa-safety-stop-v1']
+ assert.equal((await next(chunk.next)).status,'blocked')
+ assert.equal(ops.filter(op=>op==='career-remember').length,1)
+ assert.equal(ops.filter(op=>op==='career-chunk').length,parts.length+1)
+ assert.equal(held.length,4)
+ assert.equal(visits.length,2)
+ assert.equal(await readFile(join(dir,'career-scans-v1.json'),'utf8'),saved)
+ close()
+})

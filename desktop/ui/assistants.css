@@ -77,3 +77,35 @@
 .am-document input,.am-document textarea{display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:10px;background:#121927;color:#edf1ff;border:1px solid #536281;border-radius:8px;font:inherit}
 .am-document textarea{resize:vertical}
 .am-document [role=status]{color:var(--am);overflow-wrap:anywhere}
+
+/* Read-only administration */
+#admin-history,.admin-checks{color:#eaf1ff;min-width:0;overflow-wrap:anywhere}
+#admin-history{margin-top:24px;padding:24px;border:1px solid #38435d;background:#171e30;border-radius:16px}
+#assistants .admin-signals,#assistants .admin-filters{display:grid;grid-template-columns:1fr 1.3fr 2fr;gap:12px;margin:18px 0}
+.admin-signals>div{border:1px solid #35435c;background:#121b2c;border-radius:12px;padding:16px}
+.admin-signals b,.admin-filters label,.admin-count{display:block;color:#aac0d9;font-size:13px;font-weight:600;min-width:0}
+.admin-signals span{display:block;margin-top:8px;line-height:1.55}
+.admin-state{font-weight:650;color:#b5ccff}
+.admin-state.state-completed{color:#86e1cc}
+.admin-state.state-blocked,.admin-state.state-failed{color:#ff9d9d}
+.admin-state.state-cancelled{color:#c2c8da}
+.admin-state.state-partial{color:#ffd184}
+.admin-skills{margin:0 0 22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.admin-skills>*{padding:10px 0;margin:0;border-top:1px solid #35435c}
+.admin-skills dt{font:14px/1.6 monospace;padding-right:12px;color:#b9c9ff}
+.admin-skills dd,.admin-list details>div{font-size:14px;color:#c5d1e5}
+#admin-history select{display:block;width:100%;max-width:100%;min-width:0;border-radius:8px;border:1px solid #52627d;background:#11192b;color:#f1f5ff;min-height:44px}
+.admin-list{margin-top:12px}
+#admin-history details{border-top:1px solid #35435c;padding:0 4px}
+#admin-history summary{cursor:pointer;display:grid;align-items:center;grid-template-columns:18px 1.2fr 2fr .8fr 1fr;padding:16px 0;gap:12px;font-size:14px}
+#admin-history summary:before{content:'›';font-size:20px;color:#86e1cc}
+#admin-history details[open] summary:before{transform:rotate(90deg)}
+#admin-history details>div{padding:3px 0 8px 30px}
+#admin-history summary:focus-visible,#admin-history select:focus-visible{outline:3px solid #86e1cc;outline-offset:2px}
+@media(max-width:760px){
+ #assistants .admin-signals,#assistants .admin-filters,.admin-skills{grid-template-columns:minmax(0,1fr)}
+ #admin-history,.am-grid article{padding:14px}
+ .admin-skills dd{padding-top:0;border:0}
+ #admin-history summary{grid-template-columns:16px minmax(0,1fr);gap:4px}
+ #admin-history summary>*{grid-column:2}
+}

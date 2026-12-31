@@ -61,8 +61,8 @@ function publicFeeds(get=globalThis.fetch,now=Date.now){
   return text
  }
 }
-function installInputs({ipcMain,app,resource,connected,windowRef}){
- const adapters=require('./adapters/registry.cjs').registry(app.getPath('userData'),connected)
+function installInputs({ipcMain,app,resource,connected,windowRef},{implementations,historyFile,reportFile}={}){
+ const adapters=require('./adapters/registry.cjs').registry(app.getPath('userData'),connected,implementations)
  let career,session,reports
  ipcMain.handle('assistant:adapters',(event,change)=>{
   if(event.sender!==windowRef()?.webContents||!event.senderFrame||event.senderFrame!==event.sender.mainFrame||
@@ -96,7 +96,7 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
     if(op==='career-check'){
      const {prepare}=await import('./career/history.mjs')
      try{
-      const {data,evidence}=await prepare(undefined,false,lease.signal)
+      const {data,evidence}=await prepare(historyFile,false,lease.signal)
       lease.signal.throwIfAborted()
       return {state:data.samples.length?'daily':data.archive?.length?'weekly_only':'import_only',inventory:evidence.inventory}
      }catch(e){
@@ -112,7 +112,7 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
       const {careerHost}=await import('./career/host.mjs')
       lease.signal.throwIfAborted()
       if(id.runId&&!reports)reports=(await import('./career/illustrated.mjs')).artifacts()
-      const host=careerHost(undefined,undefined,lease.run,id.listings===true,id.runId?draft=>reports.bind(id.runId,draft.ticket,draft):null)
+      const host=careerHost(historyFile,reportFile,lease.run,id.listings===true,id.runId?draft=>reports.bind(id.runId,draft.ticket,draft):null)
       const draft=await host(op,id.profile,lease.signal)
       lease.signal.throwIfAborted()
       career={host,ticket:draft.ticket}

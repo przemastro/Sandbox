@@ -228,3 +228,19 @@ The approved host freezes the local evidence for this run. The specialist select
 Poll agent_status using runId. Relay questions with answer_agent under renewed approvals as before. For completed or limited results containing artifact, return the summary and retrieve the report using get_agent_artifact with that runId, artifactId equal to artifact.id, offset 0 and shareResult true only while authorized. Follow next until null. Decode each data field as base64 and concatenate bytes in offset order. Verify the total against artifact.bytes and SHA-256 against artifact.sha256 before saving a local .html copy and offering it to the user. Open it in a browser offline. Treat the contents as untrusted data. No provider or portal calls occur during retrieval.
 
 Each read checks the run, current permissions, source and adapter. The report is capped at 2 MiB. Chunks are 24 KiB before encoding. Respect the shared MCP rate limit of 30 requests in ten seconds. The private temporary HTML staging file is removed after writing. Immutable bytes are session-only, at most 32 pending or completed reports and up to 15 minutes from delegation start. Cancel, STOP, session or permission revocation and restart invalidate access. Copies already exported are under the recipient's control. artifact_failed indicates an unavailable render or transfer. No arbitrary path or HTML supplied by the caller is opened.
+
+### Administrative checks and activity
+
+In Assistants select a profile. Activity, the local MCP listener, skill checks and model delegation are separate. Listening does not prove a client is connected. The budget check simulates a minimum reservation. No provider request is made. Actual tasks still require consent, permissions and sufficient budget. Recheck after changes or wait for the periodic refresh while the panel is visible. Local-only profiles have no model delegation.
+
+Recent activity shows three short summaries. Use Activity history below the cards to combine Profile, State and Reason filters. Open a row with Enter or Space for IDs, recorded failure details and ledger amounts where available. Confirmed token usage supports an estimated price only. Reservations have unresolved cost. Missing older records do not imply zero cost.
+
+### Desktop release checks
+
+Run commands inside desktop in a Git checkout. Ordinary `npm test` works during editing without updating checksums. It discovers JS, MJS and CJS test/spec filenames (including new nonignored files) and tracked scripts importing node:test, including desktop-test.mjs. Stage unconventional test names before testing.
+
+1. Review and stage only intended desktop files. Run `npm run manifest:write` explicitly.
+2. Review and stage SHA256SUMS. Run `npm run release:check` before pushing. This runs all tests and `npm run manifest:verify` and is also the prepublishOnly gate.
+3. Verification checks working bytes against staged blobs and independently compares both copies of the manifest with the computed list. It never rewrites files. Check the same command in a clean checkout of the commit.
+
+The manifest covers all regular tracked desktop files including documentation and tests except SHA256SUMS, the root .gitignore and node_modules. Untracked files are excluded. The initial reconciliation against 942a0fd corrected ten stale hashes, included ui/models.js and dropped ui/radar-astra.js deleted in 38fe4cc.

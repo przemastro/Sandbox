@@ -159,5 +159,18 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
    if(job.status!=='completed')delete job.report
   }catch{return deny()}
  }
- return {readers,handle,revoke,latestDecision:agents.latestDecision}
+ async function readiness(id){
+  const skills=[]
+  for(const item of catalog.filter(i=>i.profile===id)){
+   let checks={},authorized=false
+   try{
+    checks=await inspect(item,{jobs,enabled,connected,storage})
+    authorized=allowed(item)
+    if(item.mode==='approved-input')Object.assign(checks,await agents.preflight(item))
+   }catch{checks={input:'unknown'}}
+   skills.push({item,checks,authorized})
+  }
+  return skills
+ }
+ return {readers,handle,revoke,readiness}
 }
