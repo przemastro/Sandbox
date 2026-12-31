@@ -61,3 +61,17 @@ test('smoke ignores disabled targets and disabled evaluator',async()=>{
   assert.equal(await handler.smoke('home','energy-balance',new AbortController().signal),'BLOCKED')
  }
 })
+
+import {semanticSummary} from './ui/evaluation.js'
+test('semantic preview distinguishes scores from unavailable metrics',()=>{
+ const scores={deepeval_relevance:1,ragas_faithfulness:0.5,llm_judge:1}
+ const metrics={scores,thresholds:{...scores,ragas_faithfulness:0.95}}
+ const item={id:'balance',profile:'home',status:'FAIL',metrics}
+ const report={schema:'asqo-semantic-v1',run:'a'.repeat(32),evaluator:{judge:'judge:1',candidate:'skill'},
+  cases:[item,{...item,id:'other',status:'ERROR',metrics:null}]}
+ const {rows}=semanticSummary(report)
+ assert.equal(rows[0][4],'50.0% · below 95.0%')
+ assert.equal(rows[1][4],'N/A')
+ for(const change of [{status:'PASS'},{id:'<html>'},{metrics:null},{profile:'unknown'}])
+  assert.throws(()=>semanticSummary({...report,cases:[{...item,...change}]}))
+})

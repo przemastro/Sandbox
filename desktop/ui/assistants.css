@@ -109,3 +109,7 @@
  #admin-history summary{grid-template-columns:16px minmax(0,1fr);gap:4px}
  #admin-history summary>*{grid-column:2}
 }
+.evaluation-report{overflow:auto;max-height:26rem}
+.evaluation-report table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+.evaluation-report th,.evaluation-report td{padding:.6rem;border-bottom:1px solid #40516a;white-space:nowrap}
+.evaluation-report th{position:sticky;top:0;background:#20293e}
