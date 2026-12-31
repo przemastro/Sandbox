@@ -47,7 +47,7 @@ function sanitize(value){
 module.exports={sanitize}
 
 function profiles(value){
- return Object.fromEntries(['qa','security','intelligence','builder','career','privacy','home','health','evaluation','reviewer','document'].map(id=>{
+ return Object.fromEntries(['qa','security','intelligence','builder','career','privacy','home','health','evaluation','google','reviewer','document'].map(id=>{
   const state=value?.[id]
   return [id,['Ready','Running','Disabled','STOP'].includes(state)?state:'Unknown']
  }))

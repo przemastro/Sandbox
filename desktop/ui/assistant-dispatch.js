@@ -1,3 +1,4 @@
+import {googleInput} from './google.js'
 import {delegation} from './delegation.js'
 import {webReady} from './web-adapter.js'
 import {selected} from './models.js'
@@ -77,7 +78,7 @@ export function profileStatus(id,enabled,jobs,connected=true){
  return !connected||stop==='unknown'||enabled(id,null)===null?'Unknown':stop==='active'?'STOP':!enabled(id)?'Disabled':jobs.running(id)?'Running':'Ready'
 }
 
-export function assistantHandler({jobs,enabled,connected,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind,agentRuntime}){
+export function assistantHandler({jobs,enabled,connected,storage=localStorage,prepare=prepareSkill,collect=collectTask,remind,agentRuntime,stageGoogle}){
  const latest=new Map()
  function allowed(item,meta){
   if(!connected()||stopped()||!enabled(item.profile))return false
@@ -102,6 +103,15 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
   if(!record?.skill)throw Error()
   job.meta=record.skill
   if(!guard())throw Error()
+  if(id==='google'&&job.googleDraft){
+   const data=googleInput(name,job.googleDraft).data
+   delete job.googleDraft
+   if(!data)throw Error()
+   const draft=JSON.parse(await record.run(data,signal))
+   if(!guard()||!stageGoogle)throw Error()
+   stageGoogle(name,draft)
+   return 'Draft staged in Google Assistant. Review locally. Nothing sent.'
+  }
   const result=await collect({id,name,online:name==='qa-it-report',signal,enabled:guard,skill:record})
   if(!guard()||result.state!=='completed')throw Error()
   return result.text
@@ -146,14 +156,15 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
     if(!job||job.item.skill==='qa-it-report'&&!await webReady()||!permitted(job))return deny()
     return reply(runId,job.status,job.status==='completed'?job.report:undefined)
    }
-   if(assistant.shareResult!==true||Object.keys(assistant).some(k=>!['shareResult','skill','minutes','profile'].includes(k)))return deny()
+   if(assistant.shareResult!==true||Object.keys(assistant).some(k=>!['shareResult','skill','minutes','profile','googleDraft'].includes(k)))return deny()
    const command=resolveRequest(assistant.skill,assistant.minutes)
    const item=command&&catalog.find(c=>c.skill===command.skill)
    if(!item||assistant.skill!==item.skill||assistant.profile!==undefined&&assistant.profile!==item.profile||!allowed(item))return deny()
    if(item.skill==='qa-it-report'&&(!await webReady()||!allowed(item)))return deny()
    const id=item.profile
    if(jobs.running(id))return reply(runId,'busy')
-   const job={id:runId,item,status:'running',minutes:command.minutes}
+   if(assistant.googleDraft!==undefined&&(id!=='google'||!googleInput(item.skill,assistant.googleDraft).data))return deny()
+   const job={id:runId,item,status:'running',minutes:command.minutes,googleDraft:assistant.googleDraft}
    if(await reply(runId,'running')!==true)return
    if(!allowed(item)||jobs.running(id))return
    latest.set(id,job)

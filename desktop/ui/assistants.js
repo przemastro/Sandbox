@@ -1,5 +1,6 @@
 import {stateLabel,cause,mountHistory,renderReadiness} from './administration.js'
 import {selected as modelFor} from './models.js'
+import {mountGoogle} from './google.js'
 import {mountDocument} from './document-draft.js'
 import {sourceAllowed,native} from './source-gate.js'
 import {assistantHandler,profileStatus} from './assistant-dispatch.js'
@@ -14,6 +15,7 @@ const el=id=>document.getElementById(id)
 let remindersEnabled=false
 const key=id=>'asqo.manager.v1.'+id
 function enabled(id,unknown=false){
+ if(id==='google')return globalThis.localStorage?.getItem(key(id)+'.active')==='on'
  if(id==='health')return remindersEnabled
  try{return localStorage.getItem(key(id)+'.active')!=='off'}catch{return unknown}
 }
@@ -65,7 +67,7 @@ export function installManager(){
   if(!live)card.innerHTML=`<h2>${item.name}</h2><p>${item.goal} This profile cannot run tasks yet.</p>`
   root.querySelector('.am-grid').append(card)
  }
- let radar,readRadar,syncDocument
+ let radar,readRadar,syncDocument,google
  const ids=Object.keys(profiles)
  const readers={}
  function remind(minutes,signal,guard){
@@ -113,7 +115,7 @@ export function installManager(){
   get storage(){return localStorage},
   storageError(){el('am-msg').textContent='Activity history is available only for this session.'}
  })
- const assistant=assistantHandler({jobs,enabled,connected:()=>globalThis.desktopHost?.connected,remind})
+ const assistant=assistantHandler({jobs,enabled,stageGoogle:(name,data)=>google.stage(name,data),connected:()=>globalThis.desktopHost?.connected,remind})
  window.addEventListener('web-disabled',()=>assistant.revoke('qa-it-report'))
  Object.assign(readers,assistant.readers)
  readers.intelligence=(task,signal)=>task===radarTask?radarReader(task,signal):assistant.readers.intelligence(task,signal)
@@ -153,6 +155,7 @@ export function installManager(){
   if(last===state)return
   void refreshChecks()
   syncDocument?.()
+  google?.sync()
   last=state
   el('am-count').textContent=blocked?'Emergency stop':'Enabled: '+ids.filter(id=>enabled(id)).length+' / '+ids.length+'   ·   Skills: '+roadmap.flatMap(a=>a.skills).length
   for(const id of ids){
@@ -175,6 +178,7 @@ export function installManager(){
   <div class="admin-checks" id="${id}-readiness">Checking local conditions…</div>
   <h3>Recent activity</h3><ol aria-label="Activity history"  id="${id}-log"></ol>
   ${id==='qa'?'<div class="qa-links"><a href="#history">QA history</a><a href="#maintenance">Lesson permissions</a></div>':id==='security'?'<a href="#audit">Security audit</a>':''}`
+  if(id==='google')google=mountGoogle(card,()=>enabled(id)&&!stopped())
   if(id==='document')syncDocument=mountDocument(card,jobs,()=>enabled(id)&&!stopped())
   if(id==='intelligence')radar=mountRadar(runRadar)
   showHistory(id)

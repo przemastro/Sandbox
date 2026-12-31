@@ -1,3 +1,4 @@
+import {googleInput} from './google.js'
 import {reviewerInput} from './reviewer-input.js'
 import {marketInput} from './market-sources.js'
 import {defensiveInput} from './defensive-sources.js'
@@ -72,6 +73,7 @@ export function localInput(id,name,source,now,storage){
   if(!cases.every(row=>fields[name].every(key=>valid(key,row?.[key]))))return missing
   return {data:{cases:cases.map(row=>Object.fromEntries(fields[name].map(key=>[key,row[key]])))}}
  }
+ if(id==='google')return googleInput(name,input)
  if(id==='document'){
   const item=input??source
   const missing={missing:'Provide a template and optional named values in approved-inputs/document.json.'}

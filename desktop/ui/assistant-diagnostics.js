@@ -11,6 +11,7 @@ import {localInput} from './approved-input.js'
 // No feed requests, audit flushing, worker validation, Vault access or model calls.
 async function inputState(item,storage){
  const {profile:id,skill}=item
+ if(id==='google')return 'not_required' // Draft fields arrive with the request.
  const host=globalThis.desktopHost
  if(!host?.assistantInput)return 'unknown'
  if(skill==='qa-it-report')return 'unknown' // Refresh depends on live public counters.

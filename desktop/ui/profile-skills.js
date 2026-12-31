@@ -9,6 +9,8 @@ import {sourceAllowed} from './source-gate.js'
 import {check} from './quarantine.js'
 
 export const titles={
+ 'google-chat-draft':'Prepare a Google Chat message for manual delivery',
+ 'gmail-draft':'Prepare one plain text Gmail message for local review',
  'agent-regression':'Find answer regressions and compare p95 latency against a baseline',
  'agent-workflow':'Compare observed tool calls with the required sequence',
  'agent-evaluation':'Check answers against reference text and count empty responses',

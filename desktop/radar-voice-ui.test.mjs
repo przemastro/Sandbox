@@ -125,9 +125,16 @@ test('voice starts the real free manager queue without opening the Radar tile or
   classList={toggle(){}}
   set id(id){nodes.set(id,this)}
   set innerHTML(html){
+   this.markup=html
    for(const [,id] of html.matchAll(/id="([^"]+)"/g))new Element().id=id
   }
-  querySelectorAll(){return [new Element(),Object.assign(new Element(),{parentElement:this})]}
+  querySelectorAll(selector){
+   if(this.markup?.includes('Personal Google account')&&['button','input,textarea'].includes(selector)){
+    const tags=selector==='button'?/<button\b/g:/<(?:input|textarea)\b/g
+    return Array.from(this.markup.matchAll(tags),()=>new Element())
+   }
+   return [new Element(),Object.assign(new Element(),{parentElement:this})]
+  }
   querySelector(){return new Element()}
   set textContent(value){this.children=[value]}
   get textContent(){return this.children.map(c=>typeof c==='string'?c:c.textContent).join('')}

@@ -44,8 +44,8 @@ test('storage failure terminates monitoring',async()=>{
 import {roadmap} from './ui/assistant-plan.js'
 import {profiles} from './ui/assistant-core.js'
 test('Skill catalogue covers all assistants with exclusive skill assignments',()=>{
- assert.equal(new Set(roadmap.map(a=>a.id)).size,11)
- assert.equal(roadmap.flatMap(a=>a.skills).length,52)
+ assert.equal(new Set(roadmap.map(a=>a.id)).size,12)
+ assert.equal(roadmap.flatMap(a=>a.skills).length,54)
  for(const a of roadmap){
   assert.ok(a.owner && a.scope && a.name && a.goal && a.skills.length)
   for(const name of a.skills){
@@ -58,7 +58,7 @@ test('Skill catalogue covers all assistants with exclusive skill assignments',()
  }
 })
 import {skillSource} from './ui/assistant-plan.js'
-test('nine repositories for non-QA profiles and no cross-profile lookup',()=>{
+test('ten repositories for non-QA profiles and no cross-profile lookup',()=>{
  const repos=new Set()
  for(const a of roadmap.slice(1)){
   const refs=a.skills.map(skill=>skillSource(a.id,skill))
@@ -72,7 +72,7 @@ test('nine repositories for non-QA profiles and no cross-profile lookup',()=>{
   for(const other of roadmap.filter(x=>x.id!==a.id))assert.equal(skillSource(other.id,a.skills[0]),null)
   repos.add(refs[0].repository)
  }
- assert.equal(repos.size,9)
+ assert.equal(repos.size,10)
  assert.equal(skillSource('qa','app-inspector').repository,'przemastro/asqo-action-skills')
 })
 import {bundle,revision} from './ui/radar-bundle.js'
@@ -226,7 +226,7 @@ test('all profile readers go through the queue and preserve task ownership',asyn
    await assert.rejects(jobs.start(id,name,false))
   }
  }
- assert.equal(calls.length,51)
+ assert.equal(calls.length,53)
  assert.deepEqual(jobs.history().map(j=>[j.profile,j.task]),calls.filter(([id])=>id!=='health'))
 })
 
@@ -243,7 +243,7 @@ test('skill titles and the bundled AI Radar draft use English',async()=>{
 })
 
 test('profile text, skill actions and summaries use English',()=>{
- assert.equal(roadmap.length,11)
+ assert.equal(roadmap.length,12)
  assert.equal(qaSummary({}),'Saved runs: 0 · need review: 0 · skipped records: 0')
  assert.equal(auditSummary([],'audit'),'The local ASQO audit log is empty.')
  assert.throws(()=>authorize('qa','watch',false,false),/Task unavailable for this profile/)

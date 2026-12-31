@@ -80,3 +80,6 @@ require('./assistant-inputs.cjs').installInputs({ipcMain,app,resource,connected,
 require('./radar-bridge.cjs').installRadar({ipcMain,app,resource,connected,windowRef:()=>win})
 
 require('./agent-provider.cjs').install({ipcMain,resource,connected,windowRef:()=>win})
+
+const {shell,clipboard,dialog:googleDialog}=require('electron')
+require('./google-host.cjs').install({ipcMain,shell,clipboard,dialog:googleDialog,resource,connected,windowRef:()=>win})

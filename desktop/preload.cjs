@@ -1,6 +1,7 @@
 const {ipcRenderer,contextBridge}=require('electron')
 let subscribed=false
 if(process.isMainFrame)contextBridge.exposeInMainWorld('desktopHost',{
+ google:(op,data)=>ipcRenderer.invoke('google:personal',op,data),
  radarHealth:()=>ipcRenderer.invoke('radar:health'),
  onRadarCommand:receive=>{
   if(subscribed||typeof receive!=='function'||!process.argv.includes('--qa-network-on'))return

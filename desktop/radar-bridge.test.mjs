@@ -223,7 +223,7 @@ test('assistant inventory and live diagnostics through stdio and mailbox do not 
  const {call,close,jobs,state,storage}=await assistantSession(t)
  const {skills}=await call('list_assistant_skills')
  assert.deepEqual(skills,catalog)
- assert.equal(new Set(skills.map(s=>s.profile)).size,11)
+ assert.equal(new Set(skills.map(s=>s.profile)).size,12)
  const reviewer=skills.filter(s=>s.profile==='reviewer')
  assert.deepEqual(reviewer.map(s=>s.skill).sort(),['article-review','critical-briefing'])
  for(const item of reviewer){
