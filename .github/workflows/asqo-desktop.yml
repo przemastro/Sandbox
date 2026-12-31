@@ -1,0 +1,23 @@
+name: ASQO Desktop
+on:
+  push:
+    branches: [feature/asqo-assistant-manager]
+    paths: ['desktop/**', '.github/workflows/asqo-desktop.yml']
+  pull_request:
+    branches: [feature/asqo-assistant-manager, master]
+    paths: ['desktop/**', '.github/workflows/asqo-desktop.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run release:check
+        working-directory: desktop
