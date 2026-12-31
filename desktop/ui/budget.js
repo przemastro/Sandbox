@@ -26,6 +26,20 @@ if(panel?.elements){
    const state=await response.json();if(token!==seq)return;
    if(!response.ok)throw Error(state.error||'Budget unavailable');
    current=state.missionId;
+   const body=document.getElementById('model-usage')
+   if(body){
+    body.replaceChildren()
+    for(const g of state.models||[]){
+     const tr=body.insertRow()
+     for(const value of [g.model,currency(g.amount),currency(g.pending),currency(g.other),
+      g.covered?g.input+' / '+g.output:'—',g.covered+' / '+g.calls,
+      g.timed?g.ranks.join(' / '):'—',g.timed+' / '+g.calls])tr.insertCell().textContent=value
+    }
+    if(!body.rows.length){
+     const cell=body.insertRow().insertCell()
+     cell.colSpan=8;cell.textContent='No ledger activity this month.'
+    }
+   }
    const warnings=[];
    for(const s of state.scopes){
     if(!initialized||save)fields[s.name].value=state.configured?(s.limit??''):({mission:'0.25',daily:'1',monthly:'5'})[s.name];

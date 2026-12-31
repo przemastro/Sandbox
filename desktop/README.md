@@ -280,3 +280,9 @@ Select a primary run, a comparison and an assistant. The top cards cover the pri
 ### Advanced agent testing
 
 Import advanced.json from the evaluation framework in Agent Evaluation Assistant. The run lists the seed, repetition count, provider mode and failed checks per conversation. Scripted decisions exercise the Manager without inference. Ollama runs use a local candidate. Comparisons require matching scenarios and execution mode. Duration includes every repetition.
+
+### AI observability
+
+In Models → AI budget expand AI observability for monthly usage by model (Warsaw time). Confirmed calls show local cost estimates, token coverage and reservation-to-settlement P50/P95/P99. Holds and unverified entries, including records without confirmed usage, stay separate. Input includes cached tokens. Legacy entries are not backfilled.
+
+In Agent Evaluation Assistant import dashboard.json or advanced.json from the framework. AI observability shows nearest-rank timings for the selected run and assistant, model token totals and OpenTelemetry trace and span identifiers. The first compatible older run with the same model weights provides the baseline. A drop of at least five percentage points in paired pass rate or mean quality scores triggers a warning. A warning is descriptive, especially with few pairs. The device ledger is separate from local evaluation reports.

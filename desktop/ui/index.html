@@ -126,6 +126,9 @@
 <tr><th scope="row">Today</th><td><input aria-label="Today limit in USD" type="text" inputmode="decimal" name="daily" placeholder="No limit" maxlength="11"></td><td><small id="spent-daily"></small></td><td><progress hidden max="100" aria-label="Today" id="budget-daily"></progress></td></tr>
 <tr><th scope="row">This month</th><td><input aria-label="This month limit in USD" type="text" inputmode="decimal" name="monthly" placeholder="No limit" maxlength="11"></td><td><small id="spent-monthly"></small></td><td><progress hidden max="100" aria-label="This month" id="budget-monthly"></progress></td></tr>
 </tbody></table></div>
+          <details><summary>AI observability · this month by model</summary>
+          <p>Settled costs use local USD rates. Holds and unverified charges are separate. Token counts and reservation-to-settlement times show coverage for confirmed calls.</p>
+          <div class="limit-scroll"><table aria-label="Monthly model usage"><thead><tr><th>Model</th><th>Settled</th><th>Holds</th><th>Unverified</th><th>Input / output</th><th>Token coverage</th><th>P50 / P95 / P99 (ms)</th><th>Timed</th></tr></thead><tbody id="model-usage"></tbody></table></div></details>
           <p id="budget-status" role="status">Loading budget…</p>
           <button type="submit" class="primary" name="saveLimits" disabled>Save limits</button>
           <button type="button" class="secondary" id="refresh-budget">Refresh usage</button>

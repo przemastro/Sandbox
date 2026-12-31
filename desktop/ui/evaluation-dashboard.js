@@ -18,6 +18,67 @@ const runLabel=r=>model(r)+' · '+stamp(r)+' · '+r.run.slice(0,6)
 const identity=r=>JSON.stringify([mode(r),r.evaluator?.judge_digest,r.evaluator?.policy])
 const invalid=()=>{throw Error('Invalid evaluation report')}
 
+const natural=n=>Number.isSafeInteger(n)&&n>=0
+function validTelemetry(t){
+ return typeof t.trace==='string'&&/^[a-f0-9]{32}$/.test(t.trace)&&
+  typeof t.span==='string'&&/^[a-f0-9]{16}$/.test(t.span)&&natural(t.ms)&&
+  Array.isArray(t.calls)&&t.calls.length<=256&&t.calls.every(c=>
+   c&&['mcp','conversation','candidate','judge'].includes(c.kind)&&natural(c.ms)&&
+   typeof c.error==='boolean'&&['input','output'].every(k=>c[k]===undefined||natural(c[k])&&c[k]<=2147483647))
+}
+
+export function telemetryStats(rows){
+ const groups=new Map()
+ const addSample=(name,item)=>{
+  if(!groups.has(name))groups.set(name,[])
+  groups.get(name).push(item)
+ }
+ for(const row of rows){
+  if(Number.isFinite(row.ms))addSample('case',{ms:row.ms,error:row.status==='ERROR'||row.status==='BLOCKED'})
+  for(const call of row.telemetry?.calls||[])addSample(call.kind,call)
+ }
+ return [...groups].map(([kind,calls])=>{
+  const times=calls.map(c=>c.ms).sort((a,b)=>a-b)
+  const ranks=[50,95,99].map(p=>times[Math.ceil(times.length*p/100)-1])
+  const total=key=>calls.every(c=>natural(c[key]))?calls.reduce((sum,c)=>sum+c[key],0):null
+  return {kind,n:calls.length,errors:calls.filter(c=>c.error).length,ranks,input:total('input'),output:total('output')}
+ })
+}
+
+// Compare only older results for the same model, judge, policy and paired cases.
+export function degradation(runs,a,profile=''){
+ for(const prior of runs){
+  if(!(Date.parse(prior.at)<Date.parse(a.at))||weights(prior)!==weights(a))continue
+  const pairs=paired(a,prior,profile)
+  if(!pairs.length)continue
+  const now=summary(pairs.map(p=>p[0])),before=summary(pairs.map(p=>p[1]))
+  const drops=[]
+  for(const [i,title] of ['Pass rate',...titles].entries()){
+   const x=[now.rate,...now.scores][i],y=[before.rate,...before.scores][i]
+   if(x!=null&&y!=null&&y-x>=0.05-1e-10)drops.push(title+' −'+((y-x)*100).toFixed(1)+' pp')
+  }
+  return {pairs:pairs.length,drops,baseline:prior.run.slice(0,6)}
+ }
+ return null
+}
+
+function drawMonitor(root,rows,a,change){
+ const table=el('table')
+ const names={case:'Case · end to end',conversation:'Conversation',mcp:'MCP · incl. polling',
+  candidate:'Candidate · '+model(a),judge:'Judge · '+judge(a)}
+ table.append(add(el('tr'),...['Operation','Samples','Errors¹','P50','P95','P99','Input tokens','Output tokens'].map(t=>el('th','',t))))
+ for(const s of telemetryStats(rows)){
+  const fields=[names[s.kind],s.n,s.errors,...s.ranks.map(ms=>ms+' ms'),s.input??'—',s.output??'—']
+  table.append(add(el('tr'),...fields.map((v,i)=>el('td',i===2&&s.errors?'ae-warn':'',String(v)))))
+ }
+ root.querySelector('.ae-table').replaceChildren(table)
+ const message=root.querySelector('.ae-health')
+ message.classList.toggle('ae-warn',!!change?.drops.length)
+ message.textContent=change?((change.drops.join(' · ')||'No drop ≥ 5 pp')+' · '+change.pairs+' paired vs '+change.baseline):'No previous matched run for this model.'
+ const trace=rows.find(c=>c.telemetry)?.telemetry.trace
+ root.querySelector('.ae-trace').textContent=trace?'Trace · '+trace:''
+}
+
 export function readDashboard(data){
  const legacy=data?.schema==='asqo-semantic-v1'
  if(!legacy&&data?.schema!=='asqo-dashboard-v1')invalid()
@@ -47,6 +108,7 @@ export function readDashboard(data){
       (c.key!=null&&!hex(c.key))||(c.ms!=null&&(!Number.isSafeInteger(c.ms)||c.ms<0)))invalid()
    if(ad&&(!scored(c)||!Array.isArray(c.failures)||c.failures.length>failures.length||
      c.failures.some(f=>!failures.includes(f))||Boolean(c.failures.length)!==(c.status==='FAIL')))invalid()
+   if(c.telemetry!=null&&!validTelemetry(c.telemetry))invalid()
    ids.add(c.id)
    if(Boolean(c.scores)!==Boolean(scored(c)&&e))invalid()
    if(c.scores)for(const name of metrics){
@@ -148,19 +210,24 @@ export function trend(runs,a,b,rows){
 // The primary and selected baseline take priority. Add the most recent
 // compatible run per additional weight digest, then intersect all case IDs.
 export function cohort(runs,a,b,profile=''){
- if(mode(a)!=='generated'||!b||!paired(a,b,profile).length)return []
+ if(!['generated','advanced-ollama'].includes(mode(a))||!b||!paired(a,b,profile).length)return []
  const selected=[a,b]
- const weights=new Set(selected.map(r=>r.evaluator.candidate_digest))
+ const included=new Set(selected.map(weights))
  for(const r of runs){
   if(selected.length>=6)break
-  if(!weights.has(r.evaluator?.candidate_digest)&&paired(a,r,profile).length){
-   weights.add(r.evaluator.candidate_digest)
+  if(!included.has(weights(r))&&paired(a,r,profile).length){
+   included.add(weights(r))
    selected.push(r)
   }
  }
  const matches=selected.slice(1).map(r=>new Map(paired(a,r,profile).map(([x,y])=>[x.id,y])))
  const common=a.cases.filter(c=>matches.every(m=>m.has(c.id)))
  return selected.map((run,i)=>({run,stats:summary(i?common.map(c=>matches[i-1].get(c.id)):common)}))
+}
+
+export function ranking(group){
+ return [...group].sort((a,b)=>b.stats.rate-a.stats.rate||
+  (a.stats.p95??Infinity)-(b.stats.p95??Infinity))
 }
 
 export function mountDashboard(card,initial=null){
@@ -180,6 +247,10 @@ export function mountDashboard(card,initial=null){
  <div class="ae-meta"></div><div class="ae-cards"></div>
  <div class="ae-charts"><div class="ae-box"><h3>Pass rate history</h3><div class="ae-trend"></div><div class="ae-trend-note"></div></div>
  <div class="ae-box"><h3>Quality scores</h3><div class="ae-bars"></div><div class="ae-pairs"></div></div></div>
+ <div class="ae-box ae-results ae-monitor">
+ <div class="ae-head"><h3>AI observability</h3><span class="ae-health"></span></div>
+ <div class="ae-table"></div>
+ <div class="ae-foot">¹ Blocked or errored cases and operation exceptions. Timings overlap. — means unavailable or incomplete. Local Ollama has no API fee.<br><span class="ae-trace"></span></div></div>
  <div class="ae-box ae-results ae-matrix" hidden><div class="ae-head"><h3>Model comparison</h3><span class="ae-count"></span></div><div class="ae-table"></div></div>
  <div class="ae-box ae-results ae-detail"><div class="ae-head"><h3>Case results</h3><span class="ae-count"></span>
  <input type="search" aria-label="Search cases" placeholder="Search cases">
@@ -244,16 +315,17 @@ export function mountDashboard(card,initial=null){
    const baselineRows=b.cases.filter(c=>!filter.value||filter.value===c.profile)
    note.textContent=pairs.length+' paired · '+(rows.length-pairs.length)+' / '+(baselineRows.length-pairs.length)+' excluded · Pass rate Δ '+(delta>0?'+':'')+delta.toFixed(1)+' pp'
   }
+  drawMonitor(q('.ae-monitor'),rows,a,degradation(runs,a,filter.value))
   const matrix=q('.ae-matrix')
   const group=cohort(runs,a,b,filter.value)
   matrix.hidden=!group.length
   if(group.length){
    const count=group[0].stats.done
-   q('.ae-matrix .ae-count').textContent=count+(count===1?' common case':' common cases')+' · up to six models'
+   q('.ae-matrix .ae-count').textContent=count+(count===1?' common case':' common cases')+' · pass rate, then P95'
    const table=el('table')
    table.append(add(el('tr'),...['Candidate','Run','Pass rate',...titles,'P95 duration'].map(h=>el('th','',h))))
-   for(const [index,{run,stats}] of group.entries()){
-    const row=add(el('tr'),el('td',index===0?'ae-a':index===1?'ae-b':'',model(run)),el('td','',run.run.slice(0,6)))
+   for(const {run,stats} of ranking(group)){
+    const row=add(el('tr'),el('td',run===a?'ae-a':run===b?'ae-b':'',model(run)),el('td','',run.run.slice(0,6)))
     row.append(...[stats.rate,...stats.scores].map(n=>el('td','',pct(n))),el('td','',seconds(stats.p95)))
     table.append(row)
    }
@@ -284,6 +356,7 @@ export function mountDashboard(card,initial=null){
     }
     const duration=el('td','',seconds(c.ms))
     if(d)duration.append(el('small','ae-b',seconds(d.ms)))
+    if(c.telemetry)duration.append(el('small','ae-span',c.telemetry.span))
     row.append(duration);body.append(row)
    }
    table.append(head,body)

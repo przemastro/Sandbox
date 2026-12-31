@@ -77,3 +77,24 @@ test('agent history restores fixed per-run details and ignores raw fields',async
  assert.equal(first.runId,runId)
  assert.equal(second.api,undefined)
 })
+
+import {monthlyUsage} from './ui/device-ai.js'
+test('model observability excludes unsent calls and separates holds and legacy billing',()=>{
+ const row={limits:[10000000,10000000,10000000]}
+ const make=()=>reserve(row,'private-mission',{model,max_completion_tokens:1600})
+ const h=make()
+ resolveHold(row,h,{prompt_tokens:2,completion_tokens:1,prompt_tokens_details:{cached_tokens:1}})
+ h.elapsedMs=45
+ const hold=make()
+ resolveHold(row,make(),{prompt_tokens:0,completion_tokens:0},true)
+ row.usage.push({day:h.day,model,pending:false,amount:44},{day:'2000-01-01',model,pending:false,amount:777})
+ const [g]=monthlyUsage(row,h.day)
+ assert.equal(g.calls,1)
+ assert.equal(g.covered,1)
+ assert.deepEqual([g.input,g.output],[2,1])
+ assert.equal(g.amount,h.amount/1e7)
+ assert.equal(g.pending,hold.amount/1e7)
+ assert.equal(g.other,44/1e7)
+ assert.deepEqual(g.ranks,[45,45,45])
+ assert.equal(JSON.stringify(g).includes('private-mission'),false)
+})

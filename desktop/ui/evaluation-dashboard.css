@@ -75,3 +75,8 @@
 }
 .ae-board .ae-matrix{margin-bottom:14px}
 .ae-board{scroll-margin-top:80px}
+.ae-board .ae-monitor{margin-bottom:14px}
+.ae-board .ae-foot,.ae-board .ae-health,.ae-board .ae-span{color:var(--muted);font-size:12px}
+.ae-board .ae-foot{padding:12px 20px;overflow-wrap:anywhere}
+.ae-board .ae-health.ae-warn{color:#ffb875}
+.ae-board .ae-span,.ae-board .ae-trace{display:block;font:11px/1.6 ui-monospace,monospace}

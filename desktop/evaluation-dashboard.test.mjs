@@ -80,3 +80,42 @@ test('advanced reports validate failure codes and separate scripted from live de
   assert.throws(()=>validate([a]))
  }
 })
+
+import {telemetryStats,degradation} from './ui/evaluation-dashboard.js'
+test('nearest ranks, incomplete token coverage and invalid trace imports',()=>{
+ const a=run(1)
+ const calls=Array.from({length:100},(_,i)=>({ms:100-i,kind:'judge',input:4,output:1,error:false}))
+ delete calls[2].input
+ a.cases[0].telemetry={ms:500,span:'a'.repeat(16),trace:'2'.repeat(32),calls}
+ validate([a])
+ const stats=telemetryStats(a.cases).find(t=>t.kind==='judge')
+ assert.deepEqual(stats.ranks,[50,95,99])
+ assert.equal(stats.input,null)
+ assert.equal(stats.output,100)
+ calls[0].output=-1
+ assert.throws(()=>validate([a]))
+})
+test('quality warnings require compatible prior cases and skip other weights',()=>{
+ const current=run(1),older=run(2)
+ older.at='2026-12-30T12:00:00Z'
+ older.cases[0].status='PASS'
+ const runs=[current,older]
+ assert.equal(degradation(runs,current),null)
+ older.evaluator.candidate_digest=current.evaluator.candidate_digest
+ assert.deepEqual(degradation(runs,current).drops,['Pass rate −33.3 pp'])
+ assert.deepEqual(degradation(runs,current,'career').drops,[])
+ assert.equal(degradation(runs,older),null)
+ older.cases[1].scores.llm_judge=1
+ current.cases[1].scores.llm_judge=.95
+ assert.deepEqual(degradation(runs,current,'qa').drops,['LLM judge −5.0 pp'])
+})
+
+import {ranking} from './ui/evaluation-dashboard.js'
+test('ranking favors pass rate then lower P95 on the same assistant tasks',()=>{
+ const [a,b,c]=validate([1,2,3].map(run))
+ b.cases[0].status='PASS'
+ c.cases[0].status='PASS'
+ c.cases[0].ms=1
+ const group=cohort([a,b,c],a,b,'home')
+ assert.deepEqual(ranking(group).map(item=>item.run),[c,b,a])
+})

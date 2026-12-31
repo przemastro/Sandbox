@@ -39,7 +39,7 @@ export function reserve(row,mission,body){
  if(body.model===astra&&state.scopes.some(s=>!(s.limit>0)))throw Object.assign(Error('Set positive limits before using Astra.'),{budget:true,state})
  if(!state.configured)throw Object.assign(Error('Save device limits in Connections → Models before using AI.'),{budget:true,state});
  if(state.scopes.some(s=>s.limit!==null&&Math.round(s.spent*moneyScale)+amount>Math.round(s.limit*moneyScale)))throw Object.assign(Error('Device budget exceeded.'),{budget:true,state});
- const hold={id:crypto.randomUUID(),day:state.day,mission,amount,model:body.model,pending:true};
+ const hold={id:crypto.randomUUID(),reservedAt:Date.now(),day:state.day,mission,amount,model:body.model,pending:true};
  (row.usage??=[]).push(hold);return hold;
 }
 function reserveBudget(mission,body){return update('ledger',row=>reserve(row,mission,body))}
@@ -50,6 +50,12 @@ export function resolveHold(row,hold,usage,unsent=false){
  if(unsent&&(usage.prompt_tokens||usage.completion_tokens))return false
  const cached=usage.prompt_tokens_details?.cached_tokens
  item.amount=budgetCost(item.model,usage.prompt_tokens,Number.isSafeInteger(cached)&&cached>=0&&cached<=usage.prompt_tokens?cached:0,usage.completion_tokens)
+ if(!unsent){
+  item.tokens={input:usage.prompt_tokens,output:usage.completion_tokens}
+  if(Number.isSafeInteger(cached)&&cached>=0&&cached<=usage.prompt_tokens)item.tokens.cached=cached
+  const elapsed=Date.now()-item.reservedAt
+  if(Number.isSafeInteger(elapsed)&&elapsed>=0)item.elapsedMs=elapsed
+ }
  item.pending=false
  item.accounting=unsent?'not_sent':'usage_confirmed'
  return true
@@ -66,6 +72,27 @@ function routingStats(profile,model){
    perSuccess:ok&&samples.every(s=>s.amount!=null)?samples.reduce((a,s)=>a+s.amount,0)/ok/moneyScale:null};
  });
 }
+export function monthlyUsage(row,day=warsawDay()){
+ const groups=new Map()
+ for(const entry of row.usage||[]){
+  if(!entry.day.startsWith(day.slice(0,7))||entry.accounting==='not_sent')continue
+  if(!groups.has(entry.model))groups.set(entry.model,{model:entry.model,amount:0,pending:0,other:0,calls:0,input:0,output:0,covered:0,times:[]})
+  const g=groups.get(entry.model)
+  if(entry.pending){g.pending+=entry.amount;continue}
+  if(entry.accounting!=='usage_confirmed'){g.other+=entry.amount;continue}
+  g.calls++
+  g.amount+=entry.amount
+  if([entry.tokens?.input,entry.tokens?.output].every(n=>Number.isSafeInteger(n)&&n>=0)){
+   g.covered++;g.input+=entry.tokens.input;g.output+=entry.tokens.output
+  }
+  if(Number.isSafeInteger(entry.elapsedMs)&&entry.elapsedMs>=0)g.times.push(entry.elapsedMs)
+ }
+ return [...groups.values()].map(({times,...g})=>{
+  times.sort((a,b)=>a-b)
+  return {...g,amount:g.amount/moneyScale,pending:g.pending/moneyScale,other:g.other/moneyScale,
+   timed:times.length,ranks:[50,95,99].map(p=>times[Math.ceil(times.length*p/100)-1]??null)}
+ }).sort((a,b)=>b.amount-a.amount)
+}
 export async function deviceRequest(url,options={}){
  const path=new URL(url,'https://device.invalid');
  if(path.pathname==='/api/budget'){
@@ -74,7 +101,8 @@ export async function deviceRequest(url,options={}){
     if(options.method==='POST'){
      const values=JSON.parse(options.body);row.limits=scopes.map(s=>readLimit(values[s]));
     }
-    return balance(row,path.searchParams.get('mission')||row.usage?.at(-1)?.mission||'');
+    const state=balance(row,path.searchParams.get('mission')||row.usage?.at(-1)?.mission||'');
+    return {...state,models:monthlyUsage(row,state.day)};
    });
    return Response.json(data);
   }catch(e){return Response.json({error:e.message},{status:400})}
