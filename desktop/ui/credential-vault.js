@@ -53,7 +53,8 @@ async function unlockDevice(binding,record){
 }
 
 // Radar accepts only the currently unlocked, saved project credential.
-let readSavedKey=()=>''
+let readSavedKey=()=>'',vaultState=()=> 'unknown'
+export const modelVaultState=()=>vaultState()
 export function savedModelKey(){return readSavedKey()}
 
 export function credentialVault(project,setToken){
@@ -106,6 +107,7 @@ export function credentialVault(project,setToken){
  keys.append(heading,cards,status)
  controls.append(keys)
  let entries=null,key=null,salt=null,snapshot=null;
+ vaultState=()=>!entries?(localStorage.getItem(slot)?'locked':'missing'):readSavedKey()?'available':'key_unavailable'
  readSavedKey=()=>{
   if(controls.disabled||model.disabled||!entries?.model||model.value.trim()!==entries.model)return ''
   try{return localStorage.getItem(slot)===snapshot?entries.model:''}catch{return ''}

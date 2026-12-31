@@ -1,4 +1,4 @@
-import {savedModelKey} from './credential-vault.js'
+import {savedModelKey,modelVaultState} from './credential-vault.js'
 import {selected,supported} from './models.js'
 import {update} from './device-store.js'
 import {reserve,balance,settleBudget} from './device-ai.js'
@@ -18,7 +18,17 @@ export function configuredModel(profile,storage,choice){
 }
 export const runtime={
  key:savedModelKey,model:id=>configuredModel(id,localStorage,selected(id)),session:()=>globalThis.document?.getElementById('agent-session')?.checked===true,
- webReady,hostInput,
+ webReady,hostInput,vault:modelVaultState,
+ async budget(model,skill){
+  const body=payload(model,{tools:[{id:skill}],events:[],callsRemaining:2})
+  return update('ledger',row=>{
+   if(balance(row,'preflight').scopes.some(s=>!(s.limit>0)))return 'blocked'
+   try{
+    reserve(structuredClone(row),'preflight',{...body,max_completion_tokens:body.max_output_tokens})
+    return 'minimum_available'
+   }catch{return 'blocked'}
+  },true)
+ },
  async invoke(params,signal){
   const id=crypto.randomUUID()
   const cancel=()=>{void desktopHost.provider(id,null).catch(()=>{})}
@@ -33,5 +43,5 @@ export const runtime={
    return reserve(row,id,{...body,max_completion_tokens:body.max_output_tokens})
   })
  },
- async settle(hold,usage){await settleBudget(hold,usage);refreshMissionBudget(hold.mission)}
+ async settle(hold,usage,unsent){await settleBudget(hold,usage,unsent);try{refreshMissionBudget(hold.mission)}catch{}}
 }

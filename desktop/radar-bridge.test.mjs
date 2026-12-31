@@ -713,3 +713,99 @@ test('MCP decision correction stays in one run, spends only approved calls and n
  assert.equal(reads,2)
  close()
 })
+
+test('MCP distinguishes registration, missing instance, exited process and mailbox timeout',{skip:!unix,timeout:30000},async t=>{
+ const {home,directory,optIn}=await fixture(t)
+ const {call,close}=await stdioSession(t,home)
+ const probe=async()=> (await call('diagnose_assistant',{skill:'qa-it-report'})).issue
+ assert.equal(await probe(),'registration_unavailable')
+ await optIn()
+ assert.equal(await probe(),'no_instance')
+ const put=pid=>writeFile(instancePath(directory),JSON.stringify({session:randomUUID(),pid}),{mode:0o600})
+ const child=spawn(process.execPath,['-e',''])
+ await new Promise(resolve=>child.once('exit',resolve))
+ await put(child.pid)
+ assert.equal(await probe(),'process_exited')
+ await put(process.pid)
+ assert.equal(await probe(),'response_timeout')
+ close()
+})
+
+test('delegation preflight and incomplete usage travel through real local MCP without retry',{skip:!unix,timeout:30000},async t=>{
+ const {call,close,poll,runtime,jobs,held}=await modelSession(t)
+ let calls=0
+ const settlements=[]
+ runtime.settle=async(...args)=>{settlements.push(args)}
+ runtime.budget=async()=> 'minimum_available'
+ runtime.vault=()=> 'locked'
+ runtime.hostInput=async op=>{assert.equal(op,'career-check');return 'weekly_only'}
+ const probe=()=>call('diagnose_assistant',{skill:'qa-it-report',delegation:true})
+ const locked=await probe()
+ assert.ok(locked.blockers.includes('vault'))
+ assert.equal(locked.checks.savedInput,'weekly_only')
+ assert.equal(locked.checks.budget,'minimum_available')
+ assert.equal(locked.checks.providerAccess,'unknown')
+ assert.equal(locked.checks.agentSession,'granted')
+ assert.equal(held.length,0)
+ assert.equal(jobs.history().length,0)
+ runtime.vault=()=> 'available'
+ runtime.invoke=(params,signal)=>provider(params,signal,async(url,o)=>{
+  if(o.method==='GET')return Response.json({id:model})
+  calls++
+  return Response.json({model,status:'incomplete',incomplete_details:{reason:'max_output_tokens'},usage:{input_tokens:10,output_tokens:20},error:'private data'})
+ })
+ const {runId}=await call('delegate_agent',agentArgs())
+ const result=await poll(runId)
+ assert.equal(result.reason,'provider_incomplete')
+ assert.equal(result.api.code,'max_output_tokens')
+ assert.equal(result.api.call,1)
+ assert.equal(result.api.accounting,'usage_confirmed')
+ assert.equal(calls,1)
+ assert.equal(settlements.length,1)
+ assert.equal(settlements[0][1].completion_tokens,20)
+ assert.deepEqual(jobs.history()[0].api,result.api)
+ assert.doesNotMatch(JSON.stringify(result),/private data/)
+ runtime.invoke=async({input})=>input?{error:'provider_timeout',detail:{attempted:true,stage:'provider_connection',code:'provider_timeout'}}:{ok:true}
+ const timeout=await poll((await call('delegate_agent',agentArgs())).runId)
+ assert.equal(timeout.api.accounting,'unknown')
+ assert.equal(settlements.length,1)
+ runtime.invoke=async({input})=>input?{error:'revoked',detail:{attempted:false,stage:'ipc',code:'revoked'}}:{ok:true}
+ const denied=await poll((await call('delegate_agent',agentArgs())).runId)
+ assert.equal(denied.api.accounting,'not_sent')
+ assert.equal(settlements.length,2)
+ assert.equal(settlements[1][2],true)
+ close()
+})
+
+test('cancel after dispatch accounts for returned usage once and cannot publish a result',{skip:!unix,timeout:30000},async t=>{
+ const {call,close,runtime,jobs,settled}=await modelSession(t)
+ let finish
+ runtime.invoke=async({input})=>input?new Promise(resolve=>{finish=resolve}):{ok:true}
+ const {runId}=await call('delegate_agent',agentArgs())
+ for(let i=0;i<50&&!finish;i++)await delay(10)
+ assert.equal(typeof finish,'function')
+ await call('agent_status',{runId,cancel:true})
+ finish({usage:{prompt_tokens:2,completion_tokens:3},decision:{action:'limited',skill:'',text:'private'}})
+ await delay(50)
+ assert.equal(settled.length,1)
+ const row=jobs.history()[0]
+ assert.equal(row.status,'cancelled')
+ assert.equal(row.api.accounting,'usage_confirmed')
+ assert.doesNotMatch(JSON.stringify(row),/private/)
+ close()
+})
+
+test('delegated archive-only review uses verified source and separate weekly years',{skip:!unix,timeout:30000},async t=>{
+ const {call,close,poll,runtime,actions,prompts}=await modelSession(t)
+ runtime.hostInput=async op=>{
+  assert.equal(op,'career-read')
+  return {data:{samples:[],archive:[{week:'2026-12-5',qa:12},{week:'2027-01-2',qa:0}]}}
+ }
+ actions.push({action:'use',skill:'qa-it-report',text:''},{action:'limited',skill:'',text:'Brak pomiarów dziennych.'})
+ const result=await poll((await call('delegate_agent',{...agentArgs(),goal:'Porównaj lata w archiwum'})).runId)
+ assert.equal(result.status,'limited')
+ const evidence=prompts[1].events[0].evidence
+ assert.deepEqual(evidence.weeklyAnnual,[{year:'2026',observations:1,meanQA:12},{year:'2027',observations:1,meanQA:0}])
+ assert.deepEqual(evidence.daily,[])
+ close()
+})

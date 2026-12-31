@@ -88,18 +88,17 @@ export function installManager(){
   const list=el(id+'-log')
   const rows=activity(jobs,id)
   list.replaceChildren()
-  const detail=assistant.latestDecision(id)
-  if(detail){
-   const li=document.createElement('li')
-   li.textContent='Latest agent decision issue · call '+detail.call+' · '+detail.stage+' · '+detail.rule+' · '+detail.message
-   list.append(li)
-  }
   for(const job of rows){
    const li=document.createElement('li')
    li.textContent=new Date(job.createdAt).toLocaleString('en-GB')+' · '+(tasks[job.task]||job.task)+' · '+job.status
+   if(job.task==='agent'){
+    const {api,decision}=job
+    li.textContent+=[job.runId,job.reason,api&&[api.operation,api.call,api.stage,api.code,api.http,'paid attempt '+api.paidAttempt,api.accounting].filter(x=>x!=null).join(' '),
+     decision&&['call',decision.call,decision.stage,decision.rule,decision.message].join(' ')].filter(Boolean).map(x=>' · '+x).join('')
+   }
    list.append(li)
   }
-  if(!rows.length&&!detail)list.textContent=id==='health'?'No history stored for this profile.':'No activity recorded.'
+  if(!rows.length)list.textContent=id==='health'?'No history stored for this profile.':'No activity recorded.'
  }
  const jobs=manager(readers,stopped,id=>{
   showHistory(id)

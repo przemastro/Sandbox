@@ -207,7 +207,7 @@ test('mixed history is preserved, only JJ measurements reach the worker, HTML an
  assert.match(stale.warning,/Just Join IT.*2026-01-01/)
  const next={date:'2026-01-03',jj:{it:120,qa:12}}
  const draft=await prepare(file,true,signal,async()=>next,next.date)
- assert.deepEqual(draft.data,{samples:[{date:'2026-01-01',jj:{it:100,qa:0}},next]})
+ assert.deepEqual(draft.data,{archive:data.archive,samples:[{date:'2026-01-01',jj:{it:100,qa:0}},next]})
  const rows=draft.data.samples.map(({date,jj})=>({date,jj:{...jj,share:100*jj.qa/jj.it}}))
  const result=summary(rows,draft.data.samples)
  assert.match(result.notes.join(' '),/IT \+20 · QA \+12/)
@@ -281,7 +281,7 @@ test('weekly projections respect missing slots, year boundaries and optional pri
  assert.doesNotMatch(annual(rows).html,/Szacowana liczba/)
  const html=annual(sparse,calibration(base,rows)).html
  assert.match(html,/Szacowana liczba/)
- assert.match(html,/sty · II 2027/)
+ assert.match(html,/2027 · sty · II/)
  assert.equal(html.match(/<rect /g).length,61)
  assert.equal(html.match(/stroke-width="4"/g).length,59)
 })
@@ -298,4 +298,31 @@ test('Warsaw calendar horizons, survivor windows, duplicate and coverage gates',
  }
  assert.equal(summarize([a],2,now,null,true).incoming7,undefined)
  assert.equal(summarize([a,b],4,now).complete,false)
+})
+
+test('multi-year imports keep 43 legacy samples, gaps, calibration and source files',async t=>{
+ const dir=await adapterDir(t),file=join(dir,'history.json')
+ const legacy=join(dir,'career-archive-2026.json'),next=join(dir,'career-archive-2027.json')
+ const rows=Array.from({length:43},(_,i)=>({week:'2026-'+String(1+Math.floor(i/4)).padStart(2,'0')+'-'+(i%4+1),qa:100+i}))
+ const uniqueBase={week:rows[0].week,total:100,unique:40}
+ const original=JSON.stringify({archive:rows,uniqueBase})
+ await writeFile(legacy,original)
+ const read=()=>prepare(file,false,new AbortController().signal)
+ const old=await read()
+ assert.equal(old.data.archive.length,43)
+ const late={week:'2027-01-3',qa:0}
+ await writeFile(next,JSON.stringify({archive:[late,{week:'2027-01-1',qa:10},late]}))
+ await writeFile(join(dir,'career-archive.json'),JSON.stringify({archive:[{week:'2028-01-1',qa:23}]}))
+ const draft=await read()
+ assert.equal(draft.data.archive.length,46)
+ assert.deepEqual(draft.uniqueBase,uniqueBase)
+ assert.deepEqual(draft.data.archive.at(-2),late)
+ const html=render(combined({},draft.data,draft.uniqueBase))
+ assert.match(html,/2026–2028/)
+ assert.match(html,/2027 · sty · III/)
+ assert.equal(html.match(/<svg/g).length,3)
+ await draft.commit()
+ assert.equal(await readFile(legacy,'utf8'),original)
+ await writeFile(next,JSON.stringify({archive:[{...rows[0],qa:99}]}))
+ await assert.rejects(read,/Conflicting/)
 })

@@ -47,7 +47,8 @@ function createClient({directory=defaultDirectory(),open=launch}={}){
  let opening
  return async function callRadar(op,runId,signal){
   try{
-   if(!await registered(directory)||signal?.aborted)return unavailable()
+   if(signal?.aborted)return unavailable()
+   if(!await registered(directory))return op==='assistant'&&runId?.diagnose?{status:'unreachable',issue:'registration_unavailable'}:unavailable()
    if(op==='assistant'&&runId&&typeof runId==='object')return await sendRun(directory,signal,runId)||(runId.diagnose?{status:'unreachable'}:unavailable())
    if(op==='result'){
     // A cached public report must not bypass a live profile or source revocation.

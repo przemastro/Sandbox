@@ -21,9 +21,28 @@ export function validCommand(op,a){
 }
 export const consent=a=>a.sendData===true&&a.allowCost===true&&a.shareResult===true
 export const reasons=['consent_required','session_disabled','model_unavailable','model_changed','vault_locked','unsupported_profile','source_denied','adapter_unavailable','budget','provider_error','provider_timeout','provider_connection','provider_http','provider_response_size','provider_response_read','provider_response_json','provider_response_shape','provider_incomplete','provider_decision_json','provider_payload','provider_denied','rate_limit','invalid_action','unsafe_data','input_missing','limit','revoked','expired','duplicate','invalid_request','unavailable','busy','cancelled']
+export function apiDetail(v){
+ if(!v||!Number.isInteger(v.call)||v.call<0||v.call>6||
+    !['ipc','provider_http','provider_payload','provider_connection','provider_response_read','provider_response_json','provider_response_shape','provider_decision_json','settlement','reservation'].includes(v.stage)||
+    ![...reasons,'max_output_tokens','content_filter','failed','incomplete','invalid_usage','refusal','completed'].includes(v.code)||
+    !['not_sent','unknown','usage_confirmed','pending'].includes(v.accounting))return
+ const {call,stage,code,accounting}=v
+ const out={call,stage,code,accounting,operation:call?'responses':'model_lookup',paidAttempt:!call||accounting==='not_sent'?'no':v.paidAttempt==='yes'?'yes':'unknown'}
+ if(Number.isInteger(v.http)&&v.http>=100&&v.http<=599)out.http=v.http
+ return out
+}
+export function historyDetail(v){
+ const out={}
+ if(uuid(v?.runId))out.runId=v.runId
+ if(reasons.includes(v?.reason))out.reason=v.reason
+ if(apiDetail(v?.api))out.api=apiDetail(v.api)
+ if(diagnostic(v?.decision))out.decision=diagnostic(v.decision)
+ return out
+}
 export function view(v){
  const status=['running','question','completed','limited','blocked','cancelled','failed'].includes(v?.status)?v.status:'blocked'
  const out={status}
+ if(apiDetail(v?.api))out.api=apiDetail(v.api)
  const detail=diagnostic(v?.decision)
  if(detail&&!(status==='blocked'&&v.reason!=='invalid_action'))out.decision=detail
  if(status==='blocked'&&!reasons.includes(v?.reason))out.reason='unavailable'

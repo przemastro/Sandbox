@@ -7,7 +7,7 @@ export function mergeArchive(...lists){
    const {week,qa}=item??{}
    if(typeof week!=='string'||!/^\d{4}-(0[1-9]|1[012])-[1-5]$/.test(week)||
       !Number.isSafeInteger(qa)||qa<0||qa>1e8)throw Error('Invalid weekly observation')
-   if(!week.startsWith('2026-'))continue
+   if(week.startsWith('0000-'))throw Error('Invalid archive year')
    if(rows.has(week)&&rows.get(week)!==qa)throw Error('Conflicting weekly observations')
    rows.set(week,qa)
   }
@@ -17,7 +17,7 @@ export function mergeArchive(...lists){
 const months='sty lut mar kwi maj cze lip sie wrz paź lis gru'.split(' ')
 const roman=['I','II','III','IV','V']
 const fmt=n=>n.toLocaleString('pl-PL',{maximumFractionDigits:1})
-const period=r=>months[Number(r.week.slice(5,7))-1]+' · '+roman[Number(r.week.at(-1))-1]
+const period=r=>year(r)+' · '+months[Number(r.week.slice(5,7))-1]+' · '+roman[Number(r.week.at(-1))-1]
 import {forecast,slot} from './forecast.mjs'
 const month=r=>r.week.slice(0,7)
 const year=r=>r.week.slice(0,4)
@@ -33,7 +33,7 @@ function svgChart(rows,predicted,ratio){
  const legend=(y,c,s)=>`<circle cx="1020" cy="${y-6}" r="9" fill="${c}"/>`+text(1040,y,s,19,c,700,'start')
  let svg='<svg xmlns="http://www.w3.org/2000/svg" style="min-width:1180px;background:white" viewBox="0 0 1560 718" role="img" aria-label="Oferty Testing na Just Join IT według tygodni">'+
   text(30,53,'Oferty pracy w kategorii Testing na Just Join IT',36,navy,750,'start')+
-  text(30,95,'Wszystkie lokalizacje  /  '+rows.length+' pomiarów w 2026 r.',22,'#476887',500,'start')+
+  text(30,95,'Wszystkie lokalizacje  /  '+rows.length+' pomiarów w '+year(rows[0])+' r.',22,'#476887',500,'start')+
   legend(34,teal,'Licznik portalu')+(predicted.length?legend(68,orange,'Prognoza licznika · '+year(predicted[0])):'')+
   (ratio?legend(102,purple,'Szacowana liczba unikalnych ogłoszeń'):'')
  for(let j=0;j<=8;j++){
@@ -66,7 +66,13 @@ export function annual(rows,cal){
  const values=rows.map(r=>r.qa),high=Math.max(...values),low=Math.min(...values)
  const peak=rows.find(r=>r.qa===high),bottom=rows.find(r=>r.qa===low)
  const first=rows[0],last=rows.at(-1),diff=last.qa-first.qa
- const notes=['QA w 2026 r. · liczba pomiarów tygodniowych: '+rows.length+'. Średnia z dostępnych odczytów wynosi '+fmt(values.reduce((a,b)=>a+b,0)/rows.length)+'.',
+ const groups=new Map()
+ for(const row of rows){
+  if(!groups.has(year(row)))groups.set(year(row),[])
+  groups.get(year(row)).push(row)
+ }
+ const span=groups.size===1?year(first):year(first)+'–'+year(last)
+ const notes=['QA w '+span+' r. · liczba pomiarów tygodniowych: '+rows.length+'. Średnia z dostępnych odczytów wynosi '+fmt(values.reduce((a,b)=>a+b,0)/rows.length)+'.',
  'Najwięcej ofert: '+fmt(high)+' ('+period(peak)+'). Najmniej: '+fmt(low)+' ('+period(bottom)+').']
  if(rows.length>1)notes.push('Od pierwszego odczytu ('+period(first)+', '+fmt(first.qa)+') do ostatniego ('+period(last)+', '+fmt(last.qa)+') liczba ofert '+
   (diff===0?'nie zmieniła się':(diff>0?'wzrosła':'spadła')+' o '+fmt(Math.abs(diff))+(first.qa?' ('+fmt(Math.abs(diff)*100/first.qa)+'%)':''))+'.')
@@ -76,13 +82,17 @@ export function annual(rows,cal){
  if(predictions.some(p=>!p))predictions.length=0
  const outlook=predictions.map(p=>{
   const direction=p.qa===last.qa?'bez zmiany':p.qa>last.qa?'wzrost':'spadek'
-  return period(p)+' '+year(p)+' · '+fmt(p.qa)+' ofert ('+direction+'). Zakres scenariuszy: '+fmt(p.low)+'–'+fmt(p.high)+'.'
+  return period(p)+' · '+fmt(p.qa)+' ofert ('+direction+'). Zakres scenariuszy: '+fmt(p.low)+'–'+fmt(p.high)+'.'
  })
  const stable=predictions.length&&predictions.every(p=>p.low<=last.qa&&p.high>=last.qa)
  if(stable)outlook.push('Oba zakresy obejmują ostatni odczyt. Brak wyraźnego sygnału wzrostu lub spadku. Kolejne wyniki poza tymi zakresami będą powodem do aktualizacji oceny.')
  const methods=predictions.map((p,i)=>'<tr><th>'+(i+1)+' tyg.</th><td>'+p.n+'</td><td>'+fmt(p.baseline)+'</td><td>'+fmt(p.trend)+'</td><td>'+fmt(p.rolling)+'</td><td>'+(p.model==='flat'?'Ostatni odczyt':'Trend')+'</td></tr>').join('')
  const body=rows.map(r=>'<tr><td>'+period(r)+'</td><td>'+r.qa+'</td>'+(ratio?'<td>'+Math.round(r.qa*ratio)+'</td>':'')+'</tr>').join('')
- const html=`<section class="wide"><div class="scroll">${svgChart(rows,predictions,ratio)}</div>
+ const charts=[...groups].map(([y,list])=>{
+  const avg=list.reduce((s,r)=>s+r.qa,0)/list.length
+  return '<h3>'+y+' · pomiary: '+list.length+' · średnia: '+fmt(avg)+'</h3><div class="scroll">'+svgChart(list,y===year(last)?predictions:[],ratio)+'</div>'
+ }).join('')
+ const html=`<section class="wide">${charts}
  <p>I–V to tygodnie miesiąca. Pominięto brakujące pomiary. ${ratio?'Przerwy w linii oznaczają luki w danych.':''} ${predictions.length?'Prognoza obejmuje dwa kolejne tygodnie po '+period(last)+' '+year(last)+'.':''}</p>
  ${ratio?'<p>Szacunek unikalnych ogłoszeń opiera się na proporcji '+cal.unique+' z '+cal.total+' ('+fmt(100*ratio)+'%) dla '+period({week:cal.week})+'. Ten sam udział przyjęto dla pozostałych tygodni i prognoz. Rzeczywisty udział może się zmieniać.</p>':''}
  <h2>Jak zmieniał się licznik</h2><p>${notes.join(' ')}</p>

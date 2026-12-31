@@ -43,15 +43,20 @@ export function reserve(row,mission,body){
  (row.usage??=[]).push(hold);return hold;
 }
 function reserveBudget(mission,body){return update('ledger',row=>reserve(row,mission,body))}
-export function settleBudget(hold,usage){
+export function resolveHold(row,hold,usage,unsent=false){
+ if(!usage||![usage.prompt_tokens,usage.completion_tokens].every(n=>Number.isSafeInteger(n)&&n>=0))return false
+ const item=row.usage?.find(v=>v.id===hold.id)
+ if(!item?.pending||item.model!==hold.model||item.mission!==hold.mission)return false
+ if(unsent&&(usage.prompt_tokens||usage.completion_tokens))return false
+ const cached=usage.prompt_tokens_details?.cached_tokens
+ item.amount=budgetCost(item.model,usage.prompt_tokens,Number.isSafeInteger(cached)&&cached>=0&&cached<=usage.prompt_tokens?cached:0,usage.completion_tokens)
+ item.pending=false
+ item.accounting=unsent?'not_sent':'usage_confirmed'
+ return true
+}
+export function settleBudget(hold,usage,unsent=false){
  if(!usage||![usage.prompt_tokens,usage.completion_tokens].every(n=>Number.isSafeInteger(n)&&n>=0))return;
- return update('ledger',row=>{
-  const item=row.usage.find(v=>v.id===hold.id);
-  if(!item?.pending)return;
-  const cached=usage.prompt_tokens_details?.cached_tokens;
-  item.amount=budgetCost(item.model,usage.prompt_tokens,Number.isSafeInteger(cached)&&cached>=0&&cached<=usage.prompt_tokens?cached:0,usage.completion_tokens);
-  item.pending=false;
- });
+ return update('ledger',row=>resolveHold(row,hold,usage,unsent))
 }
 function routingStats(profile,model){
  return update('routing',row=>{

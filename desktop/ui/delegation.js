@@ -59,11 +59,27 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
  async function loop(j,args,signal){
   const guard=()=>!j.revoked&&!signal.aborted&&!gate(j)
   const check=()=>{signal.throwIfAborted();if(!guard())fail('revoked')}
-  const invoke=async input=>{
-   check()
-   let result
-   try{result=await rt.invoke({model:j.model,key:j.key,input},signal)}catch{fail('provider_error')}
-   if(result.error)fail(result.error)
+  async function invoke(input,hold,call=0){
+   let result,entered=false
+   try{
+    check()
+    entered=true
+    result=await rt.invoke({model:j.model,key:j.key,input},signal)
+   }catch{
+    result={error:signal.aborted?'cancelled':entered?'provider_error':'revoked'}
+   }
+   const error=result?.error||(!result?'provider_error':null)
+   const detail=result?.detail
+   const unsent=!call||!entered||detail?.attempted===false
+   const usage=result?.usage
+   const confirmed=usage&&[usage.prompt_tokens,usage.completion_tokens].every(n=>Number.isSafeInteger(n)&&n>=0)
+   j.api={call,stage:detail?.stage||(error?'ipc':'settlement'),code:detail?.code||error||'completed',
+    http:detail?.http,paidAttempt:detail?.attempted||confirmed?'yes':'unknown',accounting:unsent?'not_sent':confirmed?'usage_confirmed':'unknown'}
+   if(call&&(unsent||confirmed)){
+    try{await rt.settle(hold,unsent?{prompt_tokens:0,completion_tokens:0}:usage,unsent)}
+    catch{j.api.accounting='pending';fail('budget')}
+   }
+   if(error)fail(error)
    return result
   }
   const input={profile:j.profile,goal:args.goal,context:args.context||'',tools:j.items.map(i=>({id:i.skill,description:i.description})),events:[]}
@@ -94,9 +110,8 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
     check()
     if(!safe(JSON.stringify(input),24000)||JSON.stringify(input).includes(j.key))fail('unsafe_data')
     let hold
-    try{hold=await rt.reserve(j.id,j.model,input)}catch{fail('budget')}
-    const response=await invoke(input)
-    await rt.settle(hold,response.usage)
+    try{hold=await rt.reserve(j.id,j.model,input)}catch{j.api={call:turn+1,stage:'reservation',code:'budget',accounting:'not_sent'};fail('budget')}
+    const response=await invoke(input,hold,turn+1)
     check()
     const d=response.decision
     const rule=validate(d,input,j.key,privateText)
@@ -131,7 +146,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
       const {samples,archive=[]}=draft.data
       row=samples.at(-1)
       if(!row&&!archive.length)fail('input_missing')
-      const out=JSON.parse(await record.run(draft.data,signal))
+      const out=row?JSON.parse(await record.run(draft.data,signal)):{}
       const measured=out.rows?.at(-1)
       if(row&&(measured?.jj?.qa!==row.jj.qa||measured.date!==row.date||measured.jj.it!==row.jj.it))fail('input_missing')
       history=true
@@ -149,7 +164,15 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
        y.days++;y.it+=jj.it;y.qa+=jj.qa;y.last=date
       }
       const annual=[...years.values()].slice(-10).map(y=>({...y,it:y.it/y.days,qa:y.qa/y.days}))
-      evidence={source:'Just Join IT',daily:samples.slice(-30),weekly:archive.slice(-60),annual,changes,qaShare:measured?.jj?.share,warning:draft.warning||null,
+      const weeklyYears=new Map()
+      for(const {week,qa} of archive){
+       const year=week.slice(0,4)
+       const y=weeklyYears.get(year)??{year,observations:0,sum:0}
+       y.observations++;y.sum+=qa
+       weeklyYears.set(year,y)
+      }
+      const weeklyAnnual=[...weeklyYears.values()].slice(-20).map(({year,observations,sum})=>({year,observations,meanQA:sum/observations}))
+      evidence={weeklyAnnual,weeklyTotal:archive.length,source:'Just Join IT',daily:samples.slice(-30),weekly:archive.slice(-120),annual,changes,qaShare:measured?.jj?.share,warning:draft.warning||null,
        market:market||null,note:'Annual means of observed days only. Weekly QA separate. Market: Warsaw, activePublications by publishedAt for preceding 7 days then prior 7, survivors only. Expiry through end of day +N including today, not closure. Incoming proxy scales mean of those weeks, range scales min/max, not confidence bounds. Never extrapolate incomplete coverage.'}
      }else{
       const data=await collect({id:j.profile,name,online:false,signal,enabled:guard,skill:record})
@@ -201,7 +224,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
     if(j.revoked||!j.resume||args.questionId!==j.result.questionId||args.flows&&j.profile!=='career')return respond(blocked('invalid_request'))
     j.resume(args)
    }
-   return respond({runId:j.id,...j.result,decision:j.decision})
+   return respond({runId:j.id,...j.result,decision:j.decision,api:j.api})
   }
   const {profile,model,skills,requestId}=args
   if(!connected())return respond(blocked('unavailable'))
@@ -226,7 +249,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
   if(j.revoked||gate(j)||jobs.running(profile)){cancel(j,'revoked');return}
   try{
    j.started=true
-   const result=await jobs.agent(profile,signal=>loop(j,args,signal))
+   const result=await jobs.agent(profile,signal=>loop(j,args,signal),()=>({runId:j.id,reason:j.result.reason,decision:j.decision,api:j.api}))
    if(result.status==='cancelled')cancel(j,'cancelled')
    else if(j.result.status==='running')j.result=blocked('unavailable')
   }catch{cancel(j,'unavailable')}finally{j.live=false;j.key=null}
@@ -235,5 +258,23 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
   const job=[...active.values()].reverse().find(j=>j.profile===profile)
   if(job&&!job.revoked)return view({...job.result,decision:job.decision}).decision
  }
- return {handle,revoke,latestDecision}
+ async function preflight(item){
+  const checks={delegation:item.mode==='approved-input'?'supported':'blocked',agentSession:'unknown',vault:'unknown',agentModel:'unknown',budget:'unknown',providerAccess:'unknown',taskConsent:'required'}
+  if(checks.delegation==='blocked')return checks
+  try{
+   checks.agentSession=rt.session()?'granted':'missing'
+   checks.vault=rt.vault?.()??(rt.key()?'available':'key_unavailable')
+   const model=rt.model(item.profile)
+   checks.agentModel=supported(model)?'configured':'blocked'
+   if(item.skill===reportSkill&&allowed(item)&&await rt.webReady()){
+    try{
+     const state=await rt.hostInput('career-check',{profile:item.profile,skill:item.skill,capability:'public-job-counters'},new AbortController().signal)
+     if(allowed(item))checks.savedInput=state
+    }catch{checks.savedInput='unknown'}
+   }
+   if(supported(model))checks.budget=await rt.budget(model,item.skill)
+  }catch{}
+  return checks
+ }
+ return {handle,revoke,latestDecision,preflight}
 }

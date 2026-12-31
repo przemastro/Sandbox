@@ -1,21 +1,25 @@
 // One atomic read-modify-write per key. Transactions serialize competing tabs.
 let connection;
-export async function update(key,change){
+export async function update(key,change,readonly=false){
+ if(readonly&&!connection){
+  if(!indexedDB.databases)throw Error('Storage unknown')
+  if(!(await indexedDB.databases()).some(db=>db.name==='qa-device-v1'))return change({})
+ }
  connection??=new Promise((resolve,reject)=>{
   const req=indexedDB.open('qa-device-v1',1);
-  req.onupgradeneeded=()=>req.result.createObjectStore('records');
+  req.onupgradeneeded=()=>readonly?req.transaction.abort():req.result.createObjectStore('records');
   req.onsuccess=()=>resolve(req.result);
   req.onerror=()=>reject(req.error);
  }).catch(error=>{connection=undefined;throw error});
  const db=await connection;
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction('records','readwrite'),store=tx.objectStore('records'),req=store.get(key);
+  const tx=db.transaction('records',readonly?'readonly':'readwrite'),store=tx.objectStore('records'),req=store.get(key);
   let result;
   req.onsuccess=()=>{
    try{
     const value=req.result??{};
     result=change(value);
-    store.put(value,key);
+    if(!readonly)store.put(value,key);
    }catch(e){reject(e);tx.abort()}
   };
   tx.oncomplete=()=>resolve(result);

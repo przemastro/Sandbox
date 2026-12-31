@@ -21,6 +21,11 @@ function sanitize(value){
   const state=value?.[key]
   checks[key]=allowed.includes(state)?state:'unknown'
  }
+ if(value&&Object.hasOwn(value,'delegation')){
+  if(Object.hasOwn(value,'savedInput'))checks.savedInput=['daily','weekly_only','no_history','invalid_history'].includes(value.savedInput)?value.savedInput:'unknown'
+  const gates={delegation:['supported','blocked'],agentSession:['granted','missing'],vault:['available','locked','missing','key_unavailable'],agentModel:['configured','blocked'],budget:['minimum_available','blocked'],providerAccess:[],taskConsent:['required']}
+  for(const [key,allowed] of Object.entries(gates))checks[key]=allowed.includes(value[key])?value[key]:'unknown'
+ }
  if(value&&Object.hasOwn(value,'webAdapter')){
   for(const [key,allowed] of Object.entries(web))checks[key]=allowed.includes(value[key])?value[key]:'unknown'
  }

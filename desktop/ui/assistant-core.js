@@ -1,3 +1,4 @@
+import {historyDetail} from './agent-contract.js'
 import {roadmap} from './assistant-plan.js'
 const builtins={qa:['map','plan','custom','summary','watch'],security:['audit','denied','watch']}
 export const profiles=Object.freeze(Object.fromEntries(roadmap.map(({id,skills})=>[
@@ -11,7 +12,7 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
  if(!Number.isInteger(concurrency)||concurrency<1)throw Error('Invalid concurrency')
  const jobs=new Map(), history=[]
  let sequence=0, active=0
- const snapshot=j=>({id:j.id,profile:j.profile,task:j.task,priority:j.priority,status:j.status,createdAt:j.createdAt,startedAt:j.startedAt,finishedAt:j.finishedAt})
+ const snapshot=j=>({id:j.id,profile:j.profile,task:j.task,priority:j.priority,status:j.status,createdAt:j.createdAt,startedAt:j.startedAt,finishedAt:j.finishedAt,...(j.task==='agent'?historyDetail(j.details?.()??j):{})})
  const historyKey='asqo.task-history.v1'
  const terminal=['completed','failed','cancelled','blocked','partial']
  try{
@@ -93,17 +94,17 @@ export function manager(readers,halted,notify,period=15000,concurrency=3,options
   if(typeof execute!=='function'||id==='health'||!roadmap.some(a=>a.id===id&&a.skills.includes(task))||task==='app-inspector')throw Error('Unsupported routine')
   return enqueue(id,task,enabled,-1,execute,true)
  }
- function agent(id,execute){
+ function agent(id,execute,details){
   if(typeof execute!=='function'||!Object.hasOwn(profiles,id)||id==='health'||halted())throw Error('Denied')
-  return enqueue(id,'agent',true,0,execute,false,true)
+  return enqueue(id,'agent',true,0,execute,false,true,details)
  }
- async function enqueue(id,task,enabled,priority,execute,routine=false,delegated=false){
+ async function enqueue(id,task,enabled,priority,execute,routine=false,delegated=false,details){
   if(!delegated)authorize(id,task,enabled,halted())
   if(jobs.has(id)||(!execute&&(['map','plan','custom'].includes(task)||typeof readers[id]!=='function'))||!Number.isFinite(priority))throw Error('Task unavailable.')
   const order=++sequence
   let resolve
   const done=new Promise(r=>{resolve=r})
-  const j={id:globalThis.crypto?.randomUUID?.()??Date.now()+'-'+order,profile:id,task,execute,routine,priority,order,status:'queued',createdAt:Date.now(),startedAt:null,finishedAt:null,abort:new AbortController(),resolve}
+  const j={id:globalThis.crypto?.randomUUID?.()??Date.now()+'-'+order,profile:id,task,execute,details,routine,priority,order,status:'queued',createdAt:Date.now(),startedAt:null,finishedAt:null,abort:new AbortController(),resolve}
   jobs.set(id,j)
   if(active>=concurrency)notify(id,task,'Queued','')
   pump()

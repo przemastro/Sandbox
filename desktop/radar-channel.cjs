@@ -26,17 +26,20 @@ async function publish(path,data){
  try{await fs.rename(temp,path)}finally{await fs.unlink(temp).catch(()=>{})}
 }
 
-async function live(root){
+async function live(root,diagnostic=false){
  const info=await metadata(instancePath(root))
  if(!info)return null
  if(!id(info.session)||!Number.isSafeInteger(info.pid)||info.pid<=0)throw Error('Invalid local instance')
- try{process.kill(info.pid,0)}catch(e){if(e.code==='ESRCH')return null;throw e}
+ try{process.kill(info.pid,0)}catch(e){if(e.code==='ESRCH')return diagnostic?{issue:'process_exited'}:null;throw e}
  return info
 }
 
 async function sendRun(root,signal,assistant){
  let hub
- try{hub=await live(root)}catch{return no}
+ const probe=!!assistant?.diagnose
+ const unavailable=issue=>probe?{status:'unreachable',issue}:no
+ try{hub=await live(root,probe)}catch{return unavailable('instance_invalid')}
+ if(probe&&(!hub||hub.issue))return unavailable(hub?.issue||'no_instance')
  if(!hub)return null
  if(signal?.aborted)return no
  const nonce=randomUUID(),request=join(root,(assistant?'assistant-':'request-')+nonce),answer=join(root,'answer-'+nonce)
@@ -55,7 +58,7 @@ async function sendRun(root,signal,assistant){
    }
    await delay(50)
   }
-  return no
+  return unavailable(signal?.aborted?'cancelled':'response_timeout')
  }finally{await Promise.all([request,answer].map(file=>fs.unlink(file).catch(()=>{})))}
 }
 

@@ -132,8 +132,9 @@ export function assistantHandler({jobs,enabled,connected,storage=localStorage,pr
    }
    if(Object.hasOwn(assistant,'diagnose')){
     const item=catalog.find(c=>c.skill===assistant.diagnose)
-    if(!item||Object.keys(assistant).length!==1)return deny()
+    if(!item||Object.keys(assistant).length!==(assistant.delegation===true?2:1))return deny()
     const checks=await inspect(item,{jobs,enabled,connected,storage})
+    if(assistant.delegation===true)Object.assign(checks,await agents.preflight(item))
     return reply(runId,'diagnostic',checks)
    }
    if(assistant.lookup){

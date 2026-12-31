@@ -85,7 +85,7 @@ export function render({rows,notes,base,weekly}) {
   .wide{grid-column:1/-1}.scroll{overflow:auto}span{font-size:13px;font-weight:650;margin-right:13px;white-space:nowrap}
   svg{display:block;width:100%;margin-top:12px}text{fill:#294458;font:12px system-ui}.wide text{font:10px system-ui}
   table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:5px;border-bottom:1px solid #e1e9ef}th:first-child{text-align:left}section.wide h2{margin-top:22px}.wide p{max-width:105ch}summary{cursor:pointer;color:#1763ae}
-  </style><b>CAREER ASSISTANT &nbsp; / &nbsp; 2026</b><h1>Just Join IT · oferty QA</h1>
+  </style><b>CAREER ASSISTANT &nbsp; / &nbsp; Just Join IT</b><h1>Just Join IT · oferty QA</h1>
   <main>${weekly?.html||''}${end?`<div class="wide"><h2>Pomiary dzienne · QA na tle IT</h2><p>${notes.join('<br>')}</p></div>${panel('01 · Wszystkie pozycje IT','it')}${panel('02 · Pozycje QA','qa')}
   ${panel('03 · Udział QA w IT','share')}${rows.length>1?panel('04 · Dynamika · '+base+' = 100','index'):''}`:'<p>'+notes.join('<br>')+'</p>'}</main>
   <p>Just Join IT · Testing, wszystkie lokalizacje. Jedno ogłoszenie może obejmować wiele lokalizacji.</p></html>`

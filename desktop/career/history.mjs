@@ -1,4 +1,4 @@
-import {readFile,writeFile,rename,unlink,mkdir,lstat} from 'node:fs/promises'
+import {readdir,readFile,writeFile,rename,unlink,mkdir,lstat} from 'node:fs/promises'
 import {join,dirname} from 'node:path'
 import {calibration} from './forecast.mjs'
 import {mergeArchive} from './archive.mjs'
@@ -27,10 +27,22 @@ export async function prepare(file=historyFile,online=true,signal,get,day=today(
   if(online&&typeof get!=='function')throw Error('Managed adapter required')
   const original=await load(file)
   const data=original===null?{samples:[]}:JSON.parse(original)
-  const imported=await load(join(dirname(file),'career-archive-2026.json'))
-  const extra=imported===null?{archive:[]}:JSON.parse(imported)
-  const archive=mergeArchive(data.archive===undefined?[]:data.archive,extra.archive)
-  const uniqueBase=calibration(extra.uniqueBase,archive)
+  const dir=dirname(file)
+  const files=await readdir(dir).catch(e=>{if(e.code==='ENOENT')return [];throw e})
+  const imports=[]
+  for(const name of files.filter(n=>/^career-archive(?:-\d{4})?\.json$/.test(n)).sort()){
+    const doc=JSON.parse(await load(join(dir,name)))
+    if(!Array.isArray(doc?.archive))throw Error('Invalid weekly import')
+    imports.push(doc)
+  }
+  const archive=mergeArchive(data.archive===undefined?[]:data.archive,...imports.map(d=>d.archive))
+  let uniqueBase
+  for(const doc of imports){
+    const base=calibration(doc.uniqueBase,archive)
+    if(!base)continue
+    if(uniqueBase&&JSON.stringify(base)!==JSON.stringify(uniqueBase))throw Error('Conflicting calibrations')
+    uniqueBase=base
+  }
   if(data.samples===undefined)data.samples=[]
   const last=data.samples.at(-1)
   const valid=j=>Number.isSafeInteger(j?.it)&&j.it>0&&j.it<=1e8&&Number.isSafeInteger(j.qa)&&j.qa>=0&&j.qa<=j.it
