@@ -153,7 +153,7 @@ test('host rejects old direct calls, wrong frame, profile, skill and disabled ad
  const request=(op,arg)=>handlers['assistant:input'](frame,op,arg,crypto.randomUUID())
  assert.throws(()=>admin({...frame,senderFrame:{}},{id:'playwright',enabled:true}))
  assert.equal(admin(frame)[0].enabled,false)
- for(const op of ['career-check','career-read','career-refresh','career-remember','career-save']){
+ for(const op of ['career-check','career-read','career-refresh','career-remember','career-save','career-chunk','career-render','career-drop']){
   await assert.rejects(request(op,'career'),/Denied/)
   await assert.rejects(request(op,scope),/unavailable/)
  }
@@ -408,4 +408,42 @@ test('weekly projections freeze across years and mature only after target month'
  assert.equal(old.matched,1)
  assert.equal(old.errors[0].error,predicted[0].qa-154)
  assert.equal(old.scores[1].mae,null)
+})
+
+import {artifacts,illustrate,sources} from './career/illustrated.mjs'
+import {payload as agentPayload,validCommand as validAgentCommand} from './ui/agent-contract.js'
+test('illustrated plan schema, scheduled listings, escaped labels and isolated staging',async t=>{
+ const dir=await adapterDir(t),file=join(dir,'history.json'),signal=new AbortController().signal
+ const day='2025-12-30'
+ const draft=await prepare(file,true,signal,async()=>scanFixture(day),day,true)
+ const plan={summary:'Próba <img src=x>',sections:[{basis:'outlook',chart:'bars',heading:'<script>bad()</script>',finding:'Wariant < 100 & > 1'}]}
+ const descriptor=sources(draft).descriptor
+ const schema=agentPayload('gpt-6.3-astra',{graphic:true,tools:[{id:'qa-it-report'}],events:[{skill:'qa-it-report'}],report:descriptor}).text.format.schema
+ assert.ok(schema.required.includes('sections'))
+ assert.equal(schema.properties.sections.items.additionalProperties,false)
+ const html=illustrate(draft,plan)
+ assert.match(html,/&lt;script&gt;/)
+ assert.match(html,/default-src 'none'/)
+ assert.match(html,/2026-01-06/)
+ assert.match(html,/2026-01-13/)
+ assert.match(html,/brak archiwum/)
+ assert.doesNotMatch(html,/<script|<img|forbidden|NaN|Infinity/)
+ for(const invalid of [{basis:'weekly'},{chart:'javascript'},{url:'http://example.invalid'},{finding:'password'}]){
+  assert.throws(()=>illustrate(draft,{...plan,sections:[{...plan.sections[0],...invalid}]}))
+ }
+ const runId=crypto.randomUUID(),ticket=crypto.randomUUID()
+ const store=artifacts(dir)
+ store.bind(runId,ticket,draft)
+ const meta=await store.handle('career-render',{runId,ticket,plan},signal)
+ const read=(extra={},s=signal)=>store.handle('career-chunk',{runId,ticket,artifactId:meta.id,offset:0,...extra},s)
+ for(const extra of [{ticket:'other'},{runId:crypto.randomUUID()},{offset:1},{offset:-1},{artifactId:'../../file'}])await assert.rejects(read(extra))
+ await assert.rejects(read({},AbortSignal.abort()))
+ assert.equal(validAgentCommand('get_agent_artifact',{runId,artifactId:meta.id,offset:0,shareResult:true,path:'other'}),false)
+ await store.handle('career-drop',{runId,ticket},signal)
+ await assert.rejects(read())
+ const failed=artifacts(join(dir,'not-created'))
+ failed.bind(runId,ticket,draft)
+ await assert.rejects(failed.handle('career-render',{runId,ticket,plan},signal))
+ await assert.rejects(failed.handle('career-chunk',{runId,ticket,offset:0},signal))
+ failed.clear()
 })

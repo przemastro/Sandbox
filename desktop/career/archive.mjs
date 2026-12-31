@@ -93,7 +93,7 @@ export function annual(rows,cal){
   return '<h3>'+y+' · pomiary: '+list.length+' · średnia: '+fmt(avg)+'</h3><div class="scroll">'+svgChart(list,y===year(last)?predictions:[],ratio)+'</div>'
  }).join('')
  const html=`<section class="wide">${charts}
- <p>I–V to tygodnie miesiąca. Pominięto brakujące pomiary. ${ratio?'Przerwy w linii oznaczają luki w danych.':''} ${predictions.length?'Prognoza obejmuje dwa kolejne tygodnie po '+period(last)+' '+year(last)+'.':''}</p>
+ <p>I–V to tygodnie miesiąca. Pominięto brakujące pomiary. ${ratio?'Przerwy w linii oznaczają luki w danych.':''} ${predictions.length?'Prognoza obejmuje dwa kolejne tygodnie po '+period(last)+'.':''}</p>
  ${ratio?'<p>Szacunek unikalnych ogłoszeń opiera się na proporcji '+cal.unique+' z '+cal.total+' ('+fmt(100*ratio)+'%) dla '+period({week:cal.week})+'. Ten sam udział przyjęto dla pozostałych tygodni i prognoz. Rzeczywisty udział może się zmieniać.</p>':''}
  <h2>Jak zmieniał się licznik</h2><p>${notes.join(' ')}</p>
  <h2>Kierunek na dwa tygodnie</h2><p>${outlook.join('<br>')||'Za mało porównywalnych odczytów do oceny prognozy.'}</p>

@@ -156,7 +156,7 @@ test('real stdio server + private mailbox + renderer queue link a command to its
  }})
  assert.equal(await hub.start(),true)
  const {rpc,call:command,close}=await stdioSession(t,home)
- assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result','delegate_agent','agent_status','answer_agent'])
+ assert.deepEqual((await rpc('tools/list',{})).tools.map(t=>t.name),['run_ai_radar','get_ai_radar_result','list_assistant_skills','request_assistant','list_assistant_profiles','diagnose_assistant','get_assistant_result','delegate_agent','get_agent_artifact','agent_status','answer_agent'])
  const started=await command('run_ai_radar')
  assert.equal(started.status,'running')
  const args={runId:started.runId}
@@ -874,4 +874,75 @@ test('Career inventory through MCP, authorized refresh, restart and consented re
  assert.doesNotMatch(JSON.stringify(prompts),/private text/)
  state.on=false
  assert.equal((await probe()).checks.inventory,undefined)
+})
+
+test('illustrated Career through stdio MCP reassembles immutable HTML and checks every read',{skip:!unix,timeout:60000},async t=>{
+ const {call,close,poll,runtime,prompts,actions,held}=await modelSession(t)
+ const {careerHost}=await import('./career/host.mjs')
+ const {artifacts}=await import('./career/illustrated.mjs')
+ const {createHash}=await import('node:crypto')
+ const dir=await mkdtemp(join(tmpdir(),'asqo-illustrated-'))
+ const store=artifacts(dir)
+ t.after(async()=>{store.clear();await rm(dir,{recursive:true,force:true})})
+ const file=join(dir,'history.json')
+ const archive=Array.from({length:60},(_,i)=>({week:'2025-'+String(1+Math.floor(i/5)).padStart(2,'0')+'-'+(i%5+1),qa:Math.round(710+i*6+104*Math.sin(i/6)+36*Math.cos(i/2))})).filter((_,i)=>i%5!==4||i===59).slice(-43)
+ const samples=Array.from({length:45},(_,i)=>({date:new Date(Date.UTC(2025,10,17+i)).toISOString().slice(0,10),jj:{it:16000+i*35,qa:810+i*3}}))
+ await writeFile(file,JSON.stringify({samples,archive}))
+ await writeFile(join(dir,'career-archive.json'),JSON.stringify({archive:[],uniqueBase:{week:archive.at(-1).week,total:archive.at(-1).qa,unique:510}}))
+ await writeFile(join(dir,'career-evidence.json'),JSON.stringify({observations:samples.slice(-6).map((s,i)=>({date:s.date,metric:'unique',value:448+i*9})),forecasts:[{metric:'qa',issued:'2025-12-17',target:'2025-12-31',value:919}]}))
+ let reads=0
+ runtime.hostInput=async(op,scope,signal)=>{
+  assert.equal(scope.profile,'career')
+  assert.equal(scope.skill,'qa-it-report')
+  if(op==='career-read'){
+   reads++
+   const host=careerHost(file,join(dir,'unused'),()=>assert.fail(),false,draft=>store.bind(scope.runId,draft.ticket,draft))
+   return host(op,'career',signal)
+  }
+  return store.handle(op,scope,signal)
+ }
+ const args={...agentArgs(),format:'html',goal:'Przygotuj pełny raport graficzny rynku QA na tle IT.'}
+ const sections=[
+  {basis:'weekly',chart:'timeline',heading:'Pozycje QA w kolejnych tygodniach',finding:'Liczba pozycji wzrosła względem początku serii. Fioletowa linia pokazuje oszacowanie na podstawie jednej kalibracji.'},
+  {basis:'daily',chart:'line',heading:'QA na tle całego IT',finding:'Dzienne odczyty obu liczników rosną. Różne lokalizacje tej samej oferty mogą zwiększać licznik.'},
+  {basis:'unique',chart:'line',heading:'Odrębne ogłoszenia',finding:'Krótki okres bezpośrednich pomiarów nie wystarcza do ustalenia sezonowości.'}]
+ actions.push({action:'use',skill:'qa-it-report',text:''},
+  {action:'finish',skill:'',text:'Brak podstaw',sections:[{...sections[0],basis:'absent'}]},
+  {action:'finish',skill:'',text:'PRZYKŁAD · DANE SYNTETYCZNE\nPorównanie odczytów tygodniowych i dziennych oraz projekcje dla dwóch kolejnych pozycji w kalendarzu.',sections})
+ const {runId}=await call('delegate_agent',args)
+ const result=await poll(runId)
+ assert.equal(result.status,'completed',JSON.stringify(result))
+ assert.equal(result.decision.rule,'report_reference')
+ assert.equal(reads,1)
+ assert.equal(held.length,3)
+ assert.ok(prompts[1].report.refs.includes('weekly'))
+ const {id:artifactId,bytes,sha256}=result.artifact
+ assert.ok(bytes>24576)
+ const get=(offset,extra={})=>call('get_agent_artifact',{runId,artifactId,offset,shareResult:true,...extra})
+ assert.equal((await get(0,{shareResult:false})).reason,'consent_required')
+ assert.equal((await get(0,{artifactId:randomUUID()})).status,'blocked')
+ assert.equal((await get(0,{runId:randomUUID()})).status,'blocked')
+ const parts=[]
+ let offset=0
+ do{
+  const chunk=await get(offset)
+  assert.equal(chunk.status,'artifact',JSON.stringify(chunk).slice(0,120))
+  assert.equal(chunk.offset,offset)
+  parts.push(Buffer.from(chunk.data,'base64'))
+  offset=chunk.next
+ }while(offset!==null)
+ const buf=Buffer.concat(parts)
+ assert.equal(buf.length,bytes)
+ assert.equal(createHash('sha256').update(buf).digest('hex'),sha256)
+ const html=buf.toString()
+ assert.match(html,/43 pomiarów/)
+ assert.match(html,/2026 · sty · II/)
+ assert.ok(html.match(/<svg/g).length>=3)
+ assert.doesNotMatch(html,/<script|NaN|Infinity|file:\/\//)
+ if(process.env.ASQO_TEST_DEMO==='1')await writeFile(join(tmpdir(),'asqo-illustrated-demo.html'),buf,{flag:'wx',mode:0o600})
+ runtime.session=()=>false
+ assert.equal((await get(0)).status,'blocked')
+ runtime.session=()=>true
+ assert.equal((await get(0)).status,'blocked')
+ close()
 })

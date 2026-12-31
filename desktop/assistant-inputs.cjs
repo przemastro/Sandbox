@@ -63,12 +63,13 @@ function publicFeeds(get=globalThis.fetch,now=Date.now){
 }
 function installInputs({ipcMain,app,resource,connected,windowRef}){
  const adapters=require('./adapters/registry.cjs').registry(app.getPath('userData'),connected)
- let career,session
+ let career,session,reports
  ipcMain.handle('assistant:adapters',(event,change)=>{
   if(event.sender!==windowRef()?.webContents||!event.senderFrame||event.senderFrame!==event.sender.mainFrame||
      resource(event.senderFrame.url)!=='index.html'||process.argv.includes('--demo'))throw Error('Denied')
   if(change!==undefined){
    adapters.configure(change.id,change.enabled)
+   reports?.clear()
    career=null
    session=null
   }
@@ -85,9 +86,13 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
   requests.set(key,controller)
   try{
    const dir=join(app.getPath('userData'),'approved-inputs')
-   if(['career-check','career-remember','career-read','career-refresh','career-save'].includes(op)){
+   if(['career-render','career-chunk','career-drop','career-check','career-remember','career-read','career-refresh','career-save'].includes(op)){
     if(id?.profile!=='career'||id.skill!=='qa-it-report'||id.capability!=='public-job-counters')throw Error('Denied')
     const lease=adapters.acquire(id,controller.signal)
+    if(['career-render','career-chunk','career-drop'].includes(op)){
+     if(!reports)throw Error('Denied')
+     return await reports.handle(op,id,lease.signal)
+    }
     if(op==='career-check'){
      const {prepare}=await import('./career/history.mjs')
      try{
@@ -106,7 +111,8 @@ function installInputs({ipcMain,app,resource,connected,windowRef}){
      try{
       const {careerHost}=await import('./career/host.mjs')
       lease.signal.throwIfAborted()
-      const host=careerHost(undefined,undefined,lease.run,id.listings===true)
+      if(id.runId&&!reports)reports=(await import('./career/illustrated.mjs')).artifacts()
+      const host=careerHost(undefined,undefined,lease.run,id.listings===true,id.runId?draft=>reports.bind(id.runId,draft.ticket,draft):null)
       const draft=await host(op,id.profile,lease.signal)
       lease.signal.throwIfAborted()
       career={host,ticket:draft.ticket}

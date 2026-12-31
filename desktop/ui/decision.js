@@ -1,5 +1,8 @@
+import {planError} from './report-plan.js'
 // Fixed vocabulary shared by the renderer, bridge and MCP. Never echo model values.
 const rules={
+ report_shape:['format','Supply 1–6 sections, headings up to 96 and findings up to 900 characters.',true],
+ report_reference:['evidence','Choose distinct available bases and matching chart types from report. Include data if available.',true],
  shape:['schema','Expected exactly action, skill and text as strings.'],
  unknown_action:['schema','Unknown action.'],
  unsafe_text:['privacy','Decision contains restricted content.'],
@@ -26,7 +29,7 @@ export function options(input){
  const used=new Set((input.events||[]).filter(e=>e.skill).map(e=>e.skill))
  const more=input.callsRemaining!==1
  const skills=more&&used.size<3?input.tools.map(t=>t.id).filter(id=>!used.has(id)):[]
- const actions=['limited']
+ const actions=input.graphic&&!used.size&&skills.length?[]:['limited']
  if(skills.length)actions.push('use')
  if(input.canRefresh&&skills.includes('qa-it-report'))actions.push('refresh')
  if(used.size)actions.push('finish')
@@ -34,11 +37,17 @@ export function options(input){
  return {actions,skills}
 }
 export function validate(d,input,key,privateText){
- if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).length!==3||
+ if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).length!==(input.report&&Object.hasOwn(d,'sections')?4:3)||
     !['action','skill','text'].every(k=>Object.hasOwn(d,k)&&typeof d[k]==='string'))return 'shape'
  const {action,skill,text}=d
  if(privateText.test(text)||text.includes(key))return 'unsafe_text'
  if(!['use','refresh','ask','finish','limited'].includes(action))return 'unknown_action'
+ if(input.report){
+  if(['finish','limited'].includes(action)){
+   const error=planError(d.sections,input.report.refs,privateText,key)
+   if(error)return error
+  }else if(!Array.isArray(d.sections)||d.sections.length)return 'report_shape'
+ }
  if(skill&&!input.tools.some(t=>t.id===skill))return 'scope'
  if(action==='refresh'&&(!input.canRefresh||skill!=='qa-it-report'))return 'refresh_denied'
  const {actions,skills}=options(input)
@@ -55,6 +64,7 @@ export function validate(d,input,key,privateText){
   if(input.events.filter(e=>e.question).length>=2)return 'question_limit'
   return 'premature_question'
  }
+ if(input.graphic&&!input.events.some(e=>e.skill)&&action==='limited'&&input.callsRemaining>1)return 'missing_evidence'
  if(skill)return 'unexpected_skill'
  if(!text.trim())return 'empty_text'
  if(text.length>(action==='ask'?700:5500))return 'long_text'

@@ -1,7 +1,7 @@
 import {diagnostic,validate,repairable,options} from './decision.js'
 import {runtime} from './agent-runtime.js'
 import {supported} from './models.js'
-import {consent,validCommand,safe,privateText,reasons,view} from './agent-contract.js'
+import {artifactMeta,consent,validCommand,safe,privateText,reasons,view} from './agent-contract.js'
 import {binding} from './source-gate.js'
 
 const fail=reason=>{throw Error(reason)}
@@ -44,7 +44,12 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
   if(!rt.key()||j.live&&rt.key()!==j.key)return 'vault_locked'
   if(j.items.some(item=>!allowed(item)||binding(item.profile,item.skill)?.revision!==j.refs[item.skill]))return 'source_denied'
  }
+ function discard(j){
+  if(j.scope)void rt.hostInput('career-drop',j.scope,new AbortController().signal).catch(()=>{})
+  delete j.scope
+ }
  function cancel(j,reason){
+  discard(j)
   if(j.started&&j.live)jobs.stop(j.profile)
   j.result=blocked(reason)
   j.revoked=true
@@ -83,6 +88,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
    return result
   }
   const input={profile:j.profile,goal:args.goal,context:args.context||'',tools:j.items.map(i=>({id:i.skill,description:i.description})),events:[]}
+  if(j.refs[reportSkill]&&(args.format==='html'||/graficzn|wykres|\bhtml\b|illustrated report/i.test(args.goal)))input.graphic=true
   input.canRefresh=args.refresh===true&&!!j.refs[reportSkill]
   const used=new Set()
   let flows=args.flows,row,history,market
@@ -145,10 +151,16 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
       check()
       const refresh=d.action==='refresh'
       if(refresh)params.listings=true
+      if(input.graphic)params.runId=j.id
       let draft
       try{draft=await rt.hostInput(refresh?'career-refresh':'career-read',params,signal)}
       finally{if(refresh)globalThis.window?.dispatchEvent(new Event('web-activity'))}
       check()
+      if(input.graphic){
+       if(!draft.report||!draft.ticket)fail('artifact_failed')
+       j.scope={...params,ticket:draft.ticket}
+       input.report=draft.report
+      }
       const {samples,archive=[]}=draft.data
       row=samples.at(-1)
       if(!row&&!archive.length&&!draft.memory?.observations?.length&&!draft.memory?.unscored?.length)fail('input_missing')
@@ -210,6 +222,23 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
      input.events.push({question:d.text,answer:answer.answer})
      continue
     }
+    if(input.graphic&&history){
+     const missing=forecast&&input.scenarios.some(s=>s.count===null)
+     const limited=missing||d.action==='limited'
+     const summary=missing?'Niepełne dane o napływie lub planowanych wygaśnięciach. '+d.text:d.text
+     if(!safe(summary,5500))fail('unsafe_data')
+     check()
+     if(!await rt.webReady())fail('adapter_unavailable')
+     check()
+     let artifact
+     try{
+      artifact=artifactMeta(await rt.hostInput('career-render',{...j.scope,plan:{summary,sections:d.sections}},signal))
+     }catch{fail('artifact_failed')}
+     check()
+     if(!artifact)fail('artifact_failed')
+     j.result={status:limited?'limited':'completed',report:summary,artifact}
+     return limited?'partial':'completed'
+    }
     if(forecast&&(!history||input.scenarios.some(s=>s.count===null))){
      const observed=market?'Just Join IT '+market.asOf+' · licznik '+market.total+', unikalne '+(market.unique??'brak')+' ('+(market.issue||'pełny odczyt')+'). Planowane wygaśnięcia w próbie 7/14 dni '+(market.observedExpiry7??'brak')+'/'+(market.observedExpiry14??'brak')+'. ':row?'Odczyt '+row.date+' · QA '+row.jj.qa+'. ':''
      j.result={status:'limited',report:observed+'Brak pełnych danych dla Just Join IT. Scenariusz wymaga pomiaru dziennego, skumulowanych wygaśnięć i napływu ofert z tą samą datą bazową. Sam licznik nie określa kierunku zmian.'}
@@ -230,7 +259,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
   const {op,args}=cmd
   const respond=data=>reply(id,'agent',view(data))
   if(!validCommand(op,args))return respond(blocked('invalid_request'))
-  if(op!=='agent_status'&&!consent(args))return respond(blocked('consent_required'))
+  if(op==='get_agent_artifact'?!args.shareResult:op!=='agent_status'&&!consent(args))return respond(blocked('consent_required'))
   if(op!=='delegate_agent'){
    const j=active.get(args.runId)
    if(!j)return respond(blocked('unavailable'))
@@ -238,6 +267,15 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
    if(!j.revoked&&j.refs[reportSkill]&&!await rt.webReady())cancel(j,'adapter_unavailable')
    const reason=gate(j)
    if(!j.revoked&&reason)cancel(j,reason)
+   if(op==='get_agent_artifact'){
+    const artifact=j.result.artifact
+    if(j.revoked||!j.scope||j.profile!=='career'||!j.refs[reportSkill]||!artifact||artifact.id!==args.artifactId||args.offset>=artifact.bytes)return respond(blocked('unavailable'))
+    try{
+     const data=await rt.hostInput('career-chunk',{...j.scope,offset:args.offset,artifactId:artifact.id},new AbortController().signal)
+     if(!await rt.webReady()||j.revoked||gate(j)||active.get(j.id)!==j)return respond(blocked('revoked'))
+     return respond({status:'artifact',runId:j.id,artifact,offset:args.offset,data})
+    }catch{return respond(blocked('artifact_failed'))}
+   }
    if(op==='answer_agent'){
     if(j.revoked||!j.resume||args.questionId!==j.result.questionId||args.flows&&j.profile!=='career')return respond(blocked('invalid_request'))
     j.resume(args)
@@ -261,7 +299,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
   const refs=Object.fromEntries(items.map(i=>[i.skill,binding(profile,i.skill).revision]))
   const j={id,profile,model,items,refs,key:rt.key(),result:{status:'running'},questions:0,live:true}
   active.set(id,j)
-  const ttl=setTimeout(()=>{if(j.live)cancel(j,'expired');active.delete(id)},900000)
+  const ttl=setTimeout(()=>{if(j.live)cancel(j,'expired');else discard(j);active.delete(id)},900000)
   ttl.unref?.()
   if(await respond({runId:id,status:'running'})!==true){active.delete(id);clearTimeout(ttl);return}
   if(j.revoked||gate(j)||jobs.running(profile)){cancel(j,'revoked');return}
@@ -270,7 +308,7 @@ export function delegation({catalog,jobs,enabled,connected,allowed,prepare,colle
    const result=await jobs.agent(profile,signal=>loop(j,args,signal),()=>({runId:j.id,reason:j.result.reason,decision:j.decision,api:j.api}))
    if(result.status==='cancelled')cancel(j,'cancelled')
    else if(j.result.status==='running')j.result=blocked('unavailable')
-  }catch{cancel(j,'unavailable')}finally{j.live=false;j.key=null}
+  }catch{cancel(j,'unavailable')}finally{if(!j.result.artifact)discard(j);j.live=false;j.key=null}
  }
  function latestDecision(profile){
   const job=[...active.values()].reverse().find(j=>j.profile===profile)
